@@ -2271,18 +2271,25 @@
 
           <!-- PRICE & DIVIDEND ALERTS -->
           <div class="card" style="border-color: rgba(146, 97, 13, 0.3); background: linear-gradient(135deg, rgba(146, 97, 13, 0.04), var(--card));">
-            <div class="card-title" style="margin-bottom: 12px; color: var(--yellow);">🔔 Alertas de Preço & Proventos</div>
+            <div class="card-title" style="margin-bottom: 12px; color: var(--yellow);">🔔 Notificações e alertas</div>
             <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.5;">
-              Receba uma notificação do sistema quando um ativo atingir seu preço-alvo, ou quando um provento estiver com data-com próxima. Funciona apenas com o app aberto no navegador (não há servidor de push).
+              Receba avisos de faturas, custos fixos, pagamentos, orçamento, preços e proventos.
             </p>
+            <div style="margin-bottom:14px;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-success btn-sm" id="background-push-enable" onclick="toggleBackgroundPush()">Ativar com o app fechado</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="background-push-test" onclick="testBackgroundPush()" style="display:none;">Enviar teste</button>
+              </div>
+              <p id="background-push-status" class="card-subtitle" role="status" style="margin-top:4px;"></p>
+            </div>
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px;">
-              <button class="btn btn-primary btn-sm" onclick="enableNotifications()">🔔 Ativar Notificações do Navegador</button>
+              <button class="btn btn-secondary btn-sm" onclick="enableNotifications()">Ativar avisos com o app aberto</button>
               <span id="notif-status-text" style="font-size: 12px;"></span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 14px;">
-              <label style="font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase;">Avisar proventos com</label>
+              <label for="cfg-dividend-alert-days" style="font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase;">Avisar vencimentos e proventos com</label>
               <input type="number" min="1" max="30" class="input-field" id="cfg-dividend-alert-days" style="width: 70px;" onchange="saveDividendAlertDays()">
-              <span style="font-size: 12px; color: var(--text-muted);">dias de antecedência (data-com)</span>
+              <span style="font-size: 12px; color: var(--text-muted);">dias de antecedência</span>
             </div>
             <div style="border-top: 1px solid var(--border); padding-top: 12px;">
               <label style="font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; display: block; margin-bottom: 8px;">Novo Alerta de Preço</label>
@@ -3338,16 +3345,25 @@ let autoCloudSyncTimer = null;
 function scheduleAutoCloudSync() {
   if (!AppState.cloudUser || !firebaseDbRef) return;
   clearTimeout(autoCloudSyncTimer);
-  autoCloudSyncTimer = setTimeout(async () => {
-    try {
-      await writeCloudBackup();
-    } catch (e) {
-      console.warn('Auto-envio pra nuvem falhou:', e);
-      AppState.autoSyncError = e.message;
-      renderCloudSyncStatus();
-    }
-  }, AUTO_CLOUD_SYNC_DEBOUNCE_MS);
+  autoCloudSyncTimer = setTimeout(flushScheduledCloudSync, AUTO_CLOUD_SYNC_DEBOUNCE_MS);
 }
+
+async function flushScheduledCloudSync() {
+  if (!autoCloudSyncTimer || !AppState.cloudUser || !firebaseDbRef) return;
+  clearTimeout(autoCloudSyncTimer);
+  autoCloudSyncTimer = null;
+  try {
+    await writeCloudBackup();
+  } catch (e) {
+    console.warn('Auto-envio pra nuvem falhou:', e);
+    AppState.autoSyncError = e.message;
+    renderCloudSyncStatus();
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushScheduledCloudSync();
+});
 
 (function installAutoCloudSyncHook() {
   const originalSetItem = localStorage.setItem.bind(localStorage);
@@ -17601,6 +17617,7 @@ function loadConfigValues() {
   if (fbCfgEl && AppState.firebaseConfig) fbCfgEl.value = JSON.stringify(AppState.firebaseConfig, null, 2);
 
   renderNotificationStatus();
+  refreshBackgroundPushSettings();
   renderPriceAlertsList();
   renderCloudSyncStatus();
   renderDataFreshnessStatus();
@@ -17922,8 +17939,217 @@ function renderNotificationStatus() {
   }
 }
 
+const BACKGROUND_PUSH_URL = 'https://us-central1-analise-de-acoes-531a3.cloudfunctions.net/notificationDevices';
+const BACKGROUND_PUSH_DEVICE = 'b3_background_push_device';
+let backgroundPushKey = null;
+let backgroundPushRegistration = null;
+let backgroundPushBusy = false;
+let backgroundPushMessage = '';
+
+function backgroundPushDevice(user = firebaseAuthRef?.currentUser) {
+  try {
+    const device = JSON.parse(localStorage.getItem(BACKGROUND_PUSH_DEVICE) || 'null');
+    return device?.uid && device.uid === user?.uid ? device : null;
+  } catch {
+    return null;
+  }
+}
+
+function backgroundPushRequirement() {
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isIOS && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches) {
+    return 'No iPhone, adicione o app à Tela de Início no Safari e abra pelo ícone.';
+  }
+  if (!('Notification' in window) || !('PushManager' in window) || !navigator.serviceWorker) {
+    return 'Notificações em segundo plano não estão disponíveis neste navegador.';
+  }
+  if (AppState.firebaseConfig?.projectId !== DEFAULT_FIREBASE_CONFIG.projectId) {
+    return 'Envio em segundo plano disponível com a conta padrão do B3 Ações.';
+  }
+  if (!firebaseAuthRef?.currentUser) return 'Entre na sua conta para ativar neste aparelho.';
+  return '';
+}
+
+function renderBackgroundPushSettings() {
+  const button = document.getElementById('background-push-enable');
+  const test = document.getElementById('background-push-test');
+  const status = document.getElementById('background-push-status');
+  const requirement = backgroundPushRequirement();
+  const active = !!backgroundPushDevice() && window.Notification?.permission === 'granted';
+  button.disabled = backgroundPushBusy || !!requirement;
+  button.textContent = active ? 'Desativar neste aparelho' : 'Ativar com o app fechado';
+  test.style.display = active && !requirement ? 'inline-flex' : 'none';
+  test.disabled = backgroundPushBusy;
+  status.textContent = requirement || backgroundPushMessage || (active
+    ? 'Ativas neste aparelho.'
+    : 'Ative em cada aparelho onde deseja receber os avisos.');
+}
+
+async function backgroundPushRequest(method, body, user) {
+  const headers = { Accept: 'application/json' };
+  if (method !== 'GET') {
+    headers.Authorization = 'Bearer ' + await user.getIdToken();
+    headers['Content-Type'] = 'application/json';
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(BACKGROUND_PUSH_URL, {
+      method, headers, body: body ? JSON.stringify(body) : undefined, signal: controller.signal
+    });
+    if (response.status === 204) return null;
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(result.error || 'Envio com o app fechado indisponível no momento.');
+      error.status = response.status;
+      throw error;
+    }
+    return result;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function refreshBackgroundPushSettings() {
+  const user = firebaseAuthRef?.currentUser;
+  renderBackgroundPushSettings();
+  if (backgroundPushRequirement() || backgroundPushBusy) return;
+  const registration = await navigator.serviceWorker.getRegistration().catch(() => null);
+  if (firebaseAuthRef.currentUser?.uid !== user.uid) return;
+  backgroundPushRegistration = registration?.active ? registration : null;
+  if (backgroundPushDevice(user)) {
+    const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
+    if (firebaseAuthRef.currentUser?.uid !== user.uid) return;
+    if (subscription?.endpoint !== backgroundPushDevice(user)?.endpoint) {
+      localStorage.removeItem(BACKGROUND_PUSH_DEVICE);
+      renderBackgroundPushSettings();
+    }
+  }
+  if (backgroundPushKey) return;
+  try {
+    const { publicKey } = await backgroundPushRequest('GET');
+    if (!/^[a-zA-Z0-9_-]{87}$/.test(publicKey || '')) throw new Error('Chave indisponível');
+    backgroundPushKey = publicKey;
+    backgroundPushMessage = '';
+  } catch {
+    backgroundPushMessage = 'Envio com o app fechado indisponível no momento.';
+  }
+  renderBackgroundPushSettings();
+}
+
+function pushMarketSnapshot() {
+  const today = getLocalTodayStr();
+  const ceilings = {};
+  for (const ticker of new Set([...(AppState.favorites || []), ...(AppState.trades || []).map(tx => tx.symbol)])) {
+    const symbol = String(ticker).toUpperCase();
+    if (!/^[A-Z0-9]{4,12}$/.test(symbol)) continue;
+    const sheet = Number(AppState.precoTetoSheet?.[symbol]?.precoTeto) || 0;
+    const barsi = (Number(B3_FUNDAMENTAL_DB[symbol]?.dpa5y) || 0) / 0.06;
+    if (Math.max(sheet, barsi) > 0) ceilings[symbol] = Math.max(sheet, barsi);
+  }
+  const dividends = B3_DIVIDEND_CALENDAR.filter(event => event.dateCom >= today)
+    .map(({ id, symbol, dateCom }) => ({ id, symbol, dateCom }));
+  return { ceilings, dividends };
+}
+
+async function syncBackgroundPushOptions(user, subscription) {
+  const days = Math.min(30, Math.max(1, Number(AppState.dividendAlertDays) || 3));
+  await backgroundPushRequest('POST', {
+    action: 'register', days, subscription: subscription.toJSON()
+  }, user);
+}
+
+async function disableBackgroundPush(user) {
+  const device = backgroundPushDevice(user);
+  if (!device) return;
+  const registration = await navigator.serviceWorker?.getRegistration().catch(() => null);
+  const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
+  const [remote, local] = await Promise.allSettled([
+    backgroundPushRequest('DELETE', { endpoint: device.endpoint }, user),
+    subscription?.endpoint === device.endpoint ? subscription.unsubscribe() : Promise.resolve(true)
+  ]);
+  if (remote.status === 'rejected' && (local.status === 'rejected' || !local.value)) throw remote.reason;
+  localStorage.removeItem(BACKGROUND_PUSH_DEVICE);
+}
+
+async function toggleBackgroundPush() {
+  if (backgroundPushBusy || backgroundPushRequirement()) return;
+  const user = firebaseAuthRef.currentUser;
+  const active = backgroundPushDevice(user) && Notification.permission === 'granted';
+  if ((!backgroundPushKey || !backgroundPushRegistration) && !active) {
+    await refreshBackgroundPushSettings();
+    if (backgroundPushKey && backgroundPushRegistration) {
+      showToast('Toque em Ativar com o app fechado para permitir as notificações.', 'info');
+    } else if (!backgroundPushRegistration && backgroundPushKey) {
+      showToast('Reabra o app e tente ativar novamente.', 'warn');
+    }
+    return;
+  }
+  backgroundPushBusy = true;
+  backgroundPushMessage = '';
+  renderBackgroundPushSettings();
+  try {
+    if (active) {
+      await disableBackgroundPush(user);
+      showToast('Notificações com o app fechado desativadas neste aparelho.', 'info');
+      return;
+    }
+    const key = Uint8Array.from(atob(backgroundPushKey.replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0));
+    // Safari exige que subscribe seja chamado a partir do gesto do usuário.
+    const subscription = await backgroundPushRegistration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    const backup = firebaseDbRef.collection('b3_sync').doc(user.uid);
+    const saved = await backup.get();
+    if (firebaseAuthRef.currentUser?.uid !== user.uid) throw new Error('Entre na conta para concluir a ativação.');
+    if (autoCloudSyncTimer || !saved.exists) {
+      clearTimeout(autoCloudSyncTimer);
+      autoCloudSyncTimer = null;
+      await writeCloudBackup();
+    } else {
+      await backup.set({ pushMarket: pushMarketSnapshot() }, { merge: true });
+    }
+    await syncBackgroundPushOptions(user, subscription);
+    localStorage.setItem(BACKGROUND_PUSH_DEVICE, JSON.stringify({ uid: user.uid, endpoint: subscription.endpoint }));
+    showToast('Notificações com o app fechado ativadas neste aparelho.', 'success');
+  } catch (error) {
+    backgroundPushMessage = error.name === 'NotAllowedError'
+      ? 'Permita as notificações nos ajustes deste aparelho para ativar.'
+      : error.message || 'Falha ao ativar. Tente novamente.';
+    showToast(backgroundPushMessage, 'warn');
+  } finally {
+    backgroundPushBusy = false;
+    renderBackgroundPushSettings();
+  }
+}
+
+async function testBackgroundPush() {
+  const user = firebaseAuthRef?.currentUser;
+  const device = backgroundPushDevice(user);
+  if (!device || backgroundPushBusy) return;
+  backgroundPushBusy = true;
+  backgroundPushMessage = '';
+  renderBackgroundPushSettings();
+  try {
+    await backgroundPushRequest('POST', { endpoint: device.endpoint, action: 'test' }, user);
+    showToast('Notificação de teste enviada.', 'success');
+  } catch (error) {
+    if (error.status === 410) {
+      const registration = await navigator.serviceWorker.getRegistration().catch(() => null);
+      const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
+      await subscription?.unsubscribe().catch(() => {});
+      localStorage.removeItem(BACKGROUND_PUSH_DEVICE);
+    }
+    backgroundPushMessage = error.message || 'Falha ao enviar o teste.';
+    showToast(backgroundPushMessage, 'warn');
+  } finally {
+    backgroundPushBusy = false;
+    renderBackgroundPushSettings();
+  }
+}
+
 function notifyUser(title, body, tag) {
   if (!AppState.notificationsEnabled || !('Notification' in window) || Notification.permission !== 'granted') return;
+  if (tag !== 'notif-welcome' && backgroundPushDevice()) return;
   const opts = { body, icon: './icon-192.png', badge: './icon-192.png', tag: tag || undefined };
   if (navigator.serviceWorker && navigator.serviceWorker.ready) {
     navigator.serviceWorker.ready.then(reg => reg.showNotification(title, opts)).catch(() => {
@@ -17934,11 +18160,21 @@ function notifyUser(title, body, tag) {
   }
 }
 
-function saveDividendAlertDays() {
+async function saveDividendAlertDays() {
   const v = parseInt(document.getElementById('cfg-dividend-alert-days')?.value || '3', 10);
-  AppState.dividendAlertDays = isNaN(v) || v < 1 ? 3 : v;
+  AppState.dividendAlertDays = !v || v < 1 ? 3 : Math.min(v, 30);
   localStorage.setItem('b3_dividend_alert_days', String(AppState.dividendAlertDays));
-  showToast('Preferência de alerta de proventos salva!', 'success');
+  const user = firebaseAuthRef?.currentUser;
+  try {
+    if (backgroundPushDevice(user)) {
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (subscription) await syncBackgroundPushOptions(user, subscription);
+    }
+    showToast('Antecedência dos alertas salva!', 'success');
+  } catch {
+    showToast('Antecedência salva no app. Tente alterar novamente para atualizar o envio em segundo plano.', 'warn');
+  }
 }
 
 function addPriceAlert() {
@@ -18217,6 +18453,8 @@ async function handleSignedInUser(user) {
   hideAuthScreen();
   renderCloudSyncStatus();
   checkAndAutoPullFromCloud();
+  const tab = new URLSearchParams(location.search).get('alert');
+  if (['financas', 'calendario', 'cfg'].includes(tab)) setTab(tab);
 }
 
 // Conta diferente da ultima que usou esse aparelho: apaga os dados locais da
@@ -18225,7 +18463,14 @@ async function handleSignedInUser(user) {
 async function switchLocalDataToUser(user) {
   showAuthScreen('loading', 'Carregando seus dados…');
   clearTimeout(autoCloudSyncTimer);
+  autoCloudSyncTimer = null;
   AppState.cloudUser = null;
+  if (localStorage.getItem(BACKGROUND_PUSH_DEVICE)) {
+    const registration = await navigator.serviceWorker?.getRegistration().catch(() => null);
+    const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
+    await subscription?.unsubscribe().catch(() => {});
+    localStorage.removeItem(BACKGROUND_PUSH_DEVICE);
+  }
   [...AUTO_CLOUD_SYNC_KEYS, 'b3_last_known_cloud_update', 'b3_triggered_fixedcost_alerts', 'b3_triggered_due_alerts',
     'b3_triggered_unusual_spending_alerts'].forEach(k => localStorage.removeItem(k));
   localStorage.setItem(AUTH_UID_KEY, user.uid);
@@ -18390,8 +18635,12 @@ function saveFirebaseConfig() {
 // outra conta, eles sao trocados (ver switchLocalDataToUser).
 async function signOutCloudSync() {
   if (!firebaseAuthRef) return;
+  try { await disableBackgroundPush(firebaseAuthRef.currentUser); } catch {
+    showToast('Não foi possível confirmar a desativação das notificações neste aparelho.', 'warn');
+  }
   if (AppState.cloudUser && firebaseDbRef) {
     clearTimeout(autoCloudSyncTimer);
+    autoCloudSyncTimer = null;
     try { await writeCloudBackup(); } catch (e) { console.warn('Envio antes de sair falhou:', e); }
   }
   await firebaseAuthRef.signOut();
@@ -18494,6 +18743,7 @@ function recordLocalCloudSyncMarker(epochMs) {
 // status na tela via renderCloudSyncStatus).
 async function writeCloudBackup() {
   const payload = buildBackupPayload();
+  payload.pushMarket = pushMarketSnapshot();
   payload.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
   await firebaseDbRef.collection('b3_sync').doc(AppState.cloudUser.uid).set(payload);
   // FieldValue.serverTimestamp() so resolve no servidor - Date.now() local e
@@ -18841,6 +19091,10 @@ async function initApp() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(err => {
       console.log('ServiceWorker not registered (running local):', err);
+    });
+    navigator.serviceWorker.addEventListener('message', event => {
+      const tab = event.data?.tab;
+      if (event.data?.type === 'b3-notification-click' && ['financas', 'calendario', 'cfg'].includes(tab)) setTab(tab);
     });
   }
 

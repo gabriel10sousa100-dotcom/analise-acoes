@@ -2,11 +2,15 @@
   "firestore": {
     "rules": "firestore.rules"
   },
+  "functions": {
+    "source": "functions"
+  },
   "hosting": {
     "site": "analise-acoes-b3",
     "public": ".",
     "ignore": [
       "firebase.json",
+      "functions/**",
       "**/.*",
       "iniciar_servidor_mobile.bat",
       "**/*.csv",

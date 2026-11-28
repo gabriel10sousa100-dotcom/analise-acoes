@@ -37,6 +37,9 @@ jobs:
           if (!scripts.length) throw new Error('Nenhum script encontrado no index.html');
           scripts.forEach((script, index) => new Script(script, { filename: `index.html (script ${index + 1})` }));
           JS
+          node --check sw.js
+          node --check functions/index.js
+          node --check functions/alerts.js
       - name: Preparar arquivos e Firebase CLI
         run: |
           # O diretório de publicação recebe somente arquivos do commit.
@@ -61,7 +64,10 @@ jobs:
           for tentativa in 1 2 3 4 5; do
             if curl --fail --silent --show-error --max-time 15 \
               "https://analise-acoes-b3.web.app/?revisao=$GITHUB_SHA-$tentativa" -o "$RUNNER_TEMP/index-publicado.html" \
-              && cmp --silent index.html "$RUNNER_TEMP/index-publicado.html"; then
+              && cmp --silent index.html "$RUNNER_TEMP/index-publicado.html" \
+              && curl --fail --silent --show-error --max-time 15 \
+                "https://analise-acoes-b3.web.app/sw.js?revisao=$GITHUB_SHA-$tentativa" -o "$RUNNER_TEMP/sw-publicado.js" \
+              && cmp --silent sw.js "$RUNNER_TEMP/sw-publicado.js"; then
               echo 'Versão confirmada em https://analise-acoes-b3.web.app/' >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi

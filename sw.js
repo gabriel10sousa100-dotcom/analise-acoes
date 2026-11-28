@@ -1,4 +1,5 @@
-﻿const CACHE_NAME = 'b3-analyzer-v3';
+﻿const CACHE_NAME = 'b3-analyzer-v4';
+const ALERT_TABS = new Set(['financas', 'calendario', 'cfg']);
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -39,4 +40,36 @@ self.addEventListener('fetch', (event) => {
       return caches.match(event.request);
     })
   );
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try { payload = event.data?.json() || {}; } catch {}
+  event.waitUntil(self.registration.showNotification(
+    typeof payload.title === 'string' ? payload.title : 'B3 Ações',
+    {
+      body: typeof payload.body === 'string' ? payload.body : 'Abra o app para conferir seus alertas.',
+      icon: './icon-192.png',
+      badge: './icon-192.png',
+      tag: typeof payload.tag === 'string' ? payload.tag : undefined,
+      data: { tab: ALERT_TABS.has(payload.tab) ? payload.tab : 'financas' }
+    }
+  ));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const tab = ALERT_TABS.has(event.notification.data?.tab) ? event.notification.data.tab : 'financas';
+  const page = new URL('index.html', self.registration.scope);
+  page.searchParams.set('alert', tab);
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const active = windows.find(client => new URL(client.url).origin === page.origin);
+    if (active) {
+      await active.focus();
+      active.postMessage({ type: 'b3-notification-click', tab });
+    } else {
+      await self.clients.openWindow(page.href);
+    }
+  })());
 });
