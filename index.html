@@ -490,6 +490,13 @@
       color: var(--text);
     }
     .finance-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+    .finance-reminder-options { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; margin: 14px 0; }
+    .finance-reminder-options label { display: grid; gap: 4px; font-size: 12px; color: var(--text-sub); }
+    .finance-reminder-list { list-style: none; overflow-y: auto; max-height: 42vh; border-block: 1px solid var(--border); }
+    .finance-reminder-list li { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 8px 0; }
+    .finance-reminder-list li + li { border-top: 1px solid var(--border); }
+    .finance-reminder-list label { display: flex; align-items: baseline; gap: 8px; flex: 1 1 190px; min-width: 0; cursor: pointer; overflow-wrap: anywhere; }
+    .finance-reminder-list label small { display: block; color: var(--text-sub); }
     .import-dialog-steps { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border); }
     .import-dialog-steps [aria-current="step"] { border-color:var(--accent); color:var(--accent); }
     .import-settings { margin:12px 0; padding:8px 0; border-top:1px solid var(--border); }
@@ -2276,6 +2283,10 @@
               Receba avisos de faturas, custos fixos, pagamentos, orçamento, preços e proventos.
             </p>
             <div style="margin-bottom:14px;">
+              <button type="button" class="btn btn-success btn-sm" onclick="openFinanceReminderCalendar()">Lembretes no calendário</button>
+              <p class="card-subtitle" style="margin-top:4px;">Adicione seus vencimentos ao calendário para receber avisos com o B3 Ações fechado.</p>
+            </div>
+            <div id="background-push-controls" style="margin-bottom:14px;" hidden>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="btn btn-success btn-sm" id="background-push-enable" onclick="toggleBackgroundPush()">Ativar com o app fechado</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="background-push-test" onclick="testBackgroundPush()" style="display:none;">Enviar teste</button>
@@ -2538,6 +2549,42 @@
       <button type="submit" class="btn btn-danger" id="finance-month-delete-confirm">Excluir movimentações</button>
     </div>
   </form>
+</dialog>
+
+<dialog class="modal-box modal-md finance-dialog" id="finance-reminder-dialog" aria-labelledby="finance-reminder-title"
+        onkeydown="if (event.key === 'Escape') event.stopPropagation()">
+  <div class="modal-header">
+    <h2 class="modal-title" id="finance-reminder-title">Lembretes no calendário</h2>
+    <button type="button" class="modal-close" aria-label="Fechar lembretes" onclick="this.closest('dialog').close()">✕</button>
+  </div>
+  <p class="card-subtitle">Baixe os lembretes selecionados ou adicione um por vez ao Google Agenda. Se um vencimento for pago ou mudar, ajuste o lembrete já salvo no calendário.</p>
+  <div class="finance-reminder-options">
+    <label>Vencimentos
+      <select class="select-field" id="finance-reminder-period" onchange="renderFinanceReminderCalendar()">
+        <option value="7">Próximos 7 dias</option>
+        <option value="30" selected>Próximos 30 dias</option>
+        <option value="90">Próximos 90 dias</option>
+      </select>
+    </label>
+    <label>Dias de antecedência
+      <input type="number" class="input-field" id="finance-reminder-lead" min="0" max="30" step="1" style="width:110px;"
+             onchange="renderFinanceReminderCalendar(true)">
+    </label>
+  </div>
+  <ul class="finance-reminder-list" id="finance-reminder-list" onchange="updateFinanceReminderSelection()"></ul>
+  <p class="card-subtitle" id="finance-reminder-status" role="status" style="margin-top:8px;"></p>
+  <details class="import-settings">
+    <summary>Como adicionar ao celular</summary>
+    <ol class="card-subtitle" style="padding-inline-start:18px; margin-top:6px;">
+      <li><strong>Android.</strong> Abra <strong>Google Agenda</strong> ao lado do lembrete ou importe o arquivo pelo Google Agenda no computador, usando a mesma conta do celular.</li>
+      <li><strong>iPhone.</strong> Abra o arquivo como anexo no Mail e adicione os eventos ao Calendário.</li>
+      <li>Confira se o evento tem um alerta e se as notificações do calendário estão permitidas no celular.</li>
+    </ol>
+  </details>
+  <div style="display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:14px;">
+    <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Fechar</button>
+    <button type="button" class="btn btn-success" id="finance-reminder-download" onclick="downloadFinanceReminderCalendar()">Baixar calendário (.ics)</button>
+  </div>
 </dialog>
 
 <!-- ========================================== -->
@@ -17617,7 +17664,9 @@ function loadConfigValues() {
   if (fbCfgEl && AppState.firebaseConfig) fbCfgEl.value = JSON.stringify(AppState.firebaseConfig, null, 2);
 
   renderNotificationStatus();
-  refreshBackgroundPushSettings();
+  const pushControls = document.getElementById('background-push-controls');
+  pushControls.hidden = !backgroundPushDevice();
+  if (!pushControls.hidden) refreshBackgroundPushSettings();
   renderPriceAlertsList();
   renderCloudSyncStatus();
   renderDataFreshnessStatus();
@@ -18175,6 +18224,169 @@ async function saveDividendAlertDays() {
   } catch {
     showToast('Antecedência salva no app. Tente alterar novamente para atualizar o envio em segundo plano.', 'warn');
   }
+}
+
+const FINANCE_REMINDER_APP_URL = 'https://analise-acoes-b3.web.app/?alert=financas';
+
+function financeReminderDate(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function getFinanceCalendarReminders(period, now = new Date()) {
+  if (!Number.isInteger(period) || period < 1) return [];
+  const first = financeReminderDate(now);
+  const end = new Date(now);
+  end.setDate(end.getDate() + period - 1);
+  const last = financeReminderDate(end);
+  const months = [];
+  for (let month = first.slice(0, 7); month <= last.slice(0, 7); month = addMonthsToYYYYMM(month, 1)) {
+    months.push(month);
+  }
+  const reminders = [];
+  const add = (key, due, title, label) => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(due) && due >= first && due <= last &&
+        financeReminderDate(new Date(due + 'T12:00:00')) === due) {
+      reminders.push({ key, due, title, label });
+    }
+  };
+  for (const cost of AppState.financeFixedCosts || []) {
+    const day = Number(cost.dueDay);
+    if (!cost.active || !Number.isInteger(day) || day < 1 || day > 31) continue;
+    for (const month of months) {
+      if (isFixedCostPaidForMonth(cost, month)) continue;
+      const [year, monthNumber] = month.split('-').map(Number);
+      const normalizedDay = String(Math.min(day, daysInMonth(year, monthNumber))).padStart(2, '0');
+      add(`fixed-${cost.id}-${month}`, `${month}-${normalizedDay}`, 'Custo fixo', cost.description);
+    }
+  }
+  for (const tx of AppState.financeTransactions || []) {
+    if (tx.pending) add(`pending-${tx.id}`, tx.date, 'Pagamento programado', tx.description);
+  }
+  for (const card of AppState.financeAccounts || []) {
+    if (card.type !== 'credit_card' || card.archived || !(card.closingDay >= 1 && card.closingDay <= 31) ||
+        !(card.dueDay >= 1 && card.dueDay <= 31)) continue;
+    const firstCycle = addMonthsToYYYYMM(months[0], -1);
+    for (const cycle of [firstCycle, ...months]) {
+      const invoice = getCardInvoiceForCycle(card.id, cycle);
+      if (invoice.isPaid || !(invoice.total > 0)) continue;
+      const title = invoice.status === 'closed' ? 'Fatura do cartão' : 'Fatura prevista do cartão';
+      add(`invoice-${card.id}-${cycle}`, invoice.dueDate, title, card.name);
+    }
+  }
+  return reminders.sort((a, b) => a.due.localeCompare(b.due) || (a.label || '').localeCompare(b.label || '', 'pt-BR'));
+}
+
+function getFinanceReminderEvent(reminder, daysBefore, now) {
+  const expected = new Date(reminder.due + 'T09:00:00');
+  expected.setDate(expected.getDate() - daysBefore);
+  // Prazos próximos ainda recebem um horário futuro, mesmo se a antecedência já passou.
+  const nextSlot = Math.ceil((now.getTime() + 15 * 60000) / 60000) * 60000;
+  const startsAt = new Date(Math.max(expected.getTime(), nextSlot));
+  return {
+    startsAt,
+    endsAt: new Date(startsAt.getTime() + 15 * 60000),
+    title: `${reminder.title} no B3 Ações`,
+    description: `Vencimento em ${NumFmt.date(reminder.due)}.`
+  };
+}
+
+function financeReminderIcsTime(date) {
+  return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
+
+function buildFinanceReminderCalendar(reminders, daysBefore, now = new Date()) {
+  const stamp = financeReminderIcsTime(now);
+  return [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//B3 Acoes//Lembretes//PT-BR', 'CALSCALE:GREGORIAN',
+    'X-WR-CALNAME:B3 Ações',
+    ...reminders.flatMap(reminder => {
+      const event = getFinanceReminderEvent(reminder, daysBefore, now);
+      return [
+        'BEGIN:VEVENT',
+        `UID:${encodeURIComponent(reminder.key)}@analise-acoes-b3.web.app`,
+        `DTSTAMP:${stamp}`,
+        `DTSTART:${financeReminderIcsTime(event.startsAt)}`,
+        `DTEND:${financeReminderIcsTime(event.endsAt)}`,
+        `SUMMARY:${event.title}`,
+        `DESCRIPTION:${event.description}`,
+        `URL:${FINANCE_REMINDER_APP_URL}`,
+        'CLASS:PRIVATE', 'TRANSP:TRANSPARENT',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0S', `DESCRIPTION:${event.description}`, 'END:VALARM',
+        'END:VEVENT'
+      ];
+    }),
+    'END:VCALENDAR', ''
+  ].join('\r\n');
+}
+
+function getFinanceReminderSettings() {
+  const period = Number(document.getElementById('finance-reminder-period').value);
+  const value = Number(document.getElementById('finance-reminder-lead').value);
+  return { period, daysBefore: Math.min(30, Math.max(0, Math.trunc(value) || 0)) };
+}
+
+function openFinanceReminderCalendar() {
+  const dialog = document.getElementById('finance-reminder-dialog');
+  document.getElementById('finance-reminder-lead').value = AppState.dividendAlertDays ?? 3;
+  renderFinanceReminderCalendar();
+  dialog.showModal();
+}
+
+function renderFinanceReminderCalendar(preserveSelection = false) {
+  const list = document.getElementById('finance-reminder-list');
+  const selected = new Set([...list.querySelectorAll('input:checked')].map(input => input.value));
+  const { period, daysBefore } = getFinanceReminderSettings();
+  const now = new Date();
+  const reminders = getFinanceCalendarReminders(period, now);
+  const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  list.innerHTML = reminders.map(reminder => {
+    const event = getFinanceReminderEvent(reminder, daysBefore, now);
+    const agenda = new URL('https://calendar.google.com/calendar/render');
+    agenda.search = new URLSearchParams({
+      action: 'TEMPLATE', text: event.title, details: `${event.description}\n${FINANCE_REMINDER_APP_URL}`,
+      dates: `${financeReminderIcsTime(event.startsAt)}/${financeReminderIcsTime(event.endsAt)}`
+    });
+    return `<li>
+      <label><input type="checkbox" value="${importEsc(reminder.key)}" ${!preserveSelection || selected.has(reminder.key) ? 'checked' : ''}>
+        <span><strong>${importEsc(reminder.label || reminder.title)}</strong><small>${reminder.title} · Vence em ${NumFmt.date(reminder.due)}</small><small>Lembrete em ${dateTime.format(event.startsAt)}</small></span>
+      </label>
+      <a class="btn btn-secondary btn-sm" href="${importEsc(agenda.href)}" target="_blank" rel="noopener noreferrer"
+         aria-label="Adicionar ${importEsc(reminder.label || reminder.title)} ao Google Agenda">Google Agenda</a>
+    </li>`;
+  }).join('');
+  list.hidden = reminders.length === 0;
+  updateFinanceReminderSelection();
+}
+
+function updateFinanceReminderSelection() {
+  const list = document.getElementById('finance-reminder-list');
+  const count = list.querySelectorAll('input:checked').length;
+  const status = document.getElementById('finance-reminder-status');
+  document.getElementById('finance-reminder-download').disabled = count === 0;
+  status.textContent = list.hidden ? 'Nenhum vencimento pendente neste período.'
+    : `${count} ${count === 1 ? 'lembrete selecionado' : 'lembretes selecionados'}.`;
+}
+
+function downloadFinanceReminderCalendar() {
+  const list = document.getElementById('finance-reminder-list');
+  const selected = new Set([...list.querySelectorAll('input:checked')].map(input => input.value));
+  const { period, daysBefore } = getFinanceReminderSettings();
+  const now = new Date();
+  const reminders = getFinanceCalendarReminders(period, now).filter(reminder => selected.has(reminder.key));
+  if (!reminders.length) {
+    renderFinanceReminderCalendar(true);
+    return;
+  }
+  const file = new Blob([buildFinanceReminderCalendar(reminders, daysBefore, now)], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'b3-acoes-lembretes.ics';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  document.getElementById('finance-reminder-status').textContent = 'Arquivo baixado. Importe no calendário e confira o alerta do evento.';
 }
 
 function addPriceAlert() {
