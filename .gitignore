@@ -4,6 +4,8 @@ Thumbs.db
 .firebase/
 node_modules/
 .secret.local
+.wrangler/
+.dev.vars
 
 # Extratos/faturas bancarios nunca devem ir pro Git nem pro site publico
 *.csv
