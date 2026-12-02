@@ -490,6 +490,23 @@
       color: var(--text);
     }
     .finance-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+    #nav-tetoprojetivo, #panel-tetoprojetivo, #teto-projetivo-dialog {
+      --accent: var(--red);
+      --accent-glow: var(--red-glow);
+      --accent-soft: var(--red-soft);
+    }
+    #nav-tetoprojetivo.active { border-color: var(--red-glow); }
+    #panel-tetoprojetivo .page-title, #teto-projetivo-title, .teto-projetivo-result [data-result="teto"] { color: var(--red); }
+    .teto-projetivo-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+    .teto-projetivo-toolbar label, .teto-projetivo-fields label { display: grid; gap: 4px; font-size: 12px; color: var(--text-sub); }
+    .teto-projetivo-toolbar .teto-projetivo-saved { display: flex; align-items: center; align-self: center; gap: 6px; }
+    .teto-projetivo-fields .input-field { width: 100%; }
+    .teto-projetivo-fields { display: grid; gap: 10px; }
+    .teto-projetivo-scenarios { grid-template-columns: repeat(auto-fit, minmax(min(100%, 218px), 1fr)); }
+    .teto-projetivo-scenarios fieldset { min-width: 0; }
+    .teto-projetivo-result { display: grid; gap: 6px; border-top: 1px solid var(--border); padding-top: 10px; font-size: 12px; }
+    .teto-projetivo-result div { display: flex; gap: 8px; justify-content: space-between; }
+    .teto-projetivo-result dd { margin: 0; text-align: right; }
     #local-notification-test[hidden] { display: none; }
     .finance-reminder-options { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; margin: 14px 0; }
     .finance-reminder-options label { display: grid; gap: 4px; font-size: 12px; color: var(--text-sub); }
@@ -732,6 +749,10 @@
         <button class="nav-btn" id="nav-tetoplanilha" onclick="setTab('tetoplanilha')">
           <span class="nav-icon">🔵</span>
           <span>Preço Teto (Planilha)</span>
+        </button>
+        <button class="nav-btn" id="nav-tetoprojetivo" aria-label="Preço Teto Projetivo" onclick="setTab('tetoprojetivo')">
+          <span class="nav-icon" aria-hidden="true">🔴</span>
+          <span>Preço Teto Projetivo</span>
         </button>
       </div>
 
@@ -1739,6 +1760,32 @@
         </div>
       </div>
 
+      <div class="view-panel" id="panel-tetoprojetivo">
+        <h1 class="page-title">🔴 Preço Teto Projetivo</h1>
+        <p class="page-desc">Simule quanto pagar por ação com base nos dividendos que você espera receber e no rendimento anual desejado.</p>
+        <div class="card" style="margin-bottom:20px;">
+          <div class="teto-projetivo-toolbar">
+            <label>Buscar ação
+              <input type="search" class="input-field" id="teto-projetivo-search" placeholder="Código ou nome da empresa" oninput="renderTetoProjetivoView()">
+            </label>
+            <label>Ano da projeção
+              <select class="select-field" id="teto-projetivo-year" onchange="renderTetoProjetivoView()"></select>
+            </label>
+            <label class="teto-projetivo-saved">
+              <input type="checkbox" id="teto-projetivo-saved" onchange="renderTetoProjetivoView()"> Só simulações salvas
+            </label>
+          </div>
+        </div>
+        <div class="card">
+          <div class="table-responsive" id="teto-projetivo-table">
+            <table class="custom-table">
+              <thead><tr><th scope="col">Ação</th><th scope="col" class="text-right">Cotação usada</th><th scope="col" class="text-right">Preço teto</th><th scope="col" class="text-right">Margem de segurança</th><th scope="col" class="text-right">Simulação</th></tr></thead>
+              <tbody id="teto-projetivo-rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
       <!-- ========================================== -->
       <!-- TAB 6: GUIA & DICIONÁRIO DE INDICADORES    -->
       <!-- ========================================== -->
@@ -2589,6 +2636,36 @@
   </div>
 </dialog>
 
+<dialog class="modal-box modal-lg finance-dialog" id="teto-projetivo-dialog" aria-labelledby="teto-projetivo-title"
+        onkeydown="if (event.key === 'Escape') event.stopPropagation()">
+  <div class="modal-header">
+    <h2 class="modal-title" id="teto-projetivo-title">Simular preço teto</h2>
+    <button type="button" class="modal-close" aria-label="Fechar simulação" onclick="this.closest('dialog').close()">✕</button>
+  </div>
+  <form id="teto-projetivo-form" oninput="updateTetoProjetivoResults(this)" onsubmit="saveTetoProjetivo(event)">
+    <div class="grid grid-2 teto-projetivo-fields" style="margin-bottom:12px;">
+      <label>Rendimento anual desejado (DY %)
+        <input class="input-field" name="dy" inputmode="decimal" data-min="positive" required autofocus>
+      </label>
+      <label>Cotação para comparar (R$)
+        <input class="input-field" name="price" inputmode="decimal" data-min="positive" aria-describedby="teto-projetivo-quote-hint">
+        <span id="teto-projetivo-quote-hint"></span>
+      </label>
+    </div>
+    <p class="card-subtitle" style="margin-bottom:8px;">Informe o lucro por ação (LPA) ou preencha o lucro total e a quantidade de papéis. O LPA digitado tem prioridade.</p>
+    <p class="card-subtitle" id="teto-projetivo-base" hidden style="margin-bottom:8px;"></p>
+    <div class="grid teto-projetivo-scenarios" id="teto-projetivo-years"></div>
+    <details class="import-settings">
+      <summary>Como os valores são calculados</summary>
+      <p class="card-subtitle" style="margin-top:6px;">O dividendo por ação é a parte do lucro distribuída (payout). O preço teto divide o dividendo pelo rendimento anual desejado. A margem mostra a diferença entre teto e cotação como porcentagem do teto. Use vírgula nos valores decimais.</p>
+    </details>
+    <div style="display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:14px;">
+      <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancelar</button>
+      <button type="submit" class="btn btn-primary">Salvar simulação</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- ========================================== -->
 <!-- MODAL: LANÇAR / EDITAR CONTA FINANCEIRA    -->
 <!-- ========================================== -->
@@ -3386,7 +3463,7 @@ const AUTO_CLOUD_SYNC_KEYS = new Set([
   'b3_finance_accounts', 'b3_finance_categories', 'b3_finance_transactions',
   'b3_finance_goals', 'b3_finance_fixed_costs', 'b3_finance_changelog',
   'b3_finance_category_rules', 'b3_finance_networth_history', 'b3_finance_budgets', 'b3_finance_investment_goal',
-  'b3_finance_layout'
+  'b3_finance_layout', 'b3_preco_teto_projetivo'
 ]);
 const AUTO_CLOUD_SYNC_DEBOUNCE_MS = 8000;
 let autoCloudSyncTimer = null;
@@ -4760,6 +4837,13 @@ const AppState = {
   currentSelic: JSON.parse(localStorage.getItem('b3_current_selic') || 'null'),
   precoTetoSheet: JSON.parse(localStorage.getItem('b3_preco_teto_sheet') || '{}'),
   precoTetoSheetUpdatedAt: localStorage.getItem('b3_preco_teto_sheet_updated') || null,
+  precoTetoProjetivo: (() => {
+    try {
+      return JSON.parse(localStorage.getItem('b3_preco_teto_projetivo') || '{}') || {};
+    } catch {
+      return {};
+    }
+  })(),
   besstOverrides: JSON.parse(localStorage.getItem('b3_besst_overrides') || '[]'),
   activeTetoPlanilhaMargin: 'all',
 
@@ -5994,6 +6078,197 @@ async function renderTetoPlanilhaView() {
   renderTetoPlanilhaSectorOptions();
   updateTetoPlanilhaStats(rows);
   applyTetoPlanilhaFilters();
+}
+
+const TETO_PROJETIVO_FIELDS = [
+  ['lpa', 'Lucro por ação (LPA em R$)'],
+  ['payout', 'Lucro a distribuir (payout %)', 'nonnegative'],
+  ['profit', 'Lucro total (R$ milhões)'],
+  ['shares', 'Quantidade de papéis (milhões)', 'positive']
+];
+
+function tetoProjetivoYears() {
+  const year = Number(new Date().toLocaleString('en-US', { year: 'numeric', timeZone: 'America/Sao_Paulo' }));
+  return [year, year + 1, year + 2];
+}
+
+function calculateTetoProjetivo(assumptions, dy, price) {
+  const { lpa, profit, shares, payout } = assumptions || {};
+  const perShare = Number.isFinite(lpa) ? lpa
+    : Number.isFinite(profit) && shares > 0 ? profit / shares : null;
+  const dpa = perShare != null && Number.isFinite(payout) && payout >= 0
+    ? Math.max(perShare, 0) * payout / 100 : null;
+  const teto = dpa != null && dy > 0 ? dpa / (dy / 100) : null;
+  return {
+    lpa: perShare,
+    dpa,
+    teto,
+    yieldAtPrice: dpa != null && price > 0 ? (dpa / price) * 100 : null,
+    margin: teto > 0 && price > 0 ? ((teto - price) / teto) * 100 : null
+  };
+}
+
+function tetoProjetivoQuote(symbol) {
+  const quote = Number(AppState.stockMap[symbol]?.close);
+  return Number.isFinite(quote) && quote > 0 ? quote : null;
+}
+
+function renderTetoProjetivoView() {
+  const rows = document.getElementById('teto-projetivo-rows');
+  const select = document.getElementById('teto-projetivo-year');
+  const [currentYear, ...nextYears] = tetoProjetivoYears();
+  const saved = AppState.precoTetoProjetivo;
+  const savedYears = Object.values(saved).flatMap(simulation => Object.keys(simulation?.years || {}));
+  const years = new Set([currentYear, ...nextYears, ...savedYears.filter(y => /^\d{4}$/.test(y)).map(Number)]);
+  const year = years.has(Number(select.value)) ? Number(select.value) : currentYear;
+  select.innerHTML = [...years].sort((a, b) => a - b).map(y => `<option value="${y}">${y}</option>`).join('');
+  select.value = year;
+
+  const query = importNorm(document.getElementById('teto-projetivo-search').value);
+  const savedOnly = document.getElementById('teto-projetivo-saved').checked;
+  const symbols = new Set([
+    ...Object.keys(B3_FUNDAMENTAL_DB), ...Object.keys(AppState.stockMap), ...AppState.favorites, ...Object.keys(saved)
+  ]);
+  const content = [...symbols].sort().filter(symbol =>
+    /^[A-Z0-9]{4}(?:[3-8]|11)$/.test(symbol) && !isETF(symbol) && !isFII(symbol)
+  ).map(symbol => {
+    const simulation = saved[symbol];
+    const assumptions = simulation?.years?.[year];
+    if (savedOnly && !assumptions) return '';
+    const name = B3_FUNDAMENTAL_DB[symbol]?.name || AppState.stockMap[symbol]?.name || '';
+    if (!importNorm(`${symbol} ${name}`).includes(query)) return '';
+    const price = simulation?.price ?? tetoProjetivoQuote(symbol);
+    const { teto, margin } = calculateTetoProjetivo(assumptions, simulation?.dy, price);
+    return `<tr>
+      <td><div class="asset-cell">${getAssetLogoHtml(symbol, 34)}<div class="asset-info"><strong>${symbol}</strong><span>${importEsc(name)}</span></div></div></td>
+      <td class="text-right text-mono">${NumFmt.money(price)}${simulation?.price != null ? '<small style="display:block;color:var(--text-sub);">Manual</small>' : ''}</td>
+      <td class="text-right text-mono" style="font-weight:700;color:var(--accent);">${NumFmt.money(teto)}</td>
+      <td class="text-right text-mono">${NumFmt.pct(margin)}</td>
+      <td class="text-right"><button type="button" class="btn btn-secondary btn-sm" data-symbol="${symbol}"
+        aria-label="${simulation ? 'Editar simulação de' : 'Simular'} ${symbol}" onclick="openTetoProjetivo(this.dataset.symbol)">${simulation ? 'Editar simulação' : 'Simular'}</button></td>
+    </tr>`;
+  }).join('');
+  rows.innerHTML = content || `<tr><td colspan="5" style="white-space:normal;">${savedOnly ? 'Nenhuma simulação salva para este filtro.' : 'Nenhuma ação encontrada.'}</td></tr>`;
+}
+
+async function loadTetoProjetivoView() {
+  renderTetoProjetivoView();
+  await StockAPI.getFullB3List();
+  if (AppState.activeTab !== 'tetoprojetivo') return;
+  const dialog = document.getElementById('teto-projetivo-dialog');
+  if (dialog.open) updateTetoProjetivoResults(dialog.querySelector('form'));
+  renderTetoProjetivoView();
+}
+
+function tetoProjetivoInputText(value) {
+  return Number.isFinite(value) ? value.toLocaleString('pt-BR', { useGrouping: false, maximumSignificantDigits: 21 }) : '';
+}
+
+function openTetoProjetivo(symbol) {
+  const dialog = document.getElementById('teto-projetivo-dialog');
+  const form = dialog.querySelector('form');
+  const saved = AppState.precoTetoProjetivo[symbol];
+  const selectedYear = Number(document.getElementById('teto-projetivo-year').value);
+  const years = [...new Set([...tetoProjetivoYears(), selectedYear])].sort((a, b) => a - b);
+  const fund = B3_FUNDAMENTAL_DB[symbol];
+  const base = document.getElementById('teto-projetivo-base');
+  document.getElementById('teto-projetivo-title').textContent = `Simular preço teto · ${symbol}`;
+  base.hidden = !Number.isFinite(fund?.lpa) || !Number.isFinite(fund?.payout);
+  base.textContent = base.hidden ? '' : `Referência da base do app · LPA ${NumFmt.money(fund.lpa)} · Payout ${NumFmt.num(fund.payout)}%`;
+
+  form.dataset.symbol = symbol;
+  form.elements.dy.value = tetoProjetivoInputText(saved?.dy ?? 6);
+  form.elements.price.value = tetoProjetivoInputText(saved?.price);
+  document.getElementById('teto-projetivo-years').innerHTML = years.map(year => {
+    const assumptions = saved?.years?.[year];
+    return `<fieldset class="card teto-projetivo-fields" data-year="${year}">
+      <legend>${year}</legend>
+      ${TETO_PROJETIVO_FIELDS.map(([key, label, min]) => `<label>${label}
+        <input class="input-field" name="${key}-${year}" ${min ? `inputmode="decimal" data-min="${min}"` : ''}
+          value="${tetoProjetivoInputText(assumptions?.[key])}">
+      </label>`).join('')}
+      <dl class="teto-projetivo-result" aria-label="Resultados de ${year}">
+        <div><dt>LPA calculado ou informado</dt><dd data-result="lpa"></dd></div>
+        <div><dt>Dividendo por ação</dt><dd data-result="dpa"></dd></div>
+        <div><dt>DY à cotação</dt><dd data-result="yieldAtPrice"></dd></div>
+        <div><dt><strong>Preço teto</strong></dt><dd><strong data-result="teto"></strong></dd></div>
+        <div><dt>Margem de segurança</dt><dd data-result="margin"></dd></div>
+      </dl>
+    </fieldset>`;
+  }).join('');
+  updateTetoProjetivoResults(form);
+  dialog.showModal();
+}
+
+function readTetoProjetivoInput(input) {
+  const raw = input.value.trim();
+  let value = null;
+  let error = !raw && input.required ? 'Preencha este campo.' : '';
+  if (raw) {
+    const grouped = /^-?\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(raw);
+    const decimal = /^-?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(raw);
+    value = grouped || decimal ? Number((grouped ? raw.replaceAll('.', '') : raw).replace(',', '.')) : NaN;
+    if (!Number.isFinite(value)) error = 'Informe um número, como 2,50.';
+    else if (input.dataset.min === 'positive' && value <= 0) error = 'Informe um valor maior que zero.';
+    else if (input.dataset.min === 'nonnegative' && value < 0) error = 'Informe zero ou um valor positivo.';
+  }
+  input.setCustomValidity(error);
+  return error ? NaN : value;
+}
+
+function readTetoProjetivoYear(fieldset) {
+  return Object.fromEntries(TETO_PROJETIVO_FIELDS.map(([key]) => [
+    key, readTetoProjetivoInput(fieldset.querySelector(`[name="${key}-${fieldset.dataset.year}"]`))
+  ]));
+}
+
+function updateTetoProjetivoResults(form) {
+  const quote = tetoProjetivoQuote(form.dataset.symbol);
+  form.elements.price.placeholder = tetoProjetivoInputText(quote);
+  document.getElementById('teto-projetivo-quote-hint').textContent = quote == null
+    ? 'Cotação indisponível. Você pode preencher o valor.'
+    : `Em branco, usa a cotação do app (${NumFmt.money(quote)}).`;
+  const dy = readTetoProjetivoInput(form.elements.dy);
+  const price = readTetoProjetivoInput(form.elements.price) ?? quote;
+  form.querySelectorAll('[data-year]').forEach(fieldset => {
+    const results = calculateTetoProjetivo(readTetoProjetivoYear(fieldset), dy, price);
+    for (const [key, value] of Object.entries(results)) {
+      fieldset.querySelector(`[data-result="${key}"]`).textContent = key === 'margin' ? NumFmt.pct(value)
+        : key === 'yieldAtPrice' ? (value == null ? '—' : `${NumFmt.num(value)}%`)
+        : NumFmt.money(value);
+    }
+  });
+}
+
+function saveTetoProjetivo(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const symbol = form.dataset.symbol;
+  const all = { ...AppState.precoTetoProjetivo };
+  const years = { ...all[symbol]?.years };
+  const dy = readTetoProjetivoInput(form.elements.dy);
+  const price = readTetoProjetivoInput(form.elements.price);
+  form.querySelectorAll('[data-year]').forEach(fieldset => {
+    const assumptions = readTetoProjetivoYear(fieldset);
+    if (Object.values(assumptions).some(Number.isFinite)) years[fieldset.dataset.year] = assumptions;
+    else delete years[fieldset.dataset.year];
+  });
+  if (!form.reportValidity()) return;
+  if (Object.keys(years).length) all[symbol] = { dy, price, years };
+  else delete all[symbol];
+
+  try {
+    localStorage.setItem('b3_preco_teto_projetivo', JSON.stringify(all));
+  } catch {
+    showToast('Não foi possível salvar a simulação neste aparelho.', 'error');
+    return;
+  }
+  AppState.precoTetoProjetivo = all;
+  form.closest('dialog').close();
+  renderTetoProjetivoView();
+  const button = document.querySelector(`#teto-projetivo-rows [data-symbol="${symbol}"]`);
+  (button || document.getElementById('teto-projetivo-search')).focus();
+  showToast(Object.keys(years).length ? 'Simulação salva.' : 'Simulação limpa.', 'success');
 }
 
 function updateTetoPlanilhaStats(rows) {
@@ -18968,6 +19243,7 @@ function buildBackupPayload() {
     favorites: AppState.favorites || [],
     fiiFavorites: AppState.fiiFavorites || [],
     portfolioDividends: AppState.portfolioDividends || [],
+    precoTetoProjetivo: AppState.precoTetoProjetivo,
     comparatorStocks: AppState.comparatorStocks || [],
     priceAlerts: AppState.priceAlerts || [],
     aiDiagnosisHistory: AppState.aiDiagnosisHistory || [],
@@ -18995,6 +19271,10 @@ function applyBackupPayload(data) {
   if (data.favorites) { AppState.favorites = data.favorites; localStorage.setItem('b3_favorites', JSON.stringify(data.favorites)); }
   if (data.fiiFavorites) { AppState.fiiFavorites = data.fiiFavorites; localStorage.setItem('b3_fii_favorites', JSON.stringify(data.fiiFavorites)); }
   if (data.portfolioDividends) { AppState.portfolioDividends = data.portfolioDividends; localStorage.setItem('b3_portfolio_dividends', JSON.stringify(data.portfolioDividends)); }
+  if (data.precoTetoProjetivo && typeof data.precoTetoProjetivo === 'object' && !Array.isArray(data.precoTetoProjetivo)) {
+    localStorage.setItem('b3_preco_teto_projetivo', JSON.stringify(data.precoTetoProjetivo));
+    AppState.precoTetoProjetivo = data.precoTetoProjetivo;
+  }
   if (data.comparatorStocks) { AppState.comparatorStocks = data.comparatorStocks; localStorage.setItem('b3_comparator', JSON.stringify(data.comparatorStocks)); }
   if (data.priceAlerts) { AppState.priceAlerts = data.priceAlerts; localStorage.setItem('b3_price_alerts', JSON.stringify(data.priceAlerts)); }
   if (data.aiDiagnosisHistory) { AppState.aiDiagnosisHistory = data.aiDiagnosisHistory; localStorage.setItem('b3_ai_diagnosis_history', JSON.stringify(data.aiDiagnosisHistory)); }
@@ -19274,6 +19554,8 @@ function setTab(tabId) {
     executeMagicFormula();
   } else if (tabId === 'tetoplanilha') {
     renderTetoPlanilhaView();
+  } else if (tabId === 'tetoprojetivo') {
+    loadTetoProjetivoView();
   } else if (tabId === 'financas') {
     renderFinanceView();
   } else if (tabId === 'metricas') {
@@ -19308,6 +19590,8 @@ async function syncAllData() {
     await executeMagicFormula();
   } else if (AppState.activeTab === 'tetoplanilha') {
     await renderTetoPlanilhaView();
+  } else if (AppState.activeTab === 'tetoprojetivo') {
+    renderTetoProjetivoView();
   } else if (AppState.activeTab === 'financas') {
     renderFinanceView();
   }
