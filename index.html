@@ -496,10 +496,19 @@
       --accent-soft: var(--red-soft);
     }
     #nav-tetoprojetivo.active { border-color: var(--red-glow); }
+    #fav-category-bar { flex-wrap: wrap; overflow: visible; }
+    #fav-category-bar .cat-btn { max-width: 100%; white-space: normal; }
+    #fav-projetivo-chip { color: var(--red); }
+    #fav-projetivo-chip.active { background: var(--red-soft); border-color: var(--red-glow); }
     #panel-tetoprojetivo .page-title, #teto-projetivo-title, .teto-projetivo-result [data-result="teto"] { color: var(--red); }
+    .didactic-box.teto-projetivo-guide { background: var(--red-soft); border-color: var(--red-glow); }
+    .teto-projetivo-actions { display: flex; gap: 4px; justify-content: flex-end; align-items: center; }
     .teto-projetivo-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
     .teto-projetivo-toolbar label, .teto-projetivo-fields label { display: grid; gap: 4px; font-size: 12px; color: var(--text-sub); }
-    .teto-projetivo-toolbar .teto-projetivo-saved { display: flex; align-items: center; align-self: center; gap: 6px; }
+    .teto-projetivo-toolbar label, .teto-projetivo-toolbar input, .teto-projetivo-toolbar select { min-width: 0; max-width: 100%; }
+    .teto-projetivo-toolbar .teto-projetivo-check { display: flex; align-items: center; align-self: center; gap: 6px; }
+    #fav-projetivo-control[hidden] { display: none; }
+    #fav-projetivo-empty:empty { display: none; }
     .teto-projetivo-fields .input-field { width: 100%; }
     .teto-projetivo-fields { display: grid; gap: 10px; }
     .teto-projetivo-scenarios { grid-template-columns: repeat(auto-fit, minmax(min(100%, 218px), 1fr)); }
@@ -853,18 +862,28 @@
 
         <!-- FAVORITES CATEGORY SEPARATION BAR -->
         <div class="metric-category-bar" id="fav-category-bar" style="margin-bottom: 16px;">
-          <button class="cat-btn active" onclick="filterFavoriteCategory('all', this)">🌐 Todos os Ativos</button>
-          <button class="cat-btn" onclick="filterFavoriteCategory('STOCK', this)">📈 Ações B3</button>
-          <button class="cat-btn" onclick="filterFavoriteCategory('FII', this)">🏢 Fundos Imobiliários (FIIs)</button>
-          <button class="cat-btn" onclick="filterFavoriteCategory('BESST', this)">🛡️ Ações BESST (Barsi)</button>
+          <button class="cat-btn active" data-category="all" aria-pressed="true" onclick="filterFavoriteCategory('all')">🌐 Todos os Ativos</button>
+          <button class="cat-btn" data-category="STOCK" aria-pressed="false" onclick="filterFavoriteCategory('STOCK')">📈 Ações B3</button>
+          <button class="cat-btn" data-category="FII" aria-pressed="false" onclick="filterFavoriteCategory('FII')">🏢 Fundos Imobiliários (FIIs)</button>
+          <button class="cat-btn" data-category="BESST" aria-pressed="false" onclick="filterFavoriteCategory('BESST')">🛡️ Ações BESST (Barsi)</button>
+          <button class="cat-btn" id="fav-projetivo-chip" data-category="PROJECTED" aria-pressed="false" onclick="filterFavoriteCategory('PROJECTED')">🔴 Preço Teto Projetivo</button>
         </div>
 
-        <!-- FAVORITES SECTOR FILTER -->
-        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">
-          <label for="fav-sector-filter" style="font-size: 12px; font-weight: 700; color: var(--text-sub); text-transform: uppercase;">🏷️ Setor:</label>
-          <select class="select-field" id="fav-sector-filter" onchange="filterFavoritesBySector()" style="width: 260px;">
-            <option value="">Todos os Setores</option>
-          </select>
+        <div class="teto-projetivo-toolbar" style="margin-bottom:16px;">
+          <label>Setor
+            <select class="select-field" id="fav-sector-filter" onchange="applyFavoritesFilters()">
+              <option value="">Todos os Setores</option>
+            </select>
+          </label>
+          <label id="fav-projetivo-control" hidden><span>Preço Teto Projetivo <span id="fav-projetivo-year"></span></span>
+            <select class="select-field" id="fav-projetivo-filter" onchange="applyFavoritesFilters()">
+              <option value="">Todas as ações</option>
+              <option value="within" selected>Até o teto projetivo</option>
+              <option value="above">Acima do teto projetivo</option>
+              <option value="calculated">Com teto calculado</option>
+              <option value="missing">Sem teto calculado</option>
+            </select>
+          </label>
         </div>
 
         <!-- FAVORITES BESST MANUAL OVERRIDE -->
@@ -890,6 +909,7 @@
               <div class="state-title">Carregando cotações da B3...</div>
             </div>
           </div>
+          <p class="card-subtitle" id="fav-projetivo-empty" style="margin-top:10px;" role="status"></p>
         </div>
       </div>
 
@@ -1761,25 +1781,74 @@
       </div>
 
       <div class="view-panel" id="panel-tetoprojetivo">
-        <h1 class="page-title">🔴 Preço Teto Projetivo</h1>
-        <p class="page-desc">Simule quanto pagar por ação com base nos dividendos que você espera receber e no rendimento anual desejado.</p>
+        <div class="card-header" style="align-items:center; gap:12px; flex-wrap:wrap;">
+          <div>
+            <h1 class="page-title">🔴 Preço Teto Projetivo</h1>
+            <p class="page-desc" style="margin-bottom:0;">Compare suas projeções de dividendos com a cotação das ações.</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="teto-projetivo-refresh" onclick="refreshTetoProjetivoQuotes()">🔄 Atualizar cotações</button>
+        </div>
+        <details class="didactic-box teto-projetivo-guide">
+          <summary>Como funciona o Preço Teto Projetivo</summary>
+          <div class="didactic-body" style="margin-top:8px;">
+            <p>O lucro por ação multiplicado pela parte distribuída (payout) dá o dividendo esperado por ação. Divida esse dividendo pelo rendimento anual que você deseja para obter o preço teto.</p>
+            <p>A margem mostra a diferença entre teto e cotação como porcentagem do teto. As maiores margens aparecem primeiro no ranking.</p>
+          </div>
+        </details>
+        <div class="grid grid-4" style="margin-bottom:20px;">
+          <div class="stat-card"><span class="stat-label">Tetos calculados</span><div class="stat-val" id="teto-projetivo-total">0</div><div class="stat-meta">No ano e filtros selecionados</div></div>
+          <div class="stat-card"><span class="stat-label">🟢 Até o teto</span><div class="stat-val" id="teto-projetivo-within" style="color:var(--green);">0</div></div>
+          <div class="stat-card"><span class="stat-label">🔴 Acima do teto</span><div class="stat-val" id="teto-projetivo-above" style="color:var(--red);">0</div></div>
+          <div class="stat-card"><span class="stat-label">Última consulta de cotações</span><div class="stat-val" id="teto-projetivo-quote-time" style="font-size:14px;">—</div></div>
+        </div>
         <div class="card" style="margin-bottom:20px;">
           <div class="teto-projetivo-toolbar">
             <label>Buscar ação
-              <input type="search" class="input-field" id="teto-projetivo-search" placeholder="Código ou nome da empresa" oninput="renderTetoProjetivoView()">
+              <input type="search" class="input-field" id="teto-projetivo-search" placeholder="Código, empresa ou setor" oninput="renderTetoProjetivoView()">
             </label>
             <label>Ano da projeção
               <select class="select-field" id="teto-projetivo-year" onchange="renderTetoProjetivoView()"></select>
             </label>
-            <label class="teto-projetivo-saved">
+            <label>Setor
+              <select class="select-field" id="teto-projetivo-sector" onchange="renderTetoProjetivoView()"><option value="">Todos os setores</option></select>
+            </label>
+            <label>Universo
+              <select class="select-field" id="teto-projetivo-universe" onchange="renderTetoProjetivoView()">
+                <option value="">Todas as ações</option><option value="favorite">Favoritas</option><option value="besst">Ações BESST (Barsi)</option>
+              </select>
+            </label>
+            <label>Cotação em relação ao teto
+              <select class="select-field" id="teto-projetivo-position" onchange="renderTetoProjetivoView()">
+                <option value="">Todas</option><option value="within">Até o teto</option><option value="above">Acima do teto</option><option value="missing">Sem teto calculado</option>
+              </select>
+            </label>
+            <label class="teto-projetivo-check">
               <input type="checkbox" id="teto-projetivo-saved" onchange="renderTetoProjetivoView()"> Só simulações salvas
+            </label>
+            <label class="teto-projetivo-check">
+              <input type="checkbox" id="teto-projetivo-exclude-finance" onchange="renderTetoProjetivoView()"> Excluir bancos e seguradoras
+            </label>
+            <label class="teto-projetivo-check">
+              <input type="checkbox" id="teto-projetivo-compare" onchange="renderTetoProjetivoView()"> Comparar com Barsi e Planilha
             </label>
           </div>
         </div>
         <div class="card">
+          <div class="card-header">
+            <div class="card-title">Ranking por margem de segurança</div>
+            <div class="card-subtitle" id="teto-projetivo-count" role="status"></div>
+          </div>
           <div class="table-responsive" id="teto-projetivo-table">
-            <table class="custom-table">
-              <thead><tr><th scope="col">Ação</th><th scope="col" class="text-right">Cotação usada</th><th scope="col" class="text-right">Preço teto</th><th scope="col" class="text-right">Margem de segurança</th><th scope="col" class="text-right">Simulação</th></tr></thead>
+            <table class="custom-table compact">
+              <thead><tr>
+                <th scope="col">Ação</th><th scope="col">Setor</th><th scope="col" class="text-right">Cotação usada</th>
+                <th scope="col" class="text-right">Dividendo por ação</th><th scope="col" class="text-right">Preço teto</th>
+                <th scope="col" class="text-right">Margem de segurança</th><th scope="col">Situação</th>
+                <th scope="col" class="text-right" data-reference-teto hidden>Barsi (5 anos)</th>
+                <th scope="col" class="text-right" data-reference-teto hidden>Barsi (Projetivo)</th>
+                <th scope="col" class="text-right" data-reference-teto hidden>Minha Planilha</th>
+                <th scope="col" class="text-right">Ações</th>
+              </tr></thead>
               <tbody id="teto-projetivo-rows"></tbody>
             </table>
           </div>
@@ -4818,6 +4887,7 @@ const AppState = {
   portAssetChartInstance: null,
   portSectorChartInstance: null,
   cachedStockList: [],
+  stockListFetchedAt: null,
   stockMap: {},
   runtimeCache: {},
   chatHistory: [],
@@ -5167,6 +5237,8 @@ function openAuditModal(ticker) {
   // Denominador e o PRECO ATUAL (nao o teto) - mesma convencao da coluna "M.
   // SEG." da planilha do usuario (confirmado batendo os numeros linha a linha).
   const myTetoMargin = (myTeto && myTeto.precoTeto != null && price > 0) ? ((myTeto.precoTeto - price) / price) * 100 : null;
+  const [projectionYear] = tetoProjetivoYears();
+  const projected = getSavedTetoProjetivo(t, projectionYear);
   const effFund = getEffectiveFundamentals(t, fund);
   const lpa = effFund.lpa || (fund.netIncome && fund.shares ? (fund.netIncome / fund.shares) : 0);
   const dyProj = (price > 0 && fund.dpaProj != null) ? (fund.dpaProj / price) * 100 : null;
@@ -5209,7 +5281,7 @@ function openAuditModal(ticker) {
         </div>
       </div>
       <div class="audit-kpi-card">
-        <div class="audit-kpi-lbl">🚀 Preço Teto Projetivo</div>
+        <div class="audit-kpi-lbl">🚀 Preço Teto Projetivo (Barsi)</div>
         <div class="audit-kpi-val" style="color: var(--green);">${NumFmt.money(precoTetoProj)}</div>
         <div class="audit-kpi-sub" style="color: var(--accent); font-weight:600;">
           Yield Projetado: ${NumFmt.num(dyProj, 1)}%
@@ -5241,6 +5313,12 @@ function openAuditModal(ticker) {
         </div>
       </div>
       `; })() : ''}
+      ${projected.teto != null ? `
+      <div class="audit-kpi-card" style="border-color:var(--red-glow);">
+        <div class="audit-kpi-lbl">🔴 Teto Projetivo pessoal (${projectionYear})</div>
+        <div class="audit-kpi-val" style="color:var(--red);">${NumFmt.money(projected.teto)}</div>
+        <div class="audit-kpi-sub">Margem ${tetoProjetivoMarginHtml(projected.margin)} · Dividendo por ação ${NumFmt.money(projected.dpa)}</div>
+      </div>` : ''}
     </div>
 
     <!-- TWO BALANCED AUDIT COLUMNS -->
@@ -5976,6 +6054,7 @@ async function fetchPrecoTetoSheet(silent = true) {
     localStorage.setItem('b3_preco_teto_sheet_updated', AppState.precoTetoSheetUpdatedAt);
     renderDataFreshnessStatus();
     if (AppState.activeTab === 'tetoplanilha') renderTetoPlanilhaView();
+    if (AppState.activeTab === 'tetoprojetivo' && document.getElementById('teto-projetivo-compare').checked) renderTetoProjetivoView();
 
     if (!silent) showToast(`🧮 Preço teto atualizado da sua planilha (${Object.keys(parsed).length} ativos).`, 'success');
     return parsed;
@@ -6113,6 +6192,27 @@ function tetoProjetivoQuote(symbol) {
   return Number.isFinite(quote) && quote > 0 ? quote : null;
 }
 
+function isTetoProjetivoStock(symbol) {
+  return /^[A-Z0-9]{4}(?:[3-8]|11)$/.test(symbol) && !isETF(symbol) && !isFII(symbol);
+}
+
+function getSavedTetoProjetivo(symbol, year = tetoProjetivoYears()[0], price = tetoProjetivoQuote(symbol)) {
+  const simulation = AppState.precoTetoProjetivo[symbol];
+  return calculateTetoProjetivo(simulation?.years?.[year], simulation?.dy, price);
+}
+
+function tetoProjetivoPosition(teto, price) {
+  if (teto == null) return 'missing';
+  if (!(price > 0)) return 'no-quote';
+  return price <= teto ? 'within' : 'above';
+}
+
+function tetoProjetivoMarginHtml(margin) {
+  if (margin == null) return '—';
+  const color = margin === 0 ? 'var(--text-sub)' : margin > 0 ? 'var(--green)' : 'var(--red)';
+  return `<span style="color:${color};">${NumFmt.pct(margin)}</span>`;
+}
+
 function renderTetoProjetivoView() {
   const rows = document.getElementById('teto-projetivo-rows');
   const select = document.getElementById('teto-projetivo-year');
@@ -6126,38 +6226,119 @@ function renderTetoProjetivoView() {
 
   const query = importNorm(document.getElementById('teto-projetivo-search').value);
   const savedOnly = document.getElementById('teto-projetivo-saved').checked;
+  const excludeFinance = document.getElementById('teto-projetivo-exclude-finance').checked;
+  const universe = document.getElementById('teto-projetivo-universe').value;
+  const position = document.getElementById('teto-projetivo-position').value;
+  const compare = document.getElementById('teto-projetivo-compare').checked;
+  document.querySelectorAll('#teto-projetivo-table [data-reference-teto]').forEach(th => { th.hidden = !compare; });
+  const sectorSelect = document.getElementById('teto-projetivo-sector');
+  const prevSector = sectorSelect.value;
   const symbols = new Set([
     ...Object.keys(B3_FUNDAMENTAL_DB), ...Object.keys(AppState.stockMap), ...AppState.favorites, ...Object.keys(saved)
   ]);
-  const content = [...symbols].sort().filter(symbol =>
-    /^[A-Z0-9]{4}(?:[3-8]|11)$/.test(symbol) && !isETF(symbol) && !isFII(symbol)
-  ).map(symbol => {
-    const simulation = saved[symbol];
-    const assumptions = simulation?.years?.[year];
-    if (savedOnly && !assumptions) return '';
-    const name = B3_FUNDAMENTAL_DB[symbol]?.name || AppState.stockMap[symbol]?.name || '';
-    if (!importNorm(`${symbol} ${name}`).includes(query)) return '';
-    const price = simulation?.price ?? tetoProjetivoQuote(symbol);
-    const { teto, margin } = calculateTetoProjetivo(assumptions, simulation?.dy, price);
-    return `<tr>
-      <td><div class="asset-cell">${getAssetLogoHtml(symbol, 34)}<div class="asset-info"><strong>${symbol}</strong><span>${importEsc(name)}</span></div></div></td>
-      <td class="text-right text-mono">${NumFmt.money(price)}${simulation?.price != null ? '<small style="display:block;color:var(--text-sub);">Manual</small>' : ''}</td>
-      <td class="text-right text-mono" style="font-weight:700;color:var(--accent);">${NumFmt.money(teto)}</td>
-      <td class="text-right text-mono">${NumFmt.pct(margin)}</td>
-      <td class="text-right"><button type="button" class="btn btn-secondary btn-sm" data-symbol="${symbol}"
-        aria-label="${simulation ? 'Editar simulação de' : 'Simular'} ${symbol}" onclick="openTetoProjetivo(this.dataset.symbol)">${simulation ? 'Editar simulação' : 'Simular'}</button></td>
-    </tr>`;
-  }).join('');
-  rows.innerHTML = content || `<tr><td colspan="5" style="white-space:normal;">${savedOnly ? 'Nenhuma simulação salva para este filtro.' : 'Nenhuma ação encontrada.'}</td></tr>`;
+  const candidates = [...symbols].filter(isTetoProjetivoStock).map(symbol => {
+    const fund = B3_FUNDAMENTAL_DB[symbol];
+    const quote = AppState.stockMap[symbol];
+    const name = fund?.name || quote?.name || '';
+    const sector = normalizeSectorName(fund?.sector || quote?.sector || 'Sem setor informado');
+    return { symbol, name, sector, favorite: isAssetFavorite(symbol) };
+  }).filter(({ symbol, sector, favorite }) => {
+    if (universe === 'favorite' && !favorite) return false;
+    if (universe === 'besst' && !evaluateBESSTSector(sector, symbol).isBESST) return false;
+    return !excludeFinance || !isMagicFormulaFinancial(symbol, sector);
+  });
+
+  const sectors = new Set(candidates.map(row => row.sector));
+  sectorSelect.innerHTML = '<option value="">Todos os setores</option>' + [...sectors]
+    .sort((a, b) => a.localeCompare(b, 'pt-BR')).map(sector => `<option>${importEsc(sector)}</option>`).join('');
+  sectorSelect.value = sectors.has(prevSector) ? prevSector : '';
+  const matches = candidates.filter(({ symbol, name, sector }) =>
+    (!sectorSelect.value || sector === sectorSelect.value) && (!savedOnly || saved[symbol]?.years?.[year]) &&
+    importNorm(`${symbol} ${name} ${sector}`).includes(query)
+  ).map(item => {
+    const { symbol } = item;
+    const marketPrice = tetoProjetivoQuote(symbol);
+    const price = saved[symbol]?.price ?? marketPrice;
+    const results = getSavedTetoProjetivo(symbol, year, price);
+    return { ...item, ...results, marketPrice, price, position: tetoProjetivoPosition(results.teto, price) };
+  });
+
+  const count = (id, items) => { document.getElementById(id).textContent = items.length; };
+  count('teto-projetivo-total', matches.filter(row => row.teto != null));
+  count('teto-projetivo-within', matches.filter(row => row.position === 'within'));
+  count('teto-projetivo-above', matches.filter(row => row.position === 'above'));
+  document.getElementById('teto-projetivo-quote-time').textContent = AppState.stockListFetchedAt
+    ? AppState.stockListFetchedAt.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '—';
+
+  const visible = matches.filter(row => !position || row.position === position).sort((a, b) => {
+    if (a.margin === b.margin) return a.symbol.localeCompare(b.symbol);
+    if (a.margin == null) return 1;
+    if (b.margin == null) return -1;
+    return b.margin - a.margin;
+  });
+  document.getElementById('teto-projetivo-count').textContent = `${visible.length} ${visible.length === 1 ? 'ação exibida' : 'ações exibidas'}`;
+  rows.innerHTML = visible.map((item, index) => renderTetoProjetivoRow(item, index + 1, compare)).join('') ||
+    `<tr><td colspan="${compare ? 11 : 8}" style="white-space:normal;">${savedOnly ? 'Nenhuma simulação salva para este filtro.' : 'Nenhuma ação encontrada com os filtros selecionados.'}</td></tr>`;
+  const dialog = document.getElementById('teto-projetivo-dialog');
+  if (dialog.open) updateTetoProjetivoResults(dialog.querySelector('form'));
+}
+
+function renderTetoProjetivoRow(item, rank, compare) {
+  const { symbol, name, sector, favorite, marketPrice, price, dpa, teto, margin, position } = item;
+  const simulation = AppState.precoTetoProjetivo[symbol];
+  const status = {
+    within: '<span class="status-pill good">Até o teto</span>',
+    above: '<span class="status-pill bad">Acima do teto</span>',
+    missing: '<span class="badge badge-flat">Sem cálculo</span>',
+    'no-quote': '<span class="status-pill warn">Sem cotação</span>'
+  }[position];
+  const change = AppState.stockMap[symbol]?.change;
+  const priceNote = simulation?.price != null ? 'Manual' : Number.isFinite(change) ? NumFmt.pct(change) : '';
+  const fund = B3_FUNDAMENTAL_DB[symbol];
+  return `<tr>
+    <td><div class="asset-cell">${getAssetLogoHtml(symbol, 34)}<div class="asset-info">
+      <strong>${symbol}</strong><span>${importEsc(name)}</span>
+    </div><button class="btn btn-icon btn-sm" type="button" aria-label="${favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'} ${symbol}"
+      aria-pressed="${favorite}" onclick="toggleAssetFavorite('${symbol}')">${favorite ? '⭐' : '☆'}</button></div></td>
+    <td>${importEsc(sector)}</td>
+    <td class="text-right text-mono">${NumFmt.money(price)}${priceNote ? `<small style="display:block;color:var(--text-sub);">${priceNote}</small>` : ''}</td>
+    <td class="text-right text-mono">${NumFmt.money(dpa)}</td>
+    <td class="text-right text-mono" style="font-weight:700;color:var(--accent);">${NumFmt.money(teto)}</td>
+    <td class="text-right text-mono">${margin != null ? `<span class="badge badge-flat" title="Posição entre as ações exibidas">#${rank}</span> ` : ''}${tetoProjetivoMarginHtml(margin)}</td>
+    <td>${status}</td>
+    ${compare ? `
+      <td class="text-right text-mono">${NumFmt.money(fund?.dpa5y > 0 ? fund.dpa5y / 0.06 : null)}</td>
+      <td class="text-right text-mono">${NumFmt.money(fund?.dpaProj > 0 ? fund.dpaProj / 0.06 : null)}</td>
+      <td class="text-right text-mono">${NumFmt.money(AppState.precoTetoSheet?.[symbol]?.precoTeto)}</td>` : ''}
+    <td><div class="teto-projetivo-actions">
+      <button type="button" class="btn btn-secondary btn-sm" data-symbol="${symbol}" aria-label="${simulation ? 'Editar simulação de' : 'Simular'} ${symbol}"
+        onclick="openTetoProjetivo(this.dataset.symbol)">${simulation ? 'Editar simulação' : 'Simular'}</button>
+      <button type="button" class="btn btn-icon btn-sm" title="Lançar compra" aria-label="Lançar compra de ${symbol}" onclick="openAddTradeModal('${symbol}', ${marketPrice ?? 'null'})">➕</button>
+      <button type="button" class="btn btn-icon btn-sm" title="Ver gráfico" aria-label="Ver gráfico de ${symbol}" onclick="openTickerDirect('${symbol}')">📈</button>
+      <button type="button" class="btn btn-icon btn-sm" title="Parecer com IA" aria-label="Parecer com IA de ${symbol}" onclick="askAIToAnalyzeStock('${symbol}')">🤖</button>
+      <button type="button" class="btn btn-icon btn-sm" title="Validar dados" aria-label="Validar dados de ${symbol}" onclick="openAuditModal('${symbol}')">🔍</button>
+    </div></td>
+  </tr>`;
 }
 
 async function loadTetoProjetivoView() {
   renderTetoProjetivoView();
   await StockAPI.getFullB3List();
-  if (AppState.activeTab !== 'tetoprojetivo') return;
-  const dialog = document.getElementById('teto-projetivo-dialog');
-  if (dialog.open) updateTetoProjetivoResults(dialog.querySelector('form'));
-  renderTetoProjetivoView();
+  if (AppState.activeTab === 'tetoprojetivo') renderTetoProjetivoView();
+}
+
+async function refreshTetoProjetivoQuotes() {
+  const button = document.getElementById('teto-projetivo-refresh');
+  button.disabled = true;
+  button.textContent = 'Atualizando cotações…';
+  try {
+    const quotes = await StockAPI.getFullB3List(true);
+    if (AppState.activeTab === 'tetoprojetivo') renderTetoProjetivoView();
+    showToast(quotes.length ? 'Cotações atualizadas.' : 'Não foi possível atualizar as cotações agora.', quotes.length ? 'success' : 'warn');
+  } finally {
+    button.disabled = false;
+    button.textContent = '🔄 Atualizar cotações';
+  }
 }
 
 function tetoProjetivoInputText(value) {
@@ -6794,14 +6975,15 @@ const StockAPI = {
     return res.json();
   },
 
-  async getFullB3List() {
-    if (AppState.cachedStockList && AppState.cachedStockList.length > 0) {
+  async getFullB3List(force = false) {
+    if (!force && AppState.cachedStockList && AppState.cachedStockList.length > 0) {
       return AppState.cachedStockList;
     }
     try {
       const res = await this.request('/quote/list');
       if (res.stocks && res.stocks.length) {
         AppState.cachedStockList = res.stocks;
+        AppState.stockListFetchedAt = new Date();
         res.stocks.forEach(s => {
           const sym = (s.stock || s.symbol || '').toUpperCase();
           if (sym) AppState.stockMap[sym] = s;
@@ -6963,6 +7145,8 @@ function generateExtendedHistoricalCandles(ticker, targetDays, baseCandles, curr
 // ==========================================
 async function renderFavoritesView() {
   const container = document.getElementById('favorites-container');
+  const [projectionYear] = tetoProjetivoYears();
+  document.getElementById('fav-projetivo-year').textContent = `(${projectionYear})`;
   const countEl = document.getElementById('stat-total-stocks');
   if (countEl) countEl.textContent = AppState.favorites.length;
 
@@ -6973,6 +7157,8 @@ async function renderFavoritesView() {
         <div class="state-title">Nenhum ativo nos favoritos</div>
         <div class="state-desc">Adicione tickers no campo acima para acompanhar suas ações e fundos imobiliários favoritos.</div>
       </div>`;
+    filterFavoriteCategory(AppState.activeFavCategory || 'all');
+    document.getElementById('fav-projetivo-empty').textContent = '';
     return;
   }
 
@@ -7068,13 +7254,16 @@ async function renderFavoritesView() {
     const marginHtml = myTetoMargin != null
       ? `<span style="color:${myTetoMargin >= 0 ? 'var(--green)' : 'var(--red)'};">${myTetoMargin >= 0 ? '+' : ''}${NumFmt.num(myTetoMargin, 1)}%</span>`
       : '—';
+    const marketPrice = tetoProjetivoQuote(sym);
+    const projected = getSavedTetoProjetivo(sym, projectionYear, marketPrice);
+    const projectedPosition = isTetoProjetivoStock(sym) ? tetoProjetivoPosition(projected.teto, marketPrice) : '';
 
     const besstBadge = isBesst
       ? `<span class="status-pill good" style="font-size:10px; padding: 2px 6px;">BESST</span>`
       : `<span class="badge badge-flat" style="color:var(--accent); border-color:rgba(15,107,76,0.3); font-size:10px;">AÇÃO</span>`;
 
     return `
-      <tr class="fav-table-row" data-type="STOCK" data-besst="${isBesst}" data-sector="${sectorStr}" data-search="${sym} ${name} ${sectorStr}">
+      <tr class="fav-table-row" data-type="STOCK" data-besst="${isBesst}" data-sector="${sectorStr}" data-search="${sym} ${name} ${sectorStr}" data-projected-position="${projectedPosition}">
         <td>
           <div class="asset-cell">
             <span onclick="openTickerDirect('${sym}')" style="cursor: pointer;" title="Ver Gráfico & Análise Detalhada de ${sym}">${getAssetLogoHtml(sym, 34)}</span>
@@ -7092,6 +7281,8 @@ async function renderFavoritesView() {
         <td class="text-right"><span class="badge ${badgeCls}">${NumFmt.pct(chg)}</span></td>
         <td class="text-right text-mono" style="font-weight: 700; color: var(--accent);">${myTeto && myTeto.precoTeto != null ? NumFmt.money(myTeto.precoTeto) : '—'}</td>
         <td class="text-right text-mono" style="font-weight: 700;">${marginHtml}</td>
+        <td class="text-right text-mono" style="font-weight:700;color:var(--red);">${NumFmt.money(projected.teto)}</td>
+        <td class="text-right text-mono">${tetoProjetivoMarginHtml(projected.margin)}</td>
       </tr>
     `;
   }).join('');
@@ -7198,6 +7389,8 @@ async function renderFavoritesView() {
                 <th class="text-right">Var. Dia</th>
                 <th class="text-right" title="Preço teto calculado na sua planilha pessoal">Preço Teto (Minha Planilha)</th>
                 <th class="text-right" title="Margem de segurança do preço teto da sua planilha pessoal em relação à cotação atual">Margem de Segurança</th>
+                <th class="text-right">🔴 Teto Projetivo (${projectionYear})</th>
+                <th class="text-right" title="Margem do teto projetivo em relação à cotação de mercado">Margem Projetiva</th>
               </tr>
             </thead>
             <tbody>
@@ -7252,6 +7445,12 @@ async function renderFavoritesView() {
 // segmento de FII) presentes nas linhas da categoria ATUALMENTE ativa (nao
 // a lista global) - assim um setor sem nenhum ativo na categoria escolhida
 // (ex.: "Petróleo" com a categoria BESST ativa) nao aparece como opcao.
+function matchesFavoriteCategory(row, category) {
+  return category === 'all' || category === row.dataset.type ||
+    (category === 'BESST' && row.dataset.besst === 'true') ||
+    (category === 'PROJECTED' && Boolean(row.dataset.projectedPosition));
+}
+
 function renderFavSectorOptions() {
   const sel = document.getElementById('fav-sector-filter');
   if (!sel) return;
@@ -7259,15 +7458,12 @@ function renderFavSectorOptions() {
   const cat = AppState.activeFavCategory || 'all';
   const sectors = new Set();
   document.querySelectorAll('.fav-table-row').forEach(r => {
-    const type = r.getAttribute('data-type');
-    const isBesst = r.getAttribute('data-besst') === 'true';
-    const matchesCat = cat === 'all' || (cat === 'STOCK' && type === 'STOCK') || (cat === 'FII' && type === 'FII') || (cat === 'BESST' && isBesst);
-    if (!matchesCat) return;
-    const s = r.getAttribute('data-sector');
+    if (!matchesFavoriteCategory(r, cat)) return;
+    const s = r.dataset.sector;
     if (s) sectors.add(s);
   });
   const sorted = [...sectors].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  sel.innerHTML = `<option value="">Todos os Setores</option>` + sorted.map(s => `<option value="${s}">${s}</option>`).join('');
+  sel.innerHTML = '<option value="">Todos os Setores</option>' + sorted.map(s => `<option>${importEsc(s)}</option>`).join('');
   // Se o setor selecionado antes nao existe mais nessa categoria, volta pra "Todos".
   sel.value = (prevValue && sectors.has(prevValue)) ? prevValue : '';
 }
@@ -7313,31 +7509,30 @@ function removeBesstOverride(ticker) {
   renderFavoritesView();
 }
 
-// Filtro unico que combina categoria (botoes), setor (select) e busca por
-// texto - as 3 condicoes juntas, ao inves de 3 funcoes que sobrescreviam o
-// display umas das outras (o que fazia um filtro "esquecer" o outro).
+// Combina categoria, setor, busca e situação do teto projetivo.
 function applyFavoritesFilters() {
   const cat = AppState.activeFavCategory || 'all';
   const sector = document.getElementById('fav-sector-filter')?.value || '';
   const q = (document.getElementById('fav-filter-input')?.value || '').toLowerCase().trim();
+  const isProjected = cat === 'PROJECTED';
+  document.getElementById('fav-projetivo-control').hidden = !isProjected;
+  const projectedFilter = isProjected ? document.getElementById('fav-projetivo-filter').value : '';
 
   const stocksSec = document.getElementById('fav-stocks-section');
   const fiisSec = document.getElementById('fav-fiis-section');
-  if (stocksSec) stocksSec.style.display = (cat === 'all' || cat === 'STOCK' || cat === 'BESST') ? '' : 'none';
+  if (stocksSec) stocksSec.style.display = cat === 'FII' ? 'none' : '';
   if (fiisSec) fiisSec.style.display = (cat === 'all' || cat === 'FII') ? '' : 'none';
 
   const rows = document.querySelectorAll('.fav-table-row');
   let visibleCount = 0;
   rows.forEach(r => {
-    const type = r.getAttribute('data-type');
-    const isBesst = r.getAttribute('data-besst') === 'true';
-    const rowSector = r.getAttribute('data-sector') || '';
-    const text = (r.getAttribute('data-search') || '').toLowerCase();
-
-    const showCat = cat === 'all' || (cat === 'STOCK' && type === 'STOCK') || (cat === 'FII' && type === 'FII') || (cat === 'BESST' && isBesst);
-    const showSector = !sector || rowSector === sector;
+    const text = (r.dataset.search || '').toLowerCase();
+    const showSector = !sector || r.dataset.sector === sector;
     const showSearch = !q || text.includes(q);
-    const show = showCat && showSector && showSearch;
+    const projectedPosition = r.dataset.projectedPosition;
+    const showProjected = !projectedFilter || (projectedFilter === 'calculated'
+      ? projectedPosition !== 'missing' : projectedPosition === projectedFilter);
+    const show = matchesFavoriteCategory(r, cat) && showSector && showSearch && showProjected;
 
     r.style.display = show ? '' : 'none';
     if (show) visibleCount++;
@@ -7347,21 +7542,20 @@ function applyFavoritesFilters() {
   const subEl = document.getElementById('stat-total-stocks-sub');
   if (countEl) countEl.textContent = visibleCount;
   if (subEl) {
-    subEl.textContent = cat === 'STOCK' ? 'Ações B3 monitoradas' : (cat === 'FII' ? 'FIIs no radar' : (cat === 'BESST' ? 'Ações do método Barsi' : 'Ações & FIIs monitorados'));
+    subEl.textContent = { STOCK: 'Ações B3 monitoradas', FII: 'FIIs no radar', BESST: 'Ações do método Barsi', PROJECTED: 'Ações no filtro projetivo' }[cat] || 'Ações & FIIs monitorados';
   }
+  document.getElementById('fav-projetivo-empty').textContent = isProjected && visibleCount === 0
+    ? 'Nenhuma ação favorita encontrada. Confira os filtros ou calcule um teto na aba Preço Teto Projetivo.' : '';
 }
 
-function filterFavoriteCategory(cat, btnEl) {
+function filterFavoriteCategory(cat) {
   AppState.activeFavCategory = cat;
-  if (btnEl) {
-    document.querySelectorAll('#fav-category-bar .cat-btn').forEach(b => b.classList.remove('active'));
-    btnEl.classList.add('active');
-  }
+  document.querySelectorAll('#fav-category-bar .cat-btn').forEach(button => {
+    const active = button.dataset.category === cat;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
   renderFavSectorOptions();
-  applyFavoritesFilters();
-}
-
-function filterFavoritesBySector() {
   applyFavoritesFilters();
 }
 
@@ -7504,6 +7698,7 @@ function toggleAssetFavorite(ticker) {
   if (AppState.activeTab === 'fiis') renderFiisView();
   if (AppState.activeTab === 'barsi') renderBarsiView();
   if (AppState.activeTab === 'formula') executeMagicFormula();
+  if (AppState.activeTab === 'tetoprojetivo') renderTetoProjetivoView();
 }
 
 async function addToFavorites() {
@@ -9986,11 +10181,11 @@ function renderRealReturnCard() {
     <div style="font-size:11px; color:var(--text-sub); margin-top:4px;">Mesmos aportes e vendas, nas mesmas datas, aplicados no índice (juros compostos mensais a partir do mês seguinte). Proventos pagos incluídos; cotação atual do mercado.${r.preTable ? ' ⚠️ Há compras anteriores a jan/2025: a tabela de índices só começa em 2025, então para elas o índice conta só dali em diante (o índice fica subestimado).' : ''}</div>`;
 }
 
-// Alerta de oportunidade: favorito/ativo da carteira abaixo do Preco Teto
-// (planilha) ou do teto Barsi (DPA 5 anos / 6%). 1 aviso por ativo por semana.
+// Alerta de oportunidade: 1 aviso por ativo monitorado por semana.
 function checkPriceCeilingAlerts() {
   const watched = new Set([...(AppState.favorites || []), ...(AppState.trades || []).map(t => t.symbol)].map(s => String(s).toUpperCase()));
   const now = new Date();
+  const [projectionYear] = tetoProjetivoYears();
   const week = `${now.getFullYear()}-W${Math.ceil(((now - new Date(now.getFullYear(), 0, 1)) / 86400000 + 1) / 7)}`;
   let dirty = false;
   watched.forEach(sym => {
@@ -9999,9 +10194,11 @@ function checkPriceCeilingAlerts() {
     const sheetTeto = AppState.precoTetoSheet?.[sym]?.precoTeto;
     const fund = B3_FUNDAMENTAL_DB[sym];
     const barsiTeto = fund && Number(fund.dpa5y) > 0 ? Number(fund.dpa5y) / 0.06 : null;
+    const { teto: projectedTeto } = getSavedTetoProjetivo(sym, projectionYear, price);
     const hits = [];
     if (sheetTeto > 0 && price <= sheetTeto) hits.push(`Preço Teto (planilha) ${NumFmt.money(sheetTeto)}`);
     if (barsiTeto && price <= barsiTeto) hits.push(`Teto Barsi ${NumFmt.money(barsiTeto)}`);
+    if (projectedTeto > 0 && price <= projectedTeto) hits.push(`Teto Projetivo pessoal ${NumFmt.money(projectedTeto)}`);
     if (!hits.length) return;
     const alertId = `teto-${sym}-${week}`;
     if (AppState.triggeredUnusualSpendingAlerts.includes(alertId)) return;
@@ -16172,6 +16369,12 @@ function evaluateBESSTSector(sector, ticker) {
 // ==========================================
 // TAB 5: A FÓRMULA MÁGICA (REACTIVE FAVORITES)
 // ==========================================
+function isMagicFormulaFinancial(ticker, sector) {
+  const name = importNorm(sector);
+  return /banco|bank|segur|insur|holding/.test(name) ||
+    ['ITUB3', 'ITUB4', 'BBDC3', 'BBDC4', 'BBAS3', 'SANB3', 'SANB4', 'SANB11', 'ABCB4', 'BRSR3', 'BRSR6', 'BPAC3', 'BPAC11', 'BAZA3', 'BMEB3', 'BMEB4', 'BSLI3', 'BSLI4', 'CXSE3', 'PSSA3', 'IRBR3', 'WIZC3', 'BBSE3', 'ITSA3', 'ITSA4', 'BRAP3', 'BRAP4'].includes(ticker);
+}
+
 async function executeMagicFormula() {
   const btn = document.getElementById('btn-run-formula');
   const resContainer = document.getElementById('formula-results-container');
@@ -16196,16 +16399,9 @@ async function executeMagicFormula() {
   try {
     await StockAPI.getFullB3List();
     
-    const candidates = AppState.favorites.filter(t => {
-      if (isFII(t)) return false;
-      const fund = B3_FUNDAMENTAL_DB[t];
-      const sec = fund?.sector || '';
-      if (exclFin) {
-        if (sec.includes('Banco') || sec.includes('Segur') || sec.includes('Holding')) return false;
-        return !['ITUB3', 'ITUB4', 'BBDC3', 'BBDC4', 'BBAS3', 'SANB3', 'SANB4', 'SANB11', 'ABCB4', 'BRSR3', 'BRSR6', 'BPAC3', 'BPAC11', 'BAZA3', 'BMEB3', 'BMEB4', 'BSLI3', 'BSLI4', 'CXSE3', 'PSSA3', 'IRBR3', 'WIZC3', 'BBSE3', 'ITSA3', 'ITSA4', 'BRAP3', 'BRAP4'].includes(t);
-      }
-      return true;
-    });
+    const candidates = AppState.favorites.filter(t =>
+      !isFII(t) && (!exclFin || !isMagicFormulaFinancial(t, B3_FUNDAMENTAL_DB[t]?.sector))
+    );
 
     if (candidates.length === 0) {
       resContainer.innerHTML = `
@@ -17586,6 +17782,8 @@ async function renderStockChart(ticker, range = '1y', interval = '1d') {
     const myTeto = AppState.precoTetoSheet?.[ticker.toUpperCase()] || null;
     // Denominador e o preco atual, mesma convencao da coluna "M. SEG." da planilha.
     const myTetoMargin = (myTeto && myTeto.precoTeto != null && price > 0) ? ((myTeto.precoTeto - price) / price) * 100 : null;
+    const [projectionYear] = tetoProjetivoYears();
+    const projected = getSavedTetoProjetivo(ticker.toUpperCase(), projectionYear, price);
 
     const isFav = isAssetFavorite(ticker);
     const favBtnHtml = isFav
@@ -17631,6 +17829,12 @@ async function renderStockChart(ticker, range = '1y', interval = '1d') {
             </div>
           </div>
           `; })() : ''}
+          ${projected.teto != null ? `
+          <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+            <div style="font-size:11px;color:var(--text-sub);text-transform:uppercase;">🔴 Teto Projetivo pessoal (${projectionYear})</div>
+            <div class="text-mono" style="font-size:16px;font-weight:800;color:var(--red);">${NumFmt.money(projected.teto)}</div>
+            <div style="font-size:12px;font-weight:700;">${tetoProjetivoMarginHtml(projected.margin)}</div>
+          </div>` : ''}
         </div>
       </div>
     `;
@@ -17795,6 +17999,7 @@ async function renderComparator() {
   }
 
   await StockAPI.getFullB3List();
+  const [projectionYear] = tetoProjetivoYears();
   const quotes = AppState.comparatorStocks.map(sym => {
     const s = sym.toUpperCase();
     const mapItem = AppState.stockMap[s];
@@ -17844,7 +18049,8 @@ async function renderComparator() {
       teto5y: teto5y,
       margin5y: margin5y,
       tetoProj: tetoProj,
-      marginProj: marginProj
+      marginProj: marginProj,
+      personalProjection: getSavedTetoProjetivo(s, projectionYear)
     };
   });
 
@@ -17872,8 +18078,16 @@ async function renderComparator() {
       ${quotes.map(q => `<td class="text-center text-mono" style="font-weight:700; color:${q.margin5y >= 0 ? 'var(--green)' : 'var(--red)'};">${q.teto5y > 0 ? (q.margin5y >= 0 ? '+' : '') + NumFmt.num(q.margin5y, 1) + '%' : '—'}</td>`).join('')}
     </tr>
     <tr>
-      <td style="font-weight:600;">🚀 Preço Teto Projetivo (Futuro)</td>
+      <td style="font-weight:600;">🚀 Preço Teto Projetivo (Barsi)</td>
       ${quotes.map(q => `<td class="text-center text-mono" style="color:var(--green);font-weight:700;" title="DPA Projetado / 0,06">${q.tetoProj > 0 ? NumFmt.money(q.tetoProj) : '—'}</td>`).join('')}
+    </tr>
+    <tr>
+      <td style="font-weight:600;">🔴 Teto Projetivo pessoal (${projectionYear})</td>
+      ${quotes.map(q => `<td class="text-center text-mono" style="color:var(--red);font-weight:700;">${NumFmt.money(q.personalProjection.teto)}</td>`).join('')}
+    </tr>
+    <tr>
+      <td style="font-weight:600;">🛡️ Margem do Teto Projetivo pessoal</td>
+      ${quotes.map(q => `<td class="text-center text-mono">${tetoProjetivoMarginHtml(q.personalProjection.margin)}</td>`).join('')}
     </tr>
     <tr>
       <td style="font-weight:600;">💰 Dividend Yield (12M)</td>
@@ -18387,13 +18601,16 @@ async function refreshBackgroundPushSettings() {
 
 function pushMarketSnapshot() {
   const today = getLocalTodayStr();
+  const [projectionYear] = tetoProjetivoYears();
   const ceilings = {};
   for (const ticker of new Set([...(AppState.favorites || []), ...(AppState.trades || []).map(tx => tx.symbol)])) {
     const symbol = String(ticker).toUpperCase();
     if (!/^[A-Z0-9]{4,12}$/.test(symbol)) continue;
     const sheet = Number(AppState.precoTetoSheet?.[symbol]?.precoTeto) || 0;
     const barsi = (Number(B3_FUNDAMENTAL_DB[symbol]?.dpa5y) || 0) / 0.06;
-    if (Math.max(sheet, barsi) > 0) ceilings[symbol] = Math.max(sheet, barsi);
+    const { teto: projected } = getSavedTetoProjetivo(symbol, projectionYear, null);
+    const threshold = Math.max(sheet, barsi, projected ?? 0);
+    if (threshold > 0) ceilings[symbol] = threshold;
   }
   const dividends = B3_DIVIDEND_CALENDAR.filter(event => event.dateCom >= today)
     .map(({ id, symbol, dateCom }) => ({ id, symbol, dateCom }));
