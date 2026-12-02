@@ -6207,6 +6207,7 @@ const TETO_PROJETIVO_FIELDS = [
   { key: 'payout', label: 'Payout', unit: '%', min: 'nonnegative' }
 ];
 const TETO_PROJETIVO_UNIT_FACTORS = { ALUP11: 3, BPAC11: 3, KLBN11: 5, SANB11: 2, SAPR11: 5, TAEE11: 3 };
+const TETO_PROJETIVO_DEFAULT_DY = 6;
 
 function tetoProjetivoYears() {
   const year = Number(new Date().toLocaleString('en-US', { year: 'numeric', timeZone: 'America/Sao_Paulo' }));
@@ -6434,7 +6435,7 @@ function renderTetoProjetivoMatrix(years, saved) {
     ${resultRow('dpa', 'Dividendos por ação')}
     ${resultRow('yieldAtPrice', 'DY à cotação')}
     <tr><th scope="row">DY exigido <small>% ao ano</small></th><td colspan="${columns.length}">
-      <input class="input-field" name="dy" inputmode="decimal" data-min="positive" required aria-label="Rendimento anual desejado (DY %)" value="${tetoProjetivoInputText(saved?.dy ?? 6)}">
+      <input class="input-field" name="dy" inputmode="decimal" data-min="positive" required aria-label="Rendimento anual desejado (DY %)" value="${tetoProjetivoInputText(saved?.dy ?? TETO_PROJETIVO_DEFAULT_DY)}">
     </td></tr>
     ${resultRow('teto', 'Preço teto', 'teto-projetivo-total')}
     ${resultRow('margin', 'Margem de segurança')}`;
@@ -6558,7 +6559,7 @@ function updateTetoProjetivoResults(form) {
 
 function clearTetoProjetivoDraft(form) {
   form.querySelectorAll('input').forEach(input => { input.value = ''; });
-  form.elements.dy.value = '6';
+  form.elements.dy.value = TETO_PROJETIVO_DEFAULT_DY;
   document.getElementById('teto-projetivo-manual-price').open = false;
   updateTetoProjetivoResults(form);
 }
@@ -6581,7 +6582,8 @@ function saveTetoProjetivo(event) {
     else delete years[year];
   });
   if (!form.reportValidity()) return;
-  if (Object.keys(years).length) all[symbol] = { dy, price, years };
+  const hasSavedValues = Object.keys(years).length > 0 || dy !== TETO_PROJETIVO_DEFAULT_DY || price != null;
+  if (hasSavedValues) all[symbol] = { dy, price, years };
   else delete all[symbol];
 
   try {
@@ -6595,7 +6597,7 @@ function saveTetoProjetivo(event) {
   renderTetoProjetivoView();
   const button = document.querySelector(`#teto-projetivo-rows [data-symbol="${symbol}"]`);
   (button || document.getElementById('teto-projetivo-search')).focus();
-  showToast(Object.keys(years).length ? 'Simulação salva.' : 'Simulação limpa.', 'success');
+  showToast(hasSavedValues ? 'Simulação salva.' : 'Simulação limpa.', 'success');
 }
 
 function updateTetoPlanilhaStats(rows) {
