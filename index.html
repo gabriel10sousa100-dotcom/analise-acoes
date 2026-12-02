@@ -1784,7 +1784,7 @@
         <div class="card-header" style="align-items:center; gap:12px; flex-wrap:wrap;">
           <div>
             <h1 class="page-title">🔴 Preço Teto Projetivo</h1>
-            <p class="page-desc" style="margin-bottom:0;">Compare suas projeções de dividendos com a cotação das ações.</p>
+            <p class="page-desc" style="margin-bottom:0;">Simule o preço teto das suas ações favoritas e compare com a cotação de mercado.</p>
           </div>
           <button type="button" class="btn btn-secondary btn-sm" id="teto-projetivo-refresh" onclick="refreshTetoProjetivoQuotes()">🔄 Atualizar cotações</button>
         </div>
@@ -1814,7 +1814,7 @@
             </label>
             <label>Universo
               <select class="select-field" id="teto-projetivo-universe" onchange="renderTetoProjetivoView()">
-                <option value="">Todas as ações</option><option value="favorite">Favoritas</option><option value="besst">Ações BESST (Barsi)</option>
+                <option value="favorite" selected>Favoritas</option><option value="">Todas as ações</option><option value="besst">Ações BESST (Barsi)</option>
               </select>
             </label>
             <label>Cotação em relação ao teto
@@ -4854,8 +4854,8 @@ const AppState = {
   expandedPositions: {},
   favorites: (function() {
     try {
-      const f = JSON.parse(localStorage.getItem('b3_favorites') || '[]');
-      return (Array.isArray(f) && f.length > 0) ? f : [...DEFAULT_FAVORITES];
+      const f = JSON.parse(localStorage.getItem('b3_favorites'));
+      return Array.isArray(f) ? f : [...DEFAULT_FAVORITES];
     } catch(e) {
       return [...DEFAULT_FAVORITES];
     }
@@ -6277,8 +6277,11 @@ function renderTetoProjetivoView() {
     return b.margin - a.margin;
   });
   document.getElementById('teto-projetivo-count').textContent = `${visible.length} ${visible.length === 1 ? 'ação exibida' : 'ações exibidas'}`;
+  const emptyMessage = universe === 'favorite' && !AppState.favorites.some(isTetoProjetivoStock)
+    ? 'Escolha Todas as ações e marque a estrela ao lado de uma empresa para começar a simular.'
+    : savedOnly ? 'Nenhuma simulação salva para este filtro.' : 'Nenhuma ação encontrada com os filtros selecionados.';
   rows.innerHTML = visible.map((item, index) => renderTetoProjetivoRow(item, index + 1, compare)).join('') ||
-    `<tr><td colspan="${compare ? 11 : 8}" style="white-space:normal;">${savedOnly ? 'Nenhuma simulação salva para este filtro.' : 'Nenhuma ação encontrada com os filtros selecionados.'}</td></tr>`;
+    `<tr><td colspan="${compare ? 11 : 8}" style="white-space:normal;">${emptyMessage}</td></tr>`;
   const dialog = document.getElementById('teto-projetivo-dialog');
   if (dialog.open) updateTetoProjetivoResults(dialog.querySelector('form'));
 }
@@ -6311,8 +6314,8 @@ function renderTetoProjetivoRow(item, rank, compare) {
       <td class="text-right text-mono">${NumFmt.money(fund?.dpaProj > 0 ? fund.dpaProj / 0.06 : null)}</td>
       <td class="text-right text-mono">${NumFmt.money(AppState.precoTetoSheet?.[symbol]?.precoTeto)}</td>` : ''}
     <td><div class="teto-projetivo-actions">
-      <button type="button" class="btn btn-secondary btn-sm" data-symbol="${symbol}" aria-label="${simulation ? 'Editar simulação de' : 'Simular'} ${symbol}"
-        onclick="openTetoProjetivo(this.dataset.symbol)">${simulation ? 'Editar simulação' : 'Simular'}</button>
+      ${favorite ? `<button type="button" class="btn btn-secondary btn-sm" data-symbol="${symbol}" aria-label="${simulation ? 'Editar simulação de' : 'Simular'} ${symbol}"
+        onclick="openTetoProjetivo(this.dataset.symbol)">${simulation ? 'Editar simulação' : 'Simular'}</button>` : ''}
       <button type="button" class="btn btn-icon btn-sm" title="Lançar compra" aria-label="Lançar compra de ${symbol}" onclick="openAddTradeModal('${symbol}', ${marketPrice ?? 'null'})">➕</button>
       <button type="button" class="btn btn-icon btn-sm" title="Ver gráfico" aria-label="Ver gráfico de ${symbol}" onclick="openTickerDirect('${symbol}')">📈</button>
       <button type="button" class="btn btn-icon btn-sm" title="Parecer com IA" aria-label="Parecer com IA de ${symbol}" onclick="askAIToAnalyzeStock('${symbol}')">🤖</button>
@@ -6346,6 +6349,10 @@ function tetoProjetivoInputText(value) {
 }
 
 function openTetoProjetivo(symbol) {
+  if (!isTetoProjetivoStock(symbol) || !isAssetFavorite(symbol)) {
+    showToast('Adicione a ação aos favoritos para simular seu preço teto projetivo.', 'info');
+    return;
+  }
   const dialog = document.getElementById('teto-projetivo-dialog');
   const form = dialog.querySelector('form');
   const saved = AppState.precoTetoProjetivo[symbol];
@@ -6425,6 +6432,10 @@ function saveTetoProjetivo(event) {
   event.preventDefault();
   const form = event.currentTarget;
   const symbol = form.dataset.symbol;
+  if (!isTetoProjetivoStock(symbol) || !isAssetFavorite(symbol)) {
+    showToast('Adicione a ação aos favoritos para salvar a simulação.', 'info');
+    return;
+  }
   const all = { ...AppState.precoTetoProjetivo };
   const years = { ...all[symbol]?.years };
   const dy = readTetoProjetivoInput(form.elements.dy);
@@ -19922,9 +19933,6 @@ async function initApp() {
   }
 
   try {
-    if (!AppState.favorites || !AppState.favorites.length) {
-      AppState.favorites = [...DEFAULT_FAVORITES];
-    }
     renderFavoritesView();
   } catch (e) {
     console.error('Erro na renderizaÃ§Ã£o inicial de favoritos:', e);
