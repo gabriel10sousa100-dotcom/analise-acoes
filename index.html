@@ -257,9 +257,27 @@
     .finance-file-options { position: absolute; z-index: 8; inset-block-start: calc(100% + 4px); inset-inline-start: 0; min-width: 100%; padding: 4px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: 0 6px 16px rgba(0,0,0,0.12); }
     .finance-file-options button { width: 100%; justify-content: flex-start; white-space: nowrap; }
     .finance-month-delete-btn { color: var(--red); font-size: 16px; }
+    .finance-category-card [hidden] { display: none; }
+    .finance-category-options { display: flex; margin: 12px 0; border: 1px solid var(--border); border-radius: var(--radius-md); }
+    .finance-category-options .btn { flex: 1; border-radius: var(--radius-md); color: var(--text); }
+    .finance-category-options .btn:hover { background: var(--card-hover); }
+    .finance-category-options .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+    .finance-category-toolbar { margin-bottom: 12px; }
+    .finance-category-period { font-size: 13px; font-weight: 600; }
+    .finance-category-chart-content { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); align-items: center; gap: 16px 28px; }
+    .finance-category-donut { position: relative; width: min(100%, 248px); aspect-ratio: 1; margin-inline: auto; }
+    .finance-category-chart-total { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+    .finance-category-chart-total .text-mono { font-size: clamp(11px, 3.4vw, 15px); font-weight: 700; }
+    .finance-category-legend { list-style: none; display: grid; gap: 8px; font-size: 12.5px; }
+    .finance-category-legend li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
+    .finance-category-legend-label { overflow-wrap: anywhere; }
+    .finance-category-swatch { width: 9px; height: 9px; border-radius: 3px; background: var(--category-color); }
+    .finance-category-share { color: var(--text-sub); font-size: 11px; }
     .finance-compare-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     .finance-compare-table th, .finance-compare-table td { padding: 6px; }
     .finance-compare-table th { color: var(--text-sub); font-size: 11px; text-transform: uppercase; overflow-wrap: anywhere; }
+    .finance-compare-panel { container-type: inline-size; }
+    .finance-compare-short-month { display: none; }
     .finance-compare-table tbody tr { border-top: 1px solid var(--border); }
     .finance-compare-table .finance-compare-total { border-top: 2px solid var(--border); font-weight: 700; }
     .finance-compare-table .finance-compare-details-cell { padding: 10px; background: var(--bg); }
@@ -276,11 +294,14 @@
     .finance-compare-edit-label { display: block; color: var(--accent); font-size: 11px; font-weight: 600; }
     .finance-compare-details small { display: block; color: var(--text-sub); }
     .finance-compare-edit .text-mono { color: var(--red); }
-    @media (max-width: 600px) {
+    @container (max-width: 520px) {
       .finance-compare-table .finance-compare-bars { display: none; }
+      .finance-compare-full-month { display: none; }
+      .finance-compare-short-month { display: inline; }
       .finance-compare-table { font-size: 11px; }
       .finance-compare-table th { font-size: 10px; }
       .finance-compare-table th, .finance-compare-table td { padding: 6px 3px; overflow-wrap: anywhere; }
+      .finance-compare-table td.text-mono { overflow-wrap: normal; }
       .finance-compare-table .finance-disclosure { gap: 5px; }
     }
 
@@ -1227,17 +1248,36 @@
           </div>
         </div>
 
+        <div class="card finance-category-card" data-fin-block="chart-category" data-fin-title="Despesas por categoria" data-fin-default="full">
+          <div class="card-title" id="finance-category-chart-title">Despesas por Categoria</div>
+          <div class="finance-category-options" role="group" aria-label="Visualização por categoria">
+            <button type="button" class="btn btn-sm" id="finance-category-view-chart" aria-pressed="true" aria-controls="finance-category-chart-panel" onclick="setFinanceCategoryView('chart')">Ver gráfico</button>
+            <button type="button" class="btn btn-sm" id="finance-category-view-compare" aria-pressed="false" aria-controls="finance-category-compare-panel" onclick="setFinanceCategoryView('compare')">Comparar meses</button>
+          </div>
+          <div class="card-header finance-category-toolbar">
+            <div class="finance-category-period" id="finance-category-period"></div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="toggleFinanceCategoryChartMode()" id="finance-category-chart-toggle-btn">Ver Receitas</button>
+          </div>
+          <div id="finance-category-chart-panel">
+            <div class="finance-category-chart-content" id="finance-category-chart-content" hidden>
+              <div class="finance-category-donut" id="finance-category-donut">
+                <canvas id="finance-category-chart" aria-hidden="true"></canvas>
+                <div class="finance-category-chart-total">
+                  <strong class="text-mono" id="finance-category-total"></strong>
+                  <span class="card-subtitle">Total</span>
+                </div>
+              </div>
+              <ul class="finance-category-legend" id="finance-category-legend" aria-label="Valores por categoria"></ul>
+            </div>
+            <p class="card-subtitle" id="finance-category-empty" hidden></p>
+          </div>
+          <div class="finance-compare-panel" id="finance-category-compare-panel" hidden>
+            <div class="table-responsive" id="finance-month-compare-container"></div>
+          </div>
+        </div>
+
         <!-- GRAFICOS -->
         <div class="grid grid-2" style="display: contents;">
-          <div class="card" data-fin-block="chart-category" data-fin-title="Despesas por categoria" data-fin-default="half">
-            <div class="card-header">
-              <div class="card-title" id="finance-category-chart-title">Despesas por Categoria</div>
-              <button class="btn btn-secondary btn-sm" onclick="toggleFinanceCategoryChartMode()" id="finance-category-chart-toggle-btn">🔄 Ver Receitas</button>
-            </div>
-            <div style="height: 260px; position: relative;">
-              <canvas id="finance-category-chart"></canvas>
-            </div>
-          </div>
           <div class="card" data-fin-block="chart-trend" data-fin-title="Receita x Despesa" data-fin-default="half">
             <div class="card-title">Receita x Despesa (Últimos 6 Meses)</div>
             <div style="height: 260px; position: relative;">
@@ -1266,15 +1306,6 @@
               <div id="finance-account-usage-empty" class="state-box" style="display: none; position: absolute; inset: 0;"><div class="state-icon">🏦</div><div class="state-title">Nada para mostrar neste período</div><div class="state-desc">Ainda não há lançamentos nas suas contas neste período.</div></div>
             </div>
           </div>
-        </div>
-
-        <!-- MES x MES -->
-        <div class="card" style="margin-bottom: 20px;" data-fin-block="month-compare" data-fin-title="Mês x mês por categoria" data-fin-default="full">
-          <div class="card-header">
-            <div class="card-title" id="finance-month-compare-title">📊 Mês x mês</div>
-          </div>
-          <p class="card-subtitle" style="margin-bottom:8px;">Despesas por categoria. Clique em uma categoria para ver os lançamentos dos dois meses.</p>
-          <div class="table-responsive" id="finance-month-compare-container"></div>
         </div>
 
         <!-- OBJETIVOS -->
@@ -4952,6 +4983,7 @@ const AppState = {
   financeActiveMonth: new Date().toISOString().slice(0, 7),
   financeFilters: { type: 'all', accountId: 'all', categoryId: 'all', day: null, search: '' },
   financeShowCalendar: false,
+  financeCategoryView: 'chart',
   financeCategoryChartMode: 'expense',
   financeAccountChartInstance: null,
   financeCategoryChartInstance: null,
@@ -9681,7 +9713,13 @@ function resolveFinanceLayout() {
   const defById = {};
   finLayoutDefaults.forEach(d => { defById[d.id] = d; });
   const out = [];
-  saved.forEach(it => {
+  // Em layouts anteriores, mantém a posição do comparativo se era o único bloco visível.
+  const chart = saved.find(item => item?.id === 'chart-category');
+  const compare = saved.find(item => item?.id === 'month-compare');
+  const useCompare = compare && (!chart || (chart.hidden && !compare.hidden));
+  saved.forEach(item => {
+    if (useCompare && item === chart) return;
+    const it = useCompare && item === compare ? { ...item, id: 'chart-category' } : item;
     if (!it || !defById[it.id] || out.some(o => o.id === it.id)) return;
     out.push({
       id: it.id, title: defById[it.id].title,
@@ -9995,8 +10033,7 @@ function renderFinanceMonthCompare() {
     ? new Set(Array.from(box.querySelectorAll('[data-compare-category][aria-expanded="true"]'), button => button.dataset.compareCategory))
     : new Set();
   box.dataset.month = month;
-  const titleEl = document.getElementById('finance-month-compare-title');
-  if (titleEl) titleEl.textContent = `📊 ${finMonthLabel(month)} x ${finMonthLabel(prev)}`;
+  document.getElementById('finance-category-period').textContent = `${formatFinanceMonth(month)} x ${formatFinanceMonth(prev)}`;
   const cats = [...new Set([...Object.keys(cur.byCategory), ...Object.keys(old.byCategory)])];
   if (!cats.length) { box.innerHTML = `<div class="state-box"><div class="state-title">Sem despesas nos dois meses</div></div>`; return; }
   const rows = cats.map(c => {
@@ -10005,6 +10042,11 @@ function renderFinanceMonthCompare() {
   }).sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff));
   const max = Math.max(...rows.map(r => Math.max(r.a, r.b)), 1);
   const bar = (v, color) => `<div style="height:6px; border-radius:100px; background:${color}; width:${Math.max(2, (v / max) * 100)}%;"></div>`;
+  const money = value => NumFmt.money(value).replace('\u00a0', ' ');
+  const monthColumn = ym => `<th scope="col" class="text-right" aria-label="${formatFinanceMonth(ym)}">
+    <span class="finance-compare-full-month">${finMonthLabel(ym)}</span>
+    <span class="finance-compare-short-month">${finMonthLabel(ym).slice(0, 3)}</span>
+  </th>`;
   const accountNames = new Map((AppState.financeAccounts || []).map(account => [account.id, account.name]));
   const details = category => `
     <div class="finance-compare-details">
@@ -10015,8 +10057,8 @@ function renderFinanceMonthCompare() {
     <table class="finance-compare-table">
       <thead><tr>
         <th scope="col" style="text-align:left;">Categoria</th>
-        <th scope="col" class="text-right">${finMonthLabel(month)}</th>
-        <th scope="col" class="text-right">${finMonthLabel(prev)}</th>
+        ${monthColumn(month)}
+        ${monthColumn(prev)}
         <th scope="col" class="text-right">Diferença</th>
         <th class="finance-compare-bars" style="width:22%;" aria-hidden="true"></th>
       </tr></thead>
@@ -10026,18 +10068,18 @@ function renderFinanceMonthCompare() {
         return `
           <tr>
             <td><button type="button" class="finance-disclosure" aria-expanded="${open}" aria-controls="${id}" data-compare-category="${importEsc(r.c)}">${importEsc(r.c)}</button></td>
-            <td class="text-right text-mono">${NumFmt.money(r.a)}</td>
-            <td class="text-right text-mono" style="color:var(--text-sub);">${NumFmt.money(r.b)}</td>
-            <td class="text-right text-mono" style="font-weight:700; color:${r.diff > 0 ? 'var(--red)' : r.diff < 0 ? 'var(--green)' : 'var(--text-sub)'};">${r.diff > 0 ? '▲ +' : r.diff < 0 ? '▼ ' : ''}${NumFmt.money(r.diff)}${r.pct != null ? ` <span style="font-weight:400; font-size:11px;">(${r.pct > 0 ? '+' : ''}${NumFmt.num(r.pct, 0)}%)</span>` : ' <span style="font-weight:400; font-size:11px;">(novo)</span>'}</td>
+            <td class="text-right text-mono">${money(r.a)}</td>
+            <td class="text-right text-mono" style="color:var(--text-sub);">${money(r.b)}</td>
+            <td class="text-right text-mono" style="font-weight:700; color:${r.diff > 0 ? 'var(--red)' : r.diff < 0 ? 'var(--green)' : 'var(--text-sub)'};">${r.diff > 0 ? '▲ +' : r.diff < 0 ? '▼ ' : ''}${money(r.diff)}${r.pct != null ? ` <span style="font-weight:400; font-size:11px;">(${r.pct > 0 ? '+' : ''}${NumFmt.num(r.pct, 0)}%)</span>` : ' <span style="font-weight:400; font-size:11px;">(novo)</span>'}</td>
             <td class="finance-compare-bars" aria-hidden="true">${bar(r.a, 'var(--accent)')}<div style="height:2px;"></div>${bar(r.b, 'rgba(0,0,0,0.25)')}</td>
           </tr>
           <tr id="${id}"${open ? '' : ' hidden'}><td colspan="5" class="finance-compare-details-cell">${open ? details(r.c) : ''}</td></tr>`;
       }).join('')}
         <tr class="finance-compare-total">
           <td>Total de despesas</td>
-          <td class="text-right text-mono">${NumFmt.money(cur.expense)}</td>
-          <td class="text-right text-mono">${NumFmt.money(old.expense)}</td>
-          <td class="text-right text-mono" style="color:${cur.expense > old.expense ? 'var(--red)' : 'var(--green)'};">${NumFmt.money(cur.expense - old.expense)}</td>
+          <td class="text-right text-mono">${money(cur.expense)}</td>
+          <td class="text-right text-mono">${money(old.expense)}</td>
+          <td class="text-right text-mono" style="color:${cur.expense > old.expense ? 'var(--red)' : 'var(--green)'};">${money(cur.expense - old.expense)}</td>
           <td class="finance-compare-bars" aria-hidden="true"></td>
         </tr>
       </tbody></table>
@@ -10265,7 +10307,7 @@ async function renderFinanceView() {
   ensureDefaultFinanceCategoriesPresent();
   const monthLabel = document.getElementById('finance-active-month-label');
   if (monthLabel) monthLabel.textContent = formatFinanceMonth(AppState.financeActiveMonth);
-  renderFinanceMonthCompare();
+  renderFinanceCategoryView();
   // Garante stockMap atualizado pra o Patrimonio Liquido usar cotacao de
   // mercado real, nao a que por acaso ja estava em cache de uma visita
   // anterior a outra aba (mesmo padrao de renderPortfolioView).
@@ -10275,7 +10317,6 @@ async function renderFinanceView() {
   renderFinanceAccountsList();
   renderFinanceTransactionsList();
   if (AppState.financeShowCalendar) renderFinanceCalendar();
-  renderFinanceCategoryChart();
   renderFinanceTrendChart();
   renderFinanceTagChart();
   renderFinanceCardUsageChart();
@@ -10706,37 +10747,73 @@ function renderFinanceCalendar() {
   container.innerHTML = `<div style="display:grid; grid-template-columns:repeat(7,1fr); gap:4px;">${cellsHtml}</div>`;
 }
 
-function toggleFinanceCategoryChartMode() {
-  AppState.financeCategoryChartMode = AppState.financeCategoryChartMode === 'expense' ? 'income' : 'expense';
-  renderFinanceCategoryChart();
+function setFinanceCategoryView(view) {
+  AppState.financeCategoryView = view;
+  renderFinanceCategoryView();
 }
 
-function renderFinanceCategoryChart() {
-  const canvas = document.getElementById('finance-category-chart');
-  if (!canvas || typeof Chart === 'undefined') return;
-  const isIncome = AppState.financeCategoryChartMode === 'income';
-  const titleEl = document.getElementById('finance-category-chart-title');
-  const toggleBtn = document.getElementById('finance-category-chart-toggle-btn');
-  if (titleEl) titleEl.textContent = isIncome ? 'Receitas por Categoria' : 'Despesas por Categoria';
-  if (toggleBtn) toggleBtn.textContent = isIncome ? '🔄 Ver Despesas' : '🔄 Ver Receitas';
+function toggleFinanceCategoryChartMode() {
+  const showingIncome = AppState.financeCategoryView === 'chart' && AppState.financeCategoryChartMode === 'income';
+  AppState.financeCategoryChartMode = showingIncome ? 'expense' : 'income';
+  setFinanceCategoryView('chart');
+}
 
+function renderFinanceCategoryView() {
+  const comparing = AppState.financeCategoryView === 'compare';
+  const isIncome = !comparing && AppState.financeCategoryChartMode === 'income';
+  document.getElementById('finance-category-chart-panel').hidden = comparing;
+  document.getElementById('finance-category-compare-panel').hidden = !comparing;
+  document.getElementById('finance-category-view-chart').setAttribute('aria-pressed', String(!comparing));
+  document.getElementById('finance-category-view-compare').setAttribute('aria-pressed', String(comparing));
+  document.getElementById('finance-category-chart-title').textContent = isIncome ? 'Receitas por Categoria' : 'Despesas por Categoria';
+  document.getElementById('finance-category-chart-toggle-btn').textContent = isIncome ? 'Ver Despesas' : 'Ver Receitas';
+
+  if (comparing) {
+    renderFinanceMonthCompare();
+  } else {
+    document.getElementById('finance-category-period').textContent = formatFinanceMonth(AppState.financeActiveMonth);
+    renderFinanceCategoryChart(isIncome);
+  }
+}
+
+function renderFinanceCategoryChart(isIncome) {
   const summary = getFinanceMonthSummary(AppState.financeActiveMonth);
   const byCategory = isIncome ? summary.byCategoryIncome : summary.byCategory;
-  const labels = Object.keys(byCategory);
-  const values = Object.values(byCategory);
+  const total = isIncome ? summary.income : summary.expense;
+  const categories = Object.entries(byCategory).sort((a, b) => b[1] - a[1]);
+  const colors = categories.map((_, i) => CHART_COLOR_PALETTE[i % CHART_COLOR_PALETTE.length]);
+  const empty = categories.length === 0;
+  const chartAvailable = typeof Chart !== 'undefined';
+  const emptyMessage = document.getElementById('finance-category-empty');
+  emptyMessage.textContent = isIncome ? 'Sem receitas neste mês.' : 'Sem despesas neste mês.';
+  emptyMessage.hidden = !empty;
+  document.getElementById('finance-category-chart-content').hidden = empty;
+  document.getElementById('finance-category-donut').hidden = !chartAvailable;
+  document.getElementById('finance-category-total').textContent = NumFmt.money(total);
+  document.getElementById('finance-category-legend').innerHTML = categories.map(([label, amount], index) => `
+    <li>
+      <span class="finance-category-swatch" style="--category-color:${colors[index]}" aria-hidden="true"></span>
+      <span class="finance-category-legend-label">${importEsc(label)}${total > 0 ? ` <small class="finance-category-share">(${NumFmt.num(amount / total * 100, 1)}%)</small>` : ''}</span>
+      <strong class="text-mono">${NumFmt.money(amount)}</strong>
+    </li>`).join('');
 
   if (AppState.financeCategoryChartInstance) { AppState.financeCategoryChartInstance.destroy(); AppState.financeCategoryChartInstance = null; }
-  if (labels.length === 0) return;
+  if (empty || !chartAvailable) return;
 
+  const canvas = document.getElementById('finance-category-chart');
   AppState.financeCategoryChartInstance = new Chart(canvas.getContext('2d'), {
     type: 'doughnut',
-    data: { labels, datasets: [{ data: values, backgroundColor: labels.map((_, i) => CHART_COLOR_PALETTE[i % CHART_COLOR_PALETTE.length]), borderColor: '#ffffff', borderWidth: 2 }] },
+    data: {
+      labels: categories.map(([label]) => label),
+      datasets: [{ data: categories.map(([, amount]) => amount), backgroundColor: colors, borderColor: '#ffffff', borderWidth: 2 }]
+    },
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      cutout: '62%',
       plugins: {
-        legend: { position: 'right', labels: { color: '#57503f', font: { family: 'Inter', size: 11 } } },
-        tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: R$ ${ctx.parsed.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` } }
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${NumFmt.money(ctx.parsed)}` } }
       }
     }
   });
