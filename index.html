@@ -521,8 +521,11 @@
     .portfolio-group-detail { min-width: 0; }
     .portfolio-group-detail .card-header { margin-bottom: 10px; }
     .portfolio-group-detail h3 { overflow-wrap: anywhere; }
+    .portfolio-group-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px 16px; margin: 0 0 14px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); }
+    .portfolio-group-totals dd { margin: 2px 0 0; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
     .portfolio-group-bars { display: grid; gap: 12px; padding: 0; list-style: none; }
-    .portfolio-group-bar-label { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 4px; font-size: 12px; }
+    .portfolio-group-bar-label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .7fr); align-items: baseline; gap: 4px 8px; margin-bottom: 4px; font-size: 12px; overflow-wrap: anywhere; }
+    .portfolio-group-bar-head { color: var(--text-sub); font-size: 11px; margin-bottom: 8px; }
     .portfolio-group-bar-track { height: 7px; border-radius: 8px; background: var(--card-hover); overflow: hidden; }
     .portfolio-group-bar-track span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
     .portfolio-group-form { display: grid; gap: 12px; }
@@ -9259,17 +9262,29 @@ function renderPortfolioGroups(positions = getConsolidatedPortfolio()) {
     return;
   }
 
-  const positionsBySymbol = new Map(positions.map(pos => [pos.symbol, {
-    symbol: pos.symbol,
-    value: pos.quantity * getPortfolioPositionPrice(pos),
-    estimated: !AppState.stockMap[pos.symbol]?.close
-  }]));
+  const positionsBySymbol = new Map(positions.map(pos => {
+    const quote = AppState.stockMap[pos.symbol];
+    const value = pos.quantity * getPortfolioPositionPrice(pos);
+    const hasChange = quote?.close > 0 && Number.isFinite(quote.change) && quote.change > -100;
+    return [pos.symbol, {
+      symbol: pos.symbol,
+      value,
+      estimated: !quote?.close,
+      previousValue: hasChange ? value / (1 + quote.change / 100) : null
+    }];
+  }));
   const summaries = groups.map(group => {
     const assets = group.symbols.map(symbol => positionsBySymbol.get(symbol)).filter(Boolean);
     return { ...group, assets, total: assets.reduce((sum, asset) => sum + asset.value, 0) };
   });
   const active = summaries.find(group => group.id === AppState.activePortfolioGroupId) || summaries[0];
   AppState.activePortfolioGroupId = active.id;
+  const hasDailyVariation = active.assets.every(asset => asset.previousValue !== null);
+  const previousTotal = hasDailyVariation ? active.assets.reduce((sum, asset) => sum + asset.previousValue, 0) : 0;
+  const change = previousTotal > 0 ? Number((active.total - previousTotal).toFixed(2)) : null;
+  const changePct = previousTotal > 0 ? Number(((active.total / previousTotal - 1) * 100).toFixed(2)) : null;
+  const changeLabel = change === null ? 'Indisponível' : `${change > 0 ? '+' : ''}${NumFmt.money(change || 0)} (${NumFmt.pct(changePct || 0)})`;
+  const changeColor = change > 0 ? 'var(--green)' : change < 0 ? 'var(--red)' : 'var(--text)';
   document.getElementById('portfolio-group-list').innerHTML = summaries.map(group => `
     <button type="button" class="btn btn-secondary portfolio-group-choice" data-group-id="${importEsc(group.id)}"
             aria-pressed="${group.id === active.id}" onclick="selectPortfolioGroup(this.dataset.groupId)">
@@ -9281,7 +9296,8 @@ function renderPortfolioGroups(positions = getConsolidatedPortfolio()) {
     return `<li>
       <div class="portfolio-group-bar-label">
         <span><strong>${importEsc(asset.symbol)}</strong> · ${getPortfolioPositionType(asset.symbol)}</span>
-        <span class="text-mono">${NumFmt.money(asset.value)} · ${NumFmt.num(weight, 1)}%</span>
+        <span class="text-right text-mono">${NumFmt.money(asset.value)}</span>
+        <span class="text-right text-mono">${NumFmt.num(weight, 1)}%</span>
       </div>
       <div class="portfolio-group-bar-track" aria-hidden="true"><span style="width:${weight}%"></span></div>
     </li>`;
@@ -9291,7 +9307,14 @@ function renderPortfolioGroups(positions = getConsolidatedPortfolio()) {
       <h3 class="card-title">${importEsc(active.name)}</h3>
       <button type="button" class="btn btn-secondary btn-sm" onclick="openPortfolioGroupDialog(AppState.activePortfolioGroupId)">Editar grupo</button>
     </div>
-    ${bars ? `<ul class="portfolio-group-bars" aria-label="Peso de cada ativo no grupo">${bars}</ul>` : '<p class="card-subtitle">Nenhum ativo deste grupo tem posição aberta.</p>'}
+    <dl class="portfolio-group-totals">
+      <div><dt class="card-subtitle">Valor total do grupo</dt><dd class="text-mono">${NumFmt.money(active.total)}</dd></div>
+      <div><dt class="card-subtitle">Variação diária do grupo</dt><dd class="text-mono" style="color:${changeColor};">${changeLabel}</dd></div>
+    </dl>
+    ${bars ? `<div class="portfolio-group-bar-label portfolio-group-bar-head" aria-hidden="true">
+      <span>Ativo</span><span class="text-right">Valor individual</span><span class="text-right">% do grupo</span>
+    </div><ul class="portfolio-group-bars" aria-label="Valor e peso de cada ativo no grupo">${bars}</ul>` : '<p class="card-subtitle">Nenhum ativo deste grupo tem posição aberta.</p>'}
+    ${!hasDailyVariation ? '<p class="card-subtitle" style="margin-top:10px;">Falta a variação diária de um ou mais ativos.</p>' : ''}
     ${active.assets.some(asset => asset.estimated) ? '<p class="card-subtitle" style="margin-top:10px;">Valores estimados para ativos sem cotação.</p>' : ''}`;
 }
 
