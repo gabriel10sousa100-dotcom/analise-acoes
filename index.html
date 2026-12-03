@@ -957,9 +957,6 @@
             <button class="btn btn-secondary btn-sm" onclick="openSmartRebalanceModal()" style="display: flex; align-items: center; gap: 6px; font-weight: 600; border-color: rgba(15, 107, 76, 0.4);" title="Abrir calculadora inteligente de aporte e rebalanceamento em janela pop-up">
               <span style="font-size: 13px;">🎯</span> Calculadora de Aporte
             </button>
-            <button class="btn btn-secondary btn-sm" onclick="generateExecutiveReport()" title="Exportar relatório consolidado executivo para PDF ou impressão">
-              🖨️ Relatório Executivo (PDF / Imprimir)
-            </button>
             <button class="btn btn-secondary btn-sm" onclick="openAddDividendModal()">💰 + Lançar Provento</button>
             <button class="btn btn-success btn-sm" onclick="openAddTradeModal()" title="Lançar uma compra (aporte) ou uma venda de ativo">⇅ Lançar Compra / Venda</button>
           </div>
@@ -1151,12 +1148,6 @@
             </div>
             <div class="stat-val" style="font-size: 24px;" id="finance-stat-networth">R$ 0,00</div>
           </div>
-        </div>
-
-        <!-- RESUMO EM FRASE -->
-        <div class="card" style="margin-bottom: 20px;" data-fin-block="summary-text" data-fin-title="Resumo do mês em frase" data-fin-default="full">
-          <div class="card-title">📝 Resumo do mês</div>
-          <div id="finance-summary-text" style="font-size: 13.5px; line-height: 1.7; margin-top: 8px;"></div>
         </div>
 
         <!-- CONTAS -->
@@ -1392,16 +1383,11 @@
         </div>
 
         <!-- KPI CARDS -->
-        <div class="grid grid-3" style="margin-bottom: 20px;">
+        <div class="grid grid-2" style="margin-bottom: 20px;">
           <div class="stat-card">
             <span class="stat-label">Eventos nos Próximos 12M</span>
             <div class="stat-val" style="color: var(--accent);" id="cal-total-events">0</div>
             <div class="stat-meta">Datas corporativas mapeadas</div>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">A Receber / Agendados</span>
-            <div class="stat-val" style="color: var(--yellow);" id="cal-pending-events">0</div>
-            <div class="stat-meta">Próximos cortes ou créditos</div>
           </div>
           <div class="stat-card" style="border-color: rgba(21, 128, 61, 0.3); background: linear-gradient(135deg, rgba(21, 128, 61, 0.05), var(--card));">
             <span class="stat-label">Minha Previsão a Receber (12M)</span>
@@ -1414,7 +1400,6 @@
         <div class="metric-category-bar" id="cal-category-bar">
           <button class="cat-btn active" id="cal-cat-all" onclick="setCalendarCategory('all', this)">🌐 Próximos 12 Meses (Todos)</button>
           <button class="cat-btn" id="cal-cat-wallet" onclick="setCalendarCategory('wallet', this)">💼 Apenas da Minha Carteira</button>
-          <button class="cat-btn" id="cal-cat-pending" onclick="setCalendarCategory('pending', this)">🟡 A Receber / Agendados</button>
           <button class="cat-btn" id="cal-cat-stocks" onclick="setCalendarCategory('stocks', this)">📈 Apenas Ações</button>
           <button class="cat-btn" id="cal-cat-fiis" onclick="setCalendarCategory('fiis', this)">🏢 Apenas FIIs & Fiagros</button>
           <button class="cat-btn" id="cal-cat-paid" onclick="setCalendarCategory('paid', this)">🟢 Pagos Recentemente</button>
@@ -1731,7 +1716,6 @@
             <p class="page-desc" style="margin-bottom:0">Preço teto calculado na sua planilha pessoal (Google Sheets), para <strong>todos os ativos nela cadastrados</strong> — favoritos ou não.</p>
           </div>
           <div style="display: flex; gap: 8px; align-items: center;">
-            <span class="status-pill good" id="teto-planilha-count-pill">0 ativos na planilha</span>
             <button class="btn btn-secondary btn-sm" onclick="fetchPrecoTetoSheet(false).then(() => renderTetoPlanilhaView())">🔄 Atualizar Planilha Agora</button>
           </div>
         </div>
@@ -1755,7 +1739,7 @@
           <div class="stat-card">
             <span class="stat-label">Ativos na Planilha</span>
             <div class="stat-val" id="teto-planilha-stat-total">—</div>
-            <div class="stat-meta">Rastreados na sua planilha pessoal</div>
+            <div class="stat-meta" id="teto-planilha-stat-favorites"></div>
           </div>
           <div class="stat-card">
             <span class="stat-label">🟢 Oportunidades</span>
@@ -6605,8 +6589,7 @@ function updateTetoPlanilhaStats(rows) {
   set('teto-planilha-stat-opp', opp);
   set('teto-planilha-stat-expensive', expensive);
 
-  const pill = document.getElementById('teto-planilha-count-pill');
-  if (pill) pill.textContent = `${total} ativo${total === 1 ? '' : 's'} na planilha (${favCount} já favoritado${favCount === 1 ? '' : 's'})`;
+  set('teto-planilha-stat-favorites', `${favCount} ${favCount === 1 ? 'favorito' : 'favoritos'}`);
 
   const updEl = document.getElementById('teto-planilha-last-update');
   if (updEl) {
@@ -9394,9 +9377,6 @@ async function renderPortfolioView() {
                 <strong style="font-size: 13px; color: var(--green);">📋 Histórico de Compras e Vendas em ${p.symbol}</strong>
                 <span style="font-size: 11.5px; color: var(--text-sub); margin-left: 8px;">(${p.trades.length} ${p.trades.length > 1 ? 'operações registradas' : 'operação'} | Preço Médio: <strong>${NumFmt.money(p.avgPrice)}</strong>${p.soldQty > 0 ? ` | Lucro realizado: <strong style="color:${p.realizedProfit >= 0 ? 'var(--green)' : 'var(--red)'};">${p.realizedProfit >= 0 ? '+' : ''}${NumFmt.money(p.realizedProfit)}</strong>` : ''})</span>
               </div>
-              <div>
-                <button class="btn btn-success btn-sm" onclick="openAddTradeModal('${p.symbol}', ${p.currentPrice})">⇅ Lançar Compra / Venda de ${p.symbol}</button>
-              </div>
             </div>
             <table class="sub-trades-table">
               <thead>
@@ -10021,47 +10001,6 @@ function finMonthLabel(ym) {
   return `${FIN_MONTH_NAMES[m - 1]}/${y}`;
 }
 
-function renderFinanceSummaryText() {
-  const el = document.getElementById('finance-summary-text');
-  if (!el) return;
-  const month = AppState.financeActiveMonth;
-  const prev = addMonthsToYYYYMM(month, -1);
-  const cur = getFinanceMonthSummary(month);
-  const old = getFinanceMonthSummary(prev);
-  const parts = [];
-
-  if (cur.income === 0 && cur.expense === 0) {
-    el.innerHTML = `Ainda não há receitas nem despesas em <strong>${finMonthLabel(month)}</strong>.`;
-    return;
-  }
-  parts.push(`Em <strong>${finMonthLabel(month)}</strong> você recebeu <strong style="color:var(--green);">${NumFmt.money(cur.income)}</strong> e gastou <strong style="color:var(--red);">${NumFmt.money(cur.expense)}</strong>, ficando com <strong>${NumFmt.money(cur.balance)}</strong> ${cur.balance >= 0 ? 'de sobra' : 'no negativo'}.`);
-
-  if (old.expense > 0) {
-    const diff = cur.expense - old.expense;
-    const pct = (diff / old.expense) * 100;
-    parts.push(`Os gastos estão <strong>${NumFmt.num(Math.abs(pct), 0)}% ${diff > 0 ? 'acima' : 'abaixo'}</strong> de ${finMonthLabel(prev)} (${NumFmt.money(old.expense)}).`);
-    const cats = new Set([...Object.keys(cur.byCategory), ...Object.keys(old.byCategory)]);
-    const deltas = [...cats].map(c => [c, (cur.byCategory[c] || 0) - (old.byCategory[c] || 0)]).sort((a, b) => b[1] - a[1]);
-    if (deltas.length && deltas[0][1] > 0) parts.push(`Maior alta: <strong>${importEsc(deltas[0][0])}</strong> (+${NumFmt.money(deltas[0][1])}).`);
-    const last = deltas[deltas.length - 1];
-    if (last && last[1] < 0) parts.push(`Maior queda: <strong>${importEsc(last[0])}</strong> (${NumFmt.money(last[1])}).`);
-  }
-
-  const today = new Date();
-  if (month === today.toISOString().slice(0, 7) && cur.expense > 0) {
-    const day = today.getDate();
-    const days = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-    if (day < days) parts.push(`No ritmo atual, o mês deve fechar em torno de <strong>${NumFmt.money(cur.expense / day * days)}</strong> de gastos.`);
-  }
-
-  const { rows } = getBudgetStatusForMonth(month);
-  const over = rows.filter(r => r.pct >= 100).length;
-  const near = rows.filter(r => r.pct >= 80 && r.pct < 100).length;
-  if (over || near) parts.push(`Orçamento: <strong style="color:var(--red);">${over} limite(s) estourado(s)</strong>${near ? ` e ${near} perto do limite` : ''}.`);
-
-  el.innerHTML = parts.join(' ');
-}
-
 function renderFinanceMonthCompare() {
   const box = document.getElementById('finance-month-compare-container');
   if (!box) return;
@@ -10359,7 +10298,6 @@ async function renderFinanceView() {
   renderFinanceCardUsageChart();
   renderFinanceAccountUsageChart();
   renderFinanceGoalsSection();
-  renderFinanceSummaryText();
   renderFinanceReconcile();
   renderFinanceGoalsSection();
   renderFinanceBudgetSection();
@@ -11054,11 +10992,8 @@ function renderFinanceInvoiceModalContent() {
 
   const invoice = getCardInvoiceForCycle(cardId, invoiceMonth);
   const statusLabel = { open: '🔵 Em aberto', closed: invoice.isPaid ? '✅ Paga' : '🔴 Fechada, não paga', future: '⚪ Futura' }[invoice.status] || invoice.status;
-
-  const payActionHtml = invoice.status === 'closed'
-    ? (invoice.isPaid
-        ? `<button class="btn btn-secondary btn-sm" onclick="unmarkCardInvoiceAsPaid('${cardId}','${invoiceMonth}'); renderFinanceInvoiceModalContent();">Desfazer pagamento</button>`
-        : `<button class="btn btn-success btn-sm" onclick="markCardInvoiceAsPaid('${cardId}','${invoiceMonth}')">Marcar como paga</button>`)
+  const undoPaymentButton = invoice.status === 'closed' && invoice.isPaid
+    ? `<button class="btn btn-secondary btn-sm" onclick="unmarkCardInvoiceAsPaid('${cardId}','${invoiceMonth}'); renderFinanceInvoiceModalContent();">Desfazer pagamento</button>`
     : '';
 
   const anchorCard = (AppState.financeAccounts || []).find(a => a.id === cardId);
@@ -11105,7 +11040,7 @@ function renderFinanceInvoiceModalContent() {
         <tbody>${rowsHtml}</tbody>
       </table>
     </div>
-    ${payActionHtml ? `<div style="margin-top:12px; text-align:right;">${payActionHtml}</div>` : ''}
+    ${undoPaymentButton ? `<div style="margin-top:12px; text-align:right;">${undoPaymentButton}</div>` : ''}
   `;
 }
 
@@ -15734,7 +15669,6 @@ function filterCalendarView() {
 function renderCalendarView() {
   const container = document.getElementById('calendar-table-container');
   const totalEventsEl = document.getElementById('cal-total-events');
-  const pendingEventsEl = document.getElementById('cal-pending-events');
   const forecastEl = document.getElementById('cal-my-forecast-val');
   const forecastSubEl = document.getElementById('cal-my-forecast-sub');
   const summaryEl = document.getElementById('cal-table-summary');
@@ -15787,7 +15721,6 @@ function renderCalendarView() {
   });
 
   if (totalEventsEl) totalEventsEl.textContent = totalPendingNext12m;
-  if (pendingEventsEl) pendingEventsEl.textContent = totalPendingNext12m;
   if (forecastEl) forecastEl.textContent = NumFmt.money(myTotalForecast12m);
   if (forecastSubEl) forecastSubEl.textContent = `Em ${Object.keys(holdingsMap).length} ativos que você possui em carteira nos próximos 12 meses`;
 
@@ -15805,9 +15738,6 @@ function renderCalendarView() {
     if (activeCat === 'wallet') {
       // Only user's wallet holdings in next 12 months
       return isPending && (holdingsMap[ev.symbol] > 0);
-    }
-    if (activeCat === 'pending') {
-      return isPending;
     }
     if (activeCat === 'stocks') {
       return isPending && !isFiiAsset;
