@@ -1057,15 +1057,17 @@
           </div>
         </div>
 
-        <section class="card portfolio-groups" aria-labelledby="portfolio-groups-title">
+        <section class="card portfolio-groups finance-collapsible" aria-labelledby="portfolio-groups-title">
           <div class="card-header">
-            <h2 class="card-title" id="portfolio-groups-title">Grupos da carteira</h2>
+            <h2 class="card-title" id="portfolio-groups-title"><button type="button" class="finance-disclosure" id="portfolio-groups-toggle" aria-expanded="false" aria-controls="portfolio-groups-panel" onclick="toggleFinanceDisclosure(this)">Grupos da carteira</button></h2>
             <button type="button" class="btn btn-primary btn-sm" id="portfolio-group-new" onclick="openPortfolioGroupDialog()">+ Novo grupo</button>
           </div>
-          <p class="card-subtitle" id="portfolio-groups-empty"></p>
-          <div class="portfolio-groups-layout" id="portfolio-groups-layout" hidden>
-            <div class="portfolio-group-list" id="portfolio-group-list" role="group" aria-label="Grupos salvos"></div>
-            <div class="portfolio-group-detail" id="portfolio-group-detail"></div>
+          <div id="portfolio-groups-panel" hidden>
+            <p class="card-subtitle" id="portfolio-groups-empty"></p>
+            <div class="portfolio-groups-layout" id="portfolio-groups-layout" hidden>
+              <div class="portfolio-group-list" id="portfolio-group-list" role="group" aria-label="Grupos salvos"></div>
+              <div class="portfolio-group-detail" id="portfolio-group-detail"></div>
+            </div>
           </div>
         </section>
 
@@ -9355,6 +9357,8 @@ function persistPortfolioGroups(groups, activeId) {
   scheduleAutoCloudSync();
   document.getElementById('portfolio-group-dialog').close();
   renderPortfolioGroups();
+  const toggle = document.getElementById('portfolio-groups-toggle');
+  if (toggle.getAttribute('aria-expanded') === 'false') toggleFinanceDisclosure(toggle);
 }
 
 function savePortfolioGroup(event) {
