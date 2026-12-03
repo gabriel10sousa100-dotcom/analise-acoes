@@ -7394,14 +7394,7 @@ async function renderFavoritesView() {
     const sectorStr = fund?.sector || 'Ação B3';
     const name = q.shortName || sym;
 
-    // Margem de seguranca do preco teto da planilha pessoal (Google Sheets do
-    // usuario) vs a cotacao ao vivo - mesma formula usada no modal de auditoria
-    // e na pagina do ativo (denominador = preco atual, nao o teto).
     const myTeto = AppState.precoTetoSheet?.[sym] || null;
-    const myTetoMargin = (myTeto && myTeto.precoTeto != null && price > 0) ? ((myTeto.precoTeto - price) / price) * 100 : null;
-    const marginHtml = myTetoMargin != null
-      ? `<span style="color:${myTetoMargin >= 0 ? 'var(--green)' : 'var(--red)'};">${myTetoMargin >= 0 ? '+' : ''}${NumFmt.num(myTetoMargin, 1)}%</span>`
-      : '—';
     const barsiTeto = fund?.dpa5y > 0 ? fund.dpa5y / 0.06 : null;
     const marketPrice = tetoProjetivoQuote(sym);
     const projected = getSavedTetoProjetivo(sym, projectionYear, marketPrice);
@@ -7431,7 +7424,6 @@ async function renderFavoritesView() {
         <td class="text-right text-mono" style="font-weight:700;color:var(--yellow);">${NumFmt.money(barsiTeto)}</td>
         <td class="text-right text-mono" style="font-weight: 700; color: var(--accent);">${myTeto && myTeto.precoTeto != null ? NumFmt.money(myTeto.precoTeto) : '—'}</td>
         <td class="text-right text-mono" style="font-weight:700;color:var(--red);">${NumFmt.money(projected.teto)}</td>
-        <td class="text-right text-mono" style="font-weight: 700;">${marginHtml}</td>
       </tr>
     `;
   }).join('');
@@ -7533,7 +7525,6 @@ async function renderFavoritesView() {
                 <th class="text-right" title="Média dos dividendos dos últimos 5 anos dividida por 6%">Preço Teto (Barsi)</th>
                 <th class="text-right" title="Preço teto calculado na sua planilha pessoal">Preço Teto (Minha Planilha)</th>
                 <th class="text-right" title="Preço teto da simulação ajustada e salva para o ano vigente">Preço Teto Projetivo (${projectionYear})</th>
-                <th class="text-right" title="Margem de segurança do preço teto da sua planilha pessoal em relação à cotação atual">Margem de Segurança</th>
               </tr>
             </thead>
             <tbody>
