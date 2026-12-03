@@ -9262,28 +9262,23 @@ function renderPortfolioGroups(positions = getConsolidatedPortfolio()) {
     return;
   }
 
-  const positionsBySymbol = new Map(positions.map(pos => {
-    const quote = AppState.stockMap[pos.symbol];
-    const value = pos.quantity * getPortfolioPositionPrice(pos);
-    const hasChange = quote?.close > 0 && Number.isFinite(quote.change) && quote.change > -100;
-    return [pos.symbol, {
-      symbol: pos.symbol,
-      value,
-      estimated: !quote?.close,
-      previousValue: hasChange ? value / (1 + quote.change / 100) : null
-    }];
-  }));
+  const positionsBySymbol = new Map(positions.map(pos => [pos.symbol, {
+    symbol: pos.symbol,
+    value: pos.quantity * getPortfolioPositionPrice(pos),
+    cost: pos.cost,
+    estimated: !AppState.stockMap[pos.symbol]?.close
+  }]));
   const summaries = groups.map(group => {
     const assets = group.symbols.map(symbol => positionsBySymbol.get(symbol)).filter(Boolean);
     return { ...group, assets, total: assets.reduce((sum, asset) => sum + asset.value, 0) };
   });
   const active = summaries.find(group => group.id === AppState.activePortfolioGroupId) || summaries[0];
   AppState.activePortfolioGroupId = active.id;
-  const hasDailyVariation = active.assets.every(asset => asset.previousValue !== null);
-  const previousTotal = hasDailyVariation ? active.assets.reduce((sum, asset) => sum + asset.previousValue, 0) : 0;
-  const change = previousTotal > 0 ? Number((active.total - previousTotal).toFixed(2)) : null;
-  const changePct = previousTotal > 0 ? Number(((active.total / previousTotal - 1) * 100).toFixed(2)) : null;
-  const changeLabel = change === null ? 'Indisponível' : `${change > 0 ? '+' : ''}${NumFmt.money(change || 0)} (${NumFmt.pct(changePct || 0)})`;
+  const invested = active.assets.reduce((sum, asset) => sum + asset.cost, 0);
+  const profit = active.total - invested;
+  const change = Number(profit.toFixed(2)) || 0;
+  const changePct = invested > 0 ? ` (${NumFmt.pct(Number((profit / invested * 100).toFixed(2)) || 0)})` : '';
+  const changeLabel = active.assets.length ? `${change > 0 ? '+' : ''}${NumFmt.money(change)}${changePct}` : '—';
   const changeColor = change > 0 ? 'var(--green)' : change < 0 ? 'var(--red)' : 'var(--text)';
   document.getElementById('portfolio-group-list').innerHTML = summaries.map(group => `
     <button type="button" class="btn btn-secondary portfolio-group-choice" data-group-id="${importEsc(group.id)}"
@@ -9309,12 +9304,11 @@ function renderPortfolioGroups(positions = getConsolidatedPortfolio()) {
     </div>
     <dl class="portfolio-group-totals">
       <div><dt class="card-subtitle">Valor total do grupo</dt><dd class="text-mono">${NumFmt.money(active.total)}</dd></div>
-      <div><dt class="card-subtitle">Variação diária do grupo</dt><dd class="text-mono" style="color:${changeColor};">${changeLabel}</dd></div>
+      <div><dt class="card-subtitle">Variação acumulada do grupo</dt><dd class="text-mono" style="color:${changeColor};">${changeLabel}</dd></div>
     </dl>
     ${bars ? `<div class="portfolio-group-bar-label portfolio-group-bar-head" aria-hidden="true">
       <span>Ativo</span><span class="text-right">Valor individual</span><span class="text-right">% do grupo</span>
     </div><ul class="portfolio-group-bars" aria-label="Valor e peso de cada ativo no grupo">${bars}</ul>` : '<p class="card-subtitle">Nenhum ativo deste grupo tem posição aberta.</p>'}
-    ${!hasDailyVariation ? '<p class="card-subtitle" style="margin-top:10px;">Falta a variação diária de um ou mais ativos.</p>' : ''}
     ${active.assets.some(asset => asset.estimated) ? '<p class="card-subtitle" style="margin-top:10px;">Valores estimados para ativos sem cotação.</p>' : ''}`;
 }
 
