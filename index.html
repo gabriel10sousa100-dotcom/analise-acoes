@@ -502,7 +502,6 @@
     #fav-projetivo-chip.active { background: var(--red-soft); border-color: var(--red-glow); }
     #panel-tetoprojetivo .page-title, #teto-projetivo-title { color: var(--red); }
     .didactic-box.teto-projetivo-guide { background: var(--red-soft); border-color: var(--red-glow); }
-    .teto-projetivo-actions { display: flex; gap: 4px; justify-content: flex-end; align-items: center; }
     .teto-projetivo-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
     .teto-projetivo-toolbar label { display: grid; gap: 4px; font-size: 12px; color: var(--text-sub); }
     .teto-projetivo-toolbar label, .teto-projetivo-toolbar input, .teto-projetivo-toolbar select { min-width: 0; max-width: 100%; }
@@ -6322,10 +6321,9 @@ function renderTetoProjetivoView() {
     importNorm(`${symbol} ${name} ${sector}`).includes(query)
   ).map(item => {
     const { symbol } = item;
-    const marketPrice = tetoProjetivoQuote(symbol);
-    const price = saved[symbol]?.price ?? marketPrice;
+    const price = saved[symbol]?.price ?? tetoProjetivoQuote(symbol);
     const results = getSavedTetoProjetivo(symbol, year, price);
-    return { ...item, ...results, marketPrice, price, position: tetoProjetivoPosition(results.teto, price) };
+    return { ...item, ...results, price, position: tetoProjetivoPosition(results.teto, price) };
   });
 
   const count = (id, items) => { document.getElementById(id).textContent = items.length; };
@@ -6352,7 +6350,7 @@ function renderTetoProjetivoView() {
 }
 
 function renderTetoProjetivoRow(item, rank, compare) {
-  const { symbol, name, sector, favorite, marketPrice, price, dpa, teto, margin, position } = item;
+  const { symbol, name, sector, favorite, price, dpa, teto, margin, position } = item;
   const simulation = AppState.precoTetoProjetivo[symbol];
   const status = {
     within: '<span class="status-pill good">Até o teto</span>',
@@ -6378,14 +6376,10 @@ function renderTetoProjetivoRow(item, rank, compare) {
       <td class="text-right text-mono">${NumFmt.money(fund?.dpa5y > 0 ? fund.dpa5y / 0.06 : null)}</td>
       <td class="text-right text-mono">${NumFmt.money(fund?.dpaProj > 0 ? fund.dpaProj / 0.06 : null)}</td>
       <td class="text-right text-mono">${NumFmt.money(AppState.precoTetoSheet?.[symbol]?.precoTeto)}</td>` : ''}
-    <td><div class="teto-projetivo-actions">
-      ${favorite ? `<button type="button" class="btn btn-secondary btn-sm" data-symbol="${symbol}" aria-label="${simulation ? 'Editar simulação de' : 'Simular'} ${symbol}"
-        onclick="openTetoProjetivo(this.dataset.symbol)">${simulation ? 'Editar simulação' : 'Simular'}</button>` : ''}
-      <button type="button" class="btn btn-icon btn-sm" title="Lançar compra" aria-label="Lançar compra de ${symbol}" onclick="openAddTradeModal('${symbol}', ${marketPrice ?? 'null'})">➕</button>
-      <button type="button" class="btn btn-icon btn-sm" title="Ver gráfico" aria-label="Ver gráfico de ${symbol}" onclick="openTickerDirect('${symbol}')">📈</button>
-      <button type="button" class="btn btn-icon btn-sm" title="Parecer com IA" aria-label="Parecer com IA de ${symbol}" onclick="askAIToAnalyzeStock('${symbol}')">🤖</button>
-      <button type="button" class="btn btn-icon btn-sm" title="Validar dados" aria-label="Validar dados de ${symbol}" onclick="openAuditModal('${symbol}')">🔍</button>
-    </div></td>
+    <td class="text-right">
+      ${favorite ? `<button type="button" class="btn btn-secondary btn-sm" data-symbol="${symbol}" aria-label="Simular ${symbol}"
+        onclick="openTetoProjetivo(this.dataset.symbol)">Simular</button>` : ''}
+    </td>
   </tr>`;
 }
 
@@ -16221,9 +16215,7 @@ async function renderBarsiView() {
 
   if (summaryEl) summaryEl.textContent = `${opportunityCount} de ${processed.length} favoritas abaixo de pelo menos um dos Preços Teto Barsi`;
 
-  const rowsHtml = processed.map((item, idx) => {
-    const extLinks = getExternalLinksHtml(item.symbol, true);
-
+  const rowsHtml = processed.map(item => {
     let semaforoPill = '';
     if (!item.has5Years) {
       semaforoPill = `<span class="status-pill warn" title="Menos de 5 anos de dividendos comprovados">⚠️ HISTÓRICO &lt; 5A</span>`;
@@ -16279,15 +16271,6 @@ async function renderBarsiView() {
         </td>
 
         <td class="text-center">${semaforoPill}</td>
-        <td class="text-center">${extLinks}</td>
-        <td class="text-center">
-          <div style="display: flex; gap: 4px; justify-content: center;">
-            <button class="btn btn-icon btn-sm" onclick="openAddTradeModal('${item.symbol}', ${item.price})" title="Lançar Compra" style="color: var(--green);">➕</button>
-            <button class="btn btn-icon btn-sm" onclick="askAIToAnalyzeStock('${item.symbol}')" title="Parecer IA" style="color: #6d4a8f;">🤖</button>
-            <button class="btn btn-icon btn-sm" onclick="quickAnalyzeBarsi('${item.symbol}')" title="Raio-X Detalhado dos 2 Tetos">🔍</button>
-            <button class="btn btn-icon btn-sm" onclick="openTickerDirect('${item.symbol}')" title="Gráfico">📈</button>
-          </div>
-        </td>
       </tr>
     `;
   }).join('');
@@ -16303,8 +16286,6 @@ async function renderBarsiView() {
           <th class="text-right" title="Preço Teto = DPA Médio dos Últimos 5 Anos ÷ 0,06">Preço Teto (5 Anos)</th>
           <th class="text-right" title="Preço Teto Projetivo = DPA Projetado ÷ 0,06">Preço Teto Projetivo</th>
           <th class="text-center">Semáforo Barsi</th>
-          <th class="text-center" title="Auditar no Status Invest, Investidor10 e RI Oficial">Validar (Dados)</th>
-          <th class="text-center">Ações</th>
         </tr>
       </thead>
       <tbody>
@@ -16349,11 +16330,6 @@ function searchBarsiTable() {
     const text = (r.getAttribute('data-search') || '').toLowerCase();
     r.style.display = (!q || text.includes(q)) ? '' : 'none';
   });
-}
-
-function quickAnalyzeBarsi(ticker) {
-  document.getElementById('barsi-search-input').value = ticker;
-  analyzeBarsiTicker();
 }
 
 async function analyzeBarsiTicker() {
@@ -16575,7 +16551,6 @@ async function executeMagicFormula() {
     const tableRows = processed.map((item, idx) => {
       const isTop3 = idx < 3;
       const rankBadge = isTop3 ? `<span class="badge badge-up">🏆 #${idx + 1} Top Seleção</span>` : `<span class="badge badge-flat">#${idx + 1}</span>`;
-      const extLinks = getExternalLinksHtml(item.symbol, true);
 
       return `
         <tr>
@@ -16602,14 +16577,6 @@ async function executeMagicFormula() {
           <td class="text-center text-mono" style="font-weight: 800; font-size: 14px; color: var(--accent);">
             ${item.totalScore} pts
           </td>
-          <td class="text-center">${extLinks}</td>
-          <td class="text-center">
-            <div style="display: flex; gap: 4px; justify-content: center;">
-              <button class="btn btn-icon btn-sm" onclick="openAddTradeModal('${item.symbol}', ${item.price})" title="Lançar Compra" style="color: var(--green);">➕</button>
-              <button class="btn btn-icon btn-sm" onclick="askAIToAnalyzeStock('${item.symbol}')" title="Parecer IA" style="color: #6d4a8f;">🤖</button>
-              <button class="btn btn-icon btn-sm" onclick="openTickerDirect('${item.symbol}')" title="Gráfico">📈</button>
-            </div>
-          </td>
         </tr>
       `;
     }).join('');
@@ -16631,8 +16598,6 @@ async function executeMagicFormula() {
                 <th class="text-right" title="Earnings Yield = EBIT / EV. Quanto maior, mais barata a ação">Rank Preço (EY %)</th>
                 <th class="text-right" title="ROIC = Retorno sobre Capital. Quanto maior, melhor a empresa">Rank Qualidade (ROIC %)</th>
                 <th class="text-center" title="Soma dos dois rankings. Menor pontuação = Melhor oportunidade!">Pontuação Total</th>
-                <th class="text-center" title="Validar em portais externos">Validar</th>
-                <th class="text-center">Ações</th>
               </tr>
             </thead>
             <tbody>${tableRows}</tbody>
