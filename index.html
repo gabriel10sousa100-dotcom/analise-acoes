@@ -502,7 +502,6 @@
     #fav-projetivo-chip.active { background: var(--red-soft); border-color: var(--red-glow); }
     #panel-tetoprojetivo .page-title, #teto-projetivo-title { color: var(--red); }
     .didactic-box.teto-projetivo-guide { background: var(--red-soft); border-color: var(--red-glow); }
-    .teto-projetivo-actions { display: flex; gap: 4px; justify-content: flex-end; align-items: center; }
     .teto-projetivo-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
     .teto-projetivo-toolbar label { display: grid; gap: 4px; font-size: 12px; color: var(--text-sub); }
     .teto-projetivo-toolbar label, .teto-projetivo-toolbar input, .teto-projetivo-toolbar select { min-width: 0; max-width: 100%; }
@@ -6322,10 +6321,9 @@ function renderTetoProjetivoView() {
     importNorm(`${symbol} ${name} ${sector}`).includes(query)
   ).map(item => {
     const { symbol } = item;
-    const marketPrice = tetoProjetivoQuote(symbol);
-    const price = saved[symbol]?.price ?? marketPrice;
+    const price = saved[symbol]?.price ?? tetoProjetivoQuote(symbol);
     const results = getSavedTetoProjetivo(symbol, year, price);
-    return { ...item, ...results, marketPrice, price, position: tetoProjetivoPosition(results.teto, price) };
+    return { ...item, ...results, price, position: tetoProjetivoPosition(results.teto, price) };
   });
 
   const count = (id, items) => { document.getElementById(id).textContent = items.length; };
@@ -6352,7 +6350,7 @@ function renderTetoProjetivoView() {
 }
 
 function renderTetoProjetivoRow(item, rank, compare) {
-  const { symbol, name, sector, favorite, marketPrice, price, dpa, teto, margin, position } = item;
+  const { symbol, name, sector, favorite, price, dpa, teto, margin, position } = item;
   const simulation = AppState.precoTetoProjetivo[symbol];
   const status = {
     within: '<span class="status-pill good">Até o teto</span>',
@@ -6378,14 +6376,10 @@ function renderTetoProjetivoRow(item, rank, compare) {
       <td class="text-right text-mono">${NumFmt.money(fund?.dpa5y > 0 ? fund.dpa5y / 0.06 : null)}</td>
       <td class="text-right text-mono">${NumFmt.money(fund?.dpaProj > 0 ? fund.dpaProj / 0.06 : null)}</td>
       <td class="text-right text-mono">${NumFmt.money(AppState.precoTetoSheet?.[symbol]?.precoTeto)}</td>` : ''}
-    <td><div class="teto-projetivo-actions">
+    <td class="text-right">
       ${favorite ? `<button type="button" class="btn btn-secondary btn-sm" data-symbol="${symbol}" aria-label="${simulation ? 'Editar simulação de' : 'Simular'} ${symbol}"
         onclick="openTetoProjetivo(this.dataset.symbol)">${simulation ? 'Editar simulação' : 'Simular'}</button>` : ''}
-      <button type="button" class="btn btn-icon btn-sm" title="Lançar compra" aria-label="Lançar compra de ${symbol}" onclick="openAddTradeModal('${symbol}', ${marketPrice ?? 'null'})">➕</button>
-      <button type="button" class="btn btn-icon btn-sm" title="Ver gráfico" aria-label="Ver gráfico de ${symbol}" onclick="openTickerDirect('${symbol}')">📈</button>
-      <button type="button" class="btn btn-icon btn-sm" title="Parecer com IA" aria-label="Parecer com IA de ${symbol}" onclick="askAIToAnalyzeStock('${symbol}')">🤖</button>
-      <button type="button" class="btn btn-icon btn-sm" title="Validar dados" aria-label="Validar dados de ${symbol}" onclick="openAuditModal('${symbol}')">🔍</button>
-    </div></td>
+    </td>
   </tr>`;
 }
 
