@@ -373,7 +373,9 @@
     .didactic-box.green { background: linear-gradient(135deg, rgba(21, 128, 61, 0.08), rgba(21, 128, 61, 0.02)); border-color: rgba(21, 128, 61, 0.25); }
     .didactic-box.purple { background: linear-gradient(135deg, rgba(109, 74, 143, 0.10), rgba(69, 49, 99, 0.03)); border-color: rgba(109, 74, 143, 0.3); }
     .didactic-box.blue { background: linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(37, 99, 235, 0.02)); border-color: rgba(37, 99, 235, 0.25); }
-    .didactic-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 15px; font-weight: 700; color: var(--text); }
+    .didactic-box.red { background: var(--red-soft); border-color: var(--red-glow); }
+    .didactic-box > summary { cursor: pointer; font-weight: 600; }
+    .didactic-box > summary + .didactic-body { margin-top: 8px; }
     .didactic-body { font-size: 13px; color: var(--text-muted); line-height: 1.65; display: flex; flex-direction: column; gap: 8px; }
     .didactic-body strong { color: var(--text); }
     .didactic-body .highlight { color: var(--accent); font-weight: 600; }
@@ -522,7 +524,6 @@
     #fav-projetivo-chip { color: var(--red); }
     #fav-projetivo-chip.active { background: var(--red-soft); border-color: var(--red-glow); }
     #panel-tetoprojetivo .page-title, #teto-projetivo-title { color: var(--red); }
-    .didactic-box.teto-projetivo-guide { background: var(--red-soft); border-color: var(--red-glow); }
     .teto-projetivo-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
     .teto-projetivo-toolbar label { display: grid; gap: 4px; font-size: 12px; color: var(--text-sub); }
     .teto-projetivo-toolbar label, .teto-projetivo-toolbar input, .teto-projetivo-toolbar select { min-width: 0; max-width: 100%; }
@@ -1638,13 +1639,10 @@
           </div>
         </div>
 
-        <!-- DIDACTIC EXPLANATION -->
-        <div class="didactic-box yellow">
-          <div class="didactic-header">
-            <span>💡 Os 2 Tipos de Preço Teto de Luiz Barsi (Metodologia AGF):</span>
-          </div>
+        <details class="didactic-box yellow">
+          <summary>Como funciona o Preço Teto de Luiz Barsi (Metodologia AGF)</summary>
           <div class="didactic-body">
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 4px;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; margin-top: 4px;">
               <div style="background: rgba(0,0,0,0.03); padding: 12px; border-radius: var(--radius-md); border-left: 3px solid var(--yellow);">
                 <strong style="color: var(--yellow); display: block; margin-bottom: 4px;">1. 🏛️ Preço Teto (Método Barsi 5 Anos):</strong>
                 <code>Preço Teto = DPA Médio dos Últimos 5 Anos ÷ 0,06</code>
@@ -1661,7 +1659,7 @@
               </div>
             </div>
           </div>
-        </div>
+        </details>
 
         <!-- BARSI SUBCATEGORY & FILTER CONTROLS -->
         <div class="card" style="margin-bottom: 20px;">
@@ -1719,18 +1717,15 @@
           </div>
         </div>
 
-        <!-- DIDACTIC EXPLANATION -->
-        <div class="didactic-box green">
-          <div class="didactic-header">
-            <span>📚 Como a Fórmula Mágica classifica suas Favoritas?</span>
-          </div>
+        <details class="didactic-box green">
+          <summary>Como funciona a Fórmula Mágica</summary>
           <div class="didactic-body">
             <p>O algoritmo de <strong>Joel Greenblatt</strong> cruza dois rankings entre todas as suas ações favoritas:</p>
             <p>1. <strong>Rank de Qualidade (ROIC):</strong> Quanto maior o retorno sobre o capital investido, melhor a empresa.<br>
             2. <strong>Rank de Preço (Earnings Yield = EBIT/EV):</strong> Quanto maior o rendimento operacional em relação ao preço, mais barata a ação.<br>
             🏆 <strong>Vencedor:</strong> A ação favorita com a <strong>menor soma dos dois rankings</strong> é a número 1 da sua lista!</p>
           </div>
-        </div>
+        </details>
 
         <!-- FORMULA CONTROLS -->
         <div class="card" style="margin-bottom: 20px;">
@@ -1773,11 +1768,8 @@
           </div>
         </div>
 
-        <!-- DIDACTIC EXPLANATION -->
-        <div class="didactic-box blue">
-          <div class="didactic-header">
-            <span>💡 Como funciona o Preço Teto da sua planilha?</span>
-          </div>
+        <details class="didactic-box blue">
+          <summary>Como funciona o Preço Teto da sua planilha</summary>
           <div class="didactic-body">
             <p>Essa aba espelha <strong>a sua própria planilha</strong> (Google Sheets com Lucro Projetado, LPA, Payout, DPA e DY exigido definidos por você) — diferente do Preço Teto Barsi (fórmula fixa de 6% ao ano), aqui o DY exigido é o que <strong>você</strong> escolheu para cada ação.</p>
             <code>Margem de Segurança = (Preço Teto da Planilha − Cotação Atual) ÷ Cotação Atual</code>
@@ -1785,7 +1777,7 @@
               Margem <strong style="color: var(--green);">positiva</strong> = ação negociando <strong>abaixo</strong> do seu teto (oportunidade). Margem <strong style="color: var(--red);">negativa</strong> = negociando <strong>acima</strong> (cara). A planilha é lida direto do Google Sheets e se atualiza sozinha 1x/dia, ou na hora pelo botão "Atualizar Planilha Agora".
             </p>
           </div>
-        </div>
+        </details>
 
         <!-- STATS ROW -->
         <div class="grid grid-4" style="margin-bottom: 20px;">
@@ -1850,9 +1842,9 @@
             <p class="page-desc" style="margin-bottom:0;">Simule o preço teto das suas ações favoritas e compare com a cotação de mercado.</p>
           </div>
         </div>
-        <details class="didactic-box teto-projetivo-guide">
+        <details class="didactic-box red">
           <summary>Como funciona o Preço Teto Projetivo</summary>
-          <div class="didactic-body" style="margin-top:8px;">
+          <div class="didactic-body">
             <p>O lucro por ação multiplicado pela parte distribuída (payout) dá o dividendo esperado por ação. Divida esse dividendo pelo rendimento anual que você deseja para obter o preço teto.</p>
             <p>A margem mostra a diferença entre teto e cotação como porcentagem do teto. As maiores margens aparecem primeiro no ranking.</p>
           </div>
