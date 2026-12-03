@@ -839,9 +839,7 @@
         <button class="btn btn-success btn-sm" id="btn-pwa-install" onclick="triggerPwaInstall()" style="display: none; align-items: center; gap: 6px; font-weight: 700; background: linear-gradient(135deg, #15803d, #059669); border-color: #15803d;" title="Instalar aplicativo no seu celular Android">
           <span style="font-size: 13px;">📲</span> Instalar App
         </button>
-        <button class="btn btn-secondary btn-sm" onclick="syncAllData()" title="Sincronizar cotações com o mercado">
-          <span>🔄 Sincronizar</span>
-        </button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-quotes" onclick="syncAllData()" title="Buscar as cotações mais recentes do mercado">🔄 Atualizar cotações</button>
       </div>
     </header>
 
@@ -1796,7 +1794,6 @@
             <h1 class="page-title">🔴 Preço Teto Projetivo</h1>
             <p class="page-desc" style="margin-bottom:0;">Simule o preço teto das suas ações favoritas e compare com a cotação de mercado.</p>
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" id="teto-projetivo-refresh" onclick="refreshTetoProjetivoQuotes()">🔄 Atualizar cotações</button>
         </div>
         <details class="didactic-box teto-projetivo-guide">
           <summary>Como funciona o Preço Teto Projetivo</summary>
@@ -6371,20 +6368,6 @@ async function loadTetoProjetivoView() {
   renderTetoProjetivoView();
   await StockAPI.getFullB3List();
   if (AppState.activeTab === 'tetoprojetivo') renderTetoProjetivoView();
-}
-
-async function refreshTetoProjetivoQuotes() {
-  const button = document.getElementById('teto-projetivo-refresh');
-  button.disabled = true;
-  button.textContent = 'Atualizando cotações…';
-  try {
-    const quotes = await StockAPI.getFullB3List(true);
-    if (AppState.activeTab === 'tetoprojetivo') renderTetoProjetivoView();
-    showToast(quotes.length ? 'Cotações atualizadas.' : 'Não foi possível atualizar as cotações agora.', quotes.length ? 'success' : 'warn');
-  } finally {
-    button.disabled = false;
-    button.textContent = '🔄 Atualizar cotações';
-  }
 }
 
 function tetoProjetivoInputText(value) {
@@ -19817,31 +19800,43 @@ function setTab(tabId) {
 // SYNC & TIMERS
 // ==========================================
 async function syncAllData() {
-  AppState.runtimeCache = {};
-  showToast('Sincronizando cotações com a B3...', 'info');
-  updateMarketStatusBadge();
-  await StockAPI.getFullB3List();
-  fetchLiveBenchmarkUpdates(true);
-  if (AppState.activeTab === 'favoritos') {
-    await renderFavoritesView();
-  } else if (AppState.activeTab === 'carteira') {
-    await renderPortfolioView();
-  } else if (AppState.activeTab === 'calendario') {
-    renderCalendarView();
-  } else if (AppState.activeTab === 'grafico' && AppState.activeChartTicker) {
-    await renderStockChart(AppState.activeChartTicker, AppState.activeChartRange, AppState.activeChartInterval);
-  } else if (AppState.activeTab === 'barsi') {
-    await renderBarsiView();
-  } else if (AppState.activeTab === 'formula') {
-    await executeMagicFormula();
-  } else if (AppState.activeTab === 'tetoplanilha') {
-    await renderTetoPlanilhaView();
-  } else if (AppState.activeTab === 'tetoprojetivo') {
-    renderTetoProjetivoView();
-  } else if (AppState.activeTab === 'financas') {
-    renderFinanceView();
+  const button = document.getElementById('btn-refresh-quotes');
+  if (button.disabled) return;
+  button.disabled = true;
+  button.textContent = 'Atualizando cotações…';
+
+  try {
+    AppState.runtimeCache = {};
+    updateMarketStatusBadge();
+    const quotes = await StockAPI.getFullB3List(true);
+    fetchLiveBenchmarkUpdates(true);
+    if (AppState.activeTab === 'favoritos') {
+      await renderFavoritesView();
+    } else if (AppState.activeTab === 'carteira') {
+      await renderPortfolioView();
+    } else if (AppState.activeTab === 'calendario') {
+      renderCalendarView();
+    } else if (AppState.activeTab === 'grafico' && AppState.activeChartTicker) {
+      await renderStockChart(AppState.activeChartTicker, AppState.activeChartRange, AppState.activeChartInterval);
+    } else if (AppState.activeTab === 'barsi') {
+      await renderBarsiView();
+    } else if (AppState.activeTab === 'formula') {
+      await executeMagicFormula();
+    } else if (AppState.activeTab === 'tetoplanilha') {
+      await renderTetoPlanilhaView();
+    } else if (AppState.activeTab === 'tetoprojetivo') {
+      renderTetoProjetivoView();
+    } else if (AppState.activeTab === 'financas') {
+      renderFinanceView();
+    }
+    showToast(quotes.length ? 'Cotações atualizadas.' : 'Não foi possível atualizar as cotações agora.', quotes.length ? 'success' : 'warn');
+  } catch (error) {
+    console.error('Erro ao atualizar cotações:', error);
+    showToast('Não foi possível concluir a atualização. Tente novamente.', 'warn');
+  } finally {
+    button.disabled = false;
+    button.textContent = '🔄 Atualizar cotações';
   }
-  showToast('Dados sincronizados com sucesso!', 'success');
 }
 
 // ==========================================
