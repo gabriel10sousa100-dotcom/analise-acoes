@@ -19052,7 +19052,7 @@ async function testBackgroundPush() {
 }
 
 async function showSystemNotification(title, body, tag, tab) {
-  const opts = { body, icon: './icon-192.png', badge: './icon-192.png', tag, data: { tab } };
+  const opts = { body, icon: './icon-192.png', badge: './notification-badge.png', tag, data: { tab } };
   const registration = await navigator.serviceWorker?.getRegistration().catch(() => null);
   if (registration?.active) {
     try {
