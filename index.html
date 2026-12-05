@@ -513,16 +513,17 @@
       color: var(--text);
     }
     .finance-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
-    .portfolio-groups { margin-bottom: 20px; container-type: inline-size; }
-    .portfolio-groups-layout:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 20px; }
-    .portfolio-group-list { display: grid; align-content: start; gap: 8px; }
-    .portfolio-group-choice { width: 100%; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 10px 12px; text-align: left; overflow-wrap: anywhere; }
-    .portfolio-group-choice[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
-    .portfolio-group-detail { min-width: 0; }
-    .portfolio-group-detail .card-header { margin-bottom: 10px; }
-    .portfolio-group-detail h3 { overflow-wrap: anywhere; }
-    .portfolio-group-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px 16px; margin: 0 0 14px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); }
-    .portfolio-group-totals dd { margin: 2px 0 0; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+    .portfolio-groups { margin-bottom: 20px; }
+    .portfolio-group-list { display: grid; gap: 8px; }
+    .portfolio-group-card { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-md); }
+    .portfolio-group-summary { display: grid; grid-template-columns: 6px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 10px 12px; list-style: none; border-radius: var(--radius-md); font-size: 13px; }
+    .portfolio-group-summary::-webkit-details-marker { display: none; }
+    .portfolio-group-summary:hover, .portfolio-group-card[open] > .portfolio-group-summary { background: var(--accent-soft); }
+    .portfolio-group-card[open] > .portfolio-group-summary::before { transform: rotate(45deg); }
+    .portfolio-group-name { min-width: 0; overflow-wrap: anywhere; }
+    .portfolio-group-summary-values { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 10px; font-size: 12px; }
+    .portfolio-group-detail { padding: 10px 12px 14px; }
+    .portfolio-group-tools { display: flex; justify-content: flex-end; margin-bottom: 10px; }
     .portfolio-group-bars { display: grid; gap: 12px; padding: 0; list-style: none; }
     .portfolio-group-bar-label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .7fr); align-items: baseline; gap: 4px 8px; margin-bottom: 4px; font-size: 12px; overflow-wrap: anywhere; }
     .portfolio-group-bar-head { color: var(--text-sub); font-size: 11px; margin-bottom: 8px; }
@@ -537,9 +538,6 @@
     .portfolio-group-checks input { accent-color: var(--accent); flex: none; }
     .portfolio-group-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
     .portfolio-group-form [hidden] { display: none; }
-    @container (max-width: 560px) {
-      .portfolio-groups-layout:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
-    }
     #nav-tetoprojetivo, #panel-tetoprojetivo, #teto-projetivo-dialog {
       --accent: var(--red);
       --accent-glow: var(--red-glow);
@@ -1057,18 +1055,13 @@
           </div>
         </div>
 
-        <section class="card portfolio-groups finance-collapsible" aria-labelledby="portfolio-groups-title">
+        <section class="card portfolio-groups" aria-labelledby="portfolio-groups-title">
           <div class="card-header">
-            <h2 class="card-title" id="portfolio-groups-title"><button type="button" class="finance-disclosure" id="portfolio-groups-toggle" aria-expanded="false" aria-controls="portfolio-groups-panel" onclick="toggleFinanceDisclosure(this)">Grupos da carteira</button></h2>
+            <h2 class="card-title" id="portfolio-groups-title">Grupos da carteira</h2>
             <button type="button" class="btn btn-primary btn-sm" id="portfolio-group-new" onclick="openPortfolioGroupDialog()">+ Novo grupo</button>
           </div>
-          <div id="portfolio-groups-panel" hidden>
-            <p class="card-subtitle" id="portfolio-groups-empty"></p>
-            <div class="portfolio-groups-layout" id="portfolio-groups-layout" hidden>
-              <div class="portfolio-group-list" id="portfolio-group-list" role="group" aria-label="Grupos salvos"></div>
-              <div class="portfolio-group-detail" id="portfolio-group-detail"></div>
-            </div>
-          </div>
+          <p class="card-subtitle" id="portfolio-groups-empty"></p>
+          <div class="portfolio-group-list" id="portfolio-group-list" role="group" aria-label="Grupos salvos"></div>
         </section>
 
         <!-- BENCHMARK COMPARISON BAR WITH TIMEFRAME CONTROLS -->
@@ -5012,7 +5005,6 @@ const AppState = {
     try { return normalizePortfolioGroups(JSON.parse(localStorage.getItem('b3_portfolio_groups') || '[]')); }
     catch (error) { return []; }
   })(),
-  activePortfolioGroupId: null,
   comparatorStocks: JSON.parse(localStorage.getItem('b3_comparator') || '["BBAS3", "TAEE4", "ITUB4", "EGIE3", "SAPR4"]'),
   activeChartTicker: 'BBAS3',
   activeChartRange: '1y',
@@ -9253,43 +9245,41 @@ function getPortfolioPositionType(symbol) {
   return isFII(symbol) ? 'FII' : 'Ação';
 }
 
-function renderPortfolioGroups(positions = getConsolidatedPortfolio()) {
+function renderPortfolioGroups(positions = getConsolidatedPortfolio(), openGroupId) {
   const groups = AppState.portfolioGroups;
   const empty = document.getElementById('portfolio-groups-empty');
+  const list = document.getElementById('portfolio-group-list');
   document.getElementById('portfolio-group-new').disabled = positions.length === 0;
-  document.getElementById('portfolio-groups-layout').hidden = groups.length === 0;
   empty.hidden = groups.length > 0;
   if (!groups.length) {
+    list.replaceChildren();
     empty.textContent = positions.length ? 'Crie um grupo para ver juntos os ativos que você escolher.' : 'Registre uma compra para começar a montar grupos.';
     return;
   }
 
+  const openIds = new Set([...list.querySelectorAll('details[open]')].map(card => card.dataset.groupId));
+  if (openGroupId) openIds.add(openGroupId);
   const positionsBySymbol = new Map(positions.map(pos => [pos.symbol, {
     symbol: pos.symbol,
     value: pos.quantity * getPortfolioPositionPrice(pos),
     cost: pos.cost,
     estimated: !AppState.stockMap[pos.symbol]?.close
   }]));
-  const summaries = groups.map(group => {
+  list.innerHTML = groups.map(group => {
     const assets = group.symbols.map(symbol => positionsBySymbol.get(symbol)).filter(Boolean);
-    return { ...group, assets, total: assets.reduce((sum, asset) => sum + asset.value, 0) };
-  });
-  const active = summaries.find(group => group.id === AppState.activePortfolioGroupId) || summaries[0];
-  AppState.activePortfolioGroupId = active.id;
-  const invested = active.assets.reduce((sum, asset) => sum + asset.cost, 0);
-  const profit = active.total - invested;
-  const change = Number(profit.toFixed(2)) || 0;
-  const changePct = invested > 0 ? ` (${NumFmt.pct(Number((profit / invested * 100).toFixed(2)) || 0)})` : '';
-  const changeLabel = active.assets.length ? `${change > 0 ? '+' : ''}${NumFmt.money(change)}${changePct}` : '—';
-  const changeColor = change > 0 ? 'var(--green)' : change < 0 ? 'var(--red)' : 'var(--text)';
-  document.getElementById('portfolio-group-list').innerHTML = summaries.map(group => `
-    <button type="button" class="btn btn-secondary portfolio-group-choice" data-group-id="${importEsc(group.id)}"
-            aria-pressed="${group.id === active.id}" onclick="selectPortfolioGroup(this.dataset.groupId)">
-      <span>${importEsc(group.name)}</span><strong class="text-mono">${NumFmt.money(group.total)}</strong>
-    </button>`).join('');
+    return renderPortfolioGroupCard(group, assets, openIds.has(group.id));
+  }).join('');
+}
 
-  const bars = [...active.assets].sort((a, b) => b.value - a.value).map(asset => {
-    const weight = active.total > 0 ? asset.value / active.total * 100 : 0;
+function renderPortfolioGroupCard(group, assets, isOpen) {
+  const total = assets.reduce((sum, asset) => sum + asset.value, 0);
+  const invested = assets.reduce((sum, asset) => sum + asset.cost, 0);
+  const changePct = invested > 0 ? Number(((total - invested) / invested * 100).toFixed(2)) || 0 : null;
+  const changeLabel = changePct === null ? '—' : NumFmt.pct(changePct);
+  const changeColor = changePct > 0 ? 'var(--green)' : changePct < 0 ? 'var(--red)' : 'var(--text)';
+
+  const bars = assets.sort((a, b) => b.value - a.value).map(asset => {
+    const weight = total > 0 ? asset.value / total * 100 : 0;
     return `<li>
       <div class="portfolio-group-bar-label">
         <span><strong>${importEsc(asset.symbol)}</strong> · ${getPortfolioPositionType(asset.symbol)}</span>
@@ -9299,26 +9289,24 @@ function renderPortfolioGroups(positions = getConsolidatedPortfolio()) {
       <div class="portfolio-group-bar-track" aria-hidden="true"><span style="width:${weight}%"></span></div>
     </li>`;
   }).join('');
-  document.getElementById('portfolio-group-detail').innerHTML = `
-    <div class="card-header">
-      <h3 class="card-title">${importEsc(active.name)}</h3>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="openPortfolioGroupDialog(AppState.activePortfolioGroupId)">Editar grupo</button>
+  return `<details class="portfolio-group-card" data-group-id="${importEsc(group.id)}"${isOpen ? ' open' : ''}>
+    <summary class="finance-disclosure portfolio-group-summary">
+      <strong class="portfolio-group-name">${importEsc(group.name)}</strong>
+      <span class="portfolio-group-summary-values text-mono">
+        <strong title="Valor total do grupo">${NumFmt.money(total)}</strong>
+        <strong title="Variação acumulada do grupo" style="color:${changeColor};">${changeLabel}</strong>
+      </span>
+    </summary>
+    <div class="portfolio-group-detail">
+      <div class="portfolio-group-tools">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openPortfolioGroupDialog(this.closest('details').dataset.groupId)">Editar grupo</button>
+      </div>
+      ${bars ? `<div class="portfolio-group-bar-label portfolio-group-bar-head" aria-hidden="true">
+        <span>Ativo</span><span class="text-right">Valor individual</span><span class="text-right">% do grupo</span>
+      </div><ul class="portfolio-group-bars" aria-label="Valor e peso de cada ativo no grupo">${bars}</ul>` : '<p class="card-subtitle">Nenhum ativo deste grupo tem posição aberta.</p>'}
+      ${assets.some(asset => asset.estimated) ? '<p class="card-subtitle" style="margin-top:10px;">Valores estimados para ativos sem cotação.</p>' : ''}
     </div>
-    <dl class="portfolio-group-totals">
-      <div><dt class="card-subtitle">Valor total do grupo</dt><dd class="text-mono">${NumFmt.money(active.total)}</dd></div>
-      <div><dt class="card-subtitle">Variação acumulada do grupo</dt><dd class="text-mono" style="color:${changeColor};">${changeLabel}</dd></div>
-    </dl>
-    ${bars ? `<div class="portfolio-group-bar-label portfolio-group-bar-head" aria-hidden="true">
-      <span>Ativo</span><span class="text-right">Valor individual</span><span class="text-right">% do grupo</span>
-    </div><ul class="portfolio-group-bars" aria-label="Valor e peso de cada ativo no grupo">${bars}</ul>` : '<p class="card-subtitle">Nenhum ativo deste grupo tem posição aberta.</p>'}
-    ${active.assets.some(asset => asset.estimated) ? '<p class="card-subtitle" style="margin-top:10px;">Valores estimados para ativos sem cotação.</p>' : ''}`;
-}
-
-function selectPortfolioGroup(id) {
-  if (id === AppState.activePortfolioGroupId) return;
-  AppState.activePortfolioGroupId = id;
-  renderPortfolioGroups();
-  document.querySelector('#portfolio-group-list [aria-pressed="true"]')?.focus({ preventScroll: true });
+  </details>`;
 }
 
 function openPortfolioGroupDialog(id) {
@@ -9345,7 +9333,7 @@ function showPortfolioGroupError(message) {
   error.hidden = false;
 }
 
-function persistPortfolioGroups(groups, activeId) {
+function persistPortfolioGroups(groups, openGroupId) {
   try {
     localStorage.setItem('b3_portfolio_groups', JSON.stringify(groups));
   } catch (error) {
@@ -9353,12 +9341,9 @@ function persistPortfolioGroups(groups, activeId) {
     return;
   }
   AppState.portfolioGroups = groups;
-  AppState.activePortfolioGroupId = activeId;
   scheduleAutoCloudSync();
   document.getElementById('portfolio-group-dialog').close();
-  renderPortfolioGroups();
-  const toggle = document.getElementById('portfolio-groups-toggle');
-  if (toggle.getAttribute('aria-expanded') === 'false') toggleFinanceDisclosure(toggle);
+  renderPortfolioGroups(getConsolidatedPortfolio(), openGroupId);
 }
 
 function savePortfolioGroup(event) {
@@ -9387,7 +9372,7 @@ function removePortfolioGroup() {
   const id = document.getElementById('portfolio-group-dialog').dataset.groupId;
   const group = AppState.portfolioGroups.find(item => item.id === id);
   if (group && confirm(`Excluir o grupo "${group.name}"? Os ativos continuam em Minha Carteira.`)) {
-    persistPortfolioGroups(AppState.portfolioGroups.filter(item => item.id !== id), null);
+    persistPortfolioGroups(AppState.portfolioGroups.filter(item => item.id !== id));
   }
 }
 
@@ -18625,7 +18610,6 @@ function clearAllCache() {
     AppState.trades = [...DEFAULT_USER_TRADES];
     AppState.portfolioDividends = [];
     AppState.portfolioGroups = [];
-    AppState.activePortfolioGroupId = null;
     AppState.financeAccounts = [];
     AppState.financeCategories = [...DEFAULT_FINANCE_CATEGORIES];
     AppState.financeTransactions = [];
