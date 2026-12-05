@@ -6,7 +6,7 @@ const ASSETS_TO_CACHE = [
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './notification-badge.png',
+  './notification-badge.png?v=2',
   'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap',
   'https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js',
   'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js'
@@ -51,7 +51,7 @@ self.addEventListener('push', (event) => {
     {
       body: typeof payload.body === 'string' ? payload.body : 'Abra o app para conferir seus alertas.',
       icon: './icon-192.png',
-      badge: './notification-badge.png',
+      badge: './notification-badge.png?v=2',
       tag: typeof payload.tag === 'string' ? payload.tag : undefined,
       data: { tab: ALERT_TABS.has(payload.tab) ? payload.tab : 'financas' }
     }
