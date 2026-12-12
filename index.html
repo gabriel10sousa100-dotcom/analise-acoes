@@ -1388,15 +1388,15 @@
         </div>
 
         <!-- ORCAMENTO POR CATEGORIA -->
-        <div class="card" style="margin-bottom: 20px;" data-fin-block="budget" data-fin-title="Orçamento do mês" data-fin-default="full">
+        <div class="card finance-collapsible" style="margin-bottom: 20px;" data-fin-block="budget" data-fin-title="Orçamento do mês" data-fin-default="full">
           <div class="card-header">
-            <div class="card-title" id="finance-budget-title">🧮 Orçamento do Mês</div>
+            <h2 class="card-title"><button type="button" class="finance-disclosure" aria-expanded="false" aria-controls="finance-budget-container" onclick="toggleFinanceDisclosure(this)"><span id="finance-budget-title">🧮 Orçamento do Mês</span></button></h2>
             <div style="display: flex; align-items: center; gap: 10px;">
               <span class="status-pill" id="finance-budget-total" style="font-size:12px;">—</span>
               <button class="btn btn-success btn-sm" onclick="openFinanceBudgetModal()">✏️ Definir Limites</button>
             </div>
           </div>
-          <div id="finance-budget-container" style="margin-top: 4px;"></div>
+          <div id="finance-budget-container" style="margin-top: 4px;" hidden></div>
         </div>
 
         <!-- QUANTO PRECISO RECEBER (necessidade de renda por mes) -->
@@ -1424,12 +1424,18 @@
         </div>
 
         <!-- PAGAMENTOS PROGRAMADOS (parcelas fora do cartao, ex: Pix futuro, ainda nao confirmadas) -->
-        <div class="card" style="margin-bottom: 20px;" data-fin-block="pending" data-fin-title="Pagamentos programados" data-fin-default="full">
+        <div class="card finance-collapsible" style="margin-bottom: 20px;" data-fin-block="pending" data-fin-title="Agenda (a pagar / a receber)" data-fin-default="full">
           <div class="card-header">
-            <div class="card-title" id="finance-pending-payments-title">📅 Pagamentos Programados</div>
-            <span class="status-pill" id="finance-pending-payments-total" style="font-size:12px;">Total: R$ 0,00</span>
+            <h2 class="card-title"><button type="button" class="finance-disclosure" aria-expanded="false" aria-controls="finance-agenda-panel" onclick="toggleFinanceDisclosure(this)">📅 <span id="finance-pending-payments-title">Agenda</span></button></h2>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <span class="status-pill bad" id="finance-pending-payments-total" style="font-size:12px;">A pagar R$ 0,00</span>
+              <span class="status-pill good" id="finance-agenda-receive-total" style="font-size:12px;">A receber R$ 0,00</span>
+            </div>
           </div>
-          <div class="table-responsive" id="finance-pending-payments-container" style="margin-top: 4px;"></div>
+          <div id="finance-agenda-panel" hidden>
+            <div id="finance-agenda-tabs" style="display:flex; gap:6px; margin-top:6px;"></div>
+            <div class="table-responsive" id="finance-pending-payments-container" style="margin-top: 8px;"></div>
+          </div>
         </div>
 
         <!-- CARTAO DE CREDITO -->
@@ -3235,7 +3241,7 @@
 <div class="modal-overlay" id="finance-confirm-payment-modal">
   <div class="modal-box" style="max-width: 420px;">
     <div class="modal-header">
-      <div class="modal-title">✅ Confirmar Pagamento</div>
+      <div class="modal-title" id="finance-confirm-payment-title">✅ Confirmar Pagamento</div>
       <button class="modal-close" onclick="closeConfirmPendingPaymentModal()">✕</button>
     </div>
     <div style="display: flex; flex-direction: column; gap: 14px;">
@@ -3243,16 +3249,16 @@
       <input type="hidden" id="finance-confirm-payment-kind" value="pending">
       <div id="finance-confirm-payment-desc" style="font-size: 13px; color: var(--text-sub);"></div>
       <div>
-        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Pago com qual conta?</label>
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;" id="finance-confirm-payment-account-label">Pago com qual conta?</label>
         <select class="select-field" id="finance-confirm-payment-account" style="width: 100%;"></select>
       </div>
       <div>
-        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Data do pagamento</label>
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;" id="finance-confirm-payment-date-label">Data do pagamento</label>
         <input type="date" class="input-field" id="finance-confirm-payment-date" style="width: 100%;">
       </div>
       <div style="display: flex; gap: 10px; margin-top: 4px;">
         <button type="button" class="btn btn-secondary" style="flex: 1;" onclick="closeConfirmPendingPaymentModal()">Cancelar</button>
-        <button type="button" class="btn btn-success" style="flex: 1;" onclick="handleConfirmPendingPayment()">Confirmar Pagamento</button>
+        <button type="button" class="btn btn-success" style="flex: 1;" id="finance-confirm-payment-ok" onclick="handleConfirmPendingPayment()">Confirmar Pagamento</button>
       </div>
     </div>
   </div>
@@ -9019,6 +9025,7 @@ function markCardInvoiceAsPaid(cardAccountId, invoiceMonth) {
 
   document.getElementById('finance-confirm-payment-tx-id').value = `${cardAccountId}|${invoiceMonth}`;
   document.getElementById('finance-confirm-payment-kind').value = 'invoice';
+  setConfirmPaymentModalMode(false);
   document.getElementById('finance-confirm-payment-desc').textContent = `Fatura ${invoiceMonth} do cartão ${card.name} — ${NumFmt.money(total)} (vencimento ${NumFmt.date(getInvoiceDueDate(card, invoiceMonth))})`;
 
   const accSel = document.getElementById('finance-confirm-payment-account');
@@ -10545,28 +10552,76 @@ function parseQuickEntry(text) {
   if (!raw) return null;
   let rest = raw;
   const n = quickNorm(raw);
+  const cut = re => {
+    const nr = quickNorm(rest);
+    const m = nr.match(re);
+    if (!m) return null;
+    rest = rest.slice(0, m.index) + ' ' + rest.slice(m.index + m[0].length);
+    return m;
+  };
+  const today = getLocalTodayStr();
+  const shift = days => { const d = new Date(today + 'T00:00:00'); d.setDate(d.getDate() + days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-  // valor: "10,99", "10.99", "1.250,50", "R$ 45", "45 reais"
-  const money = rest.match(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?:\s*(?:reais|real|conto|contos))?/i);
-  if (!money) return { error: 'Não encontrei o valor na frase. Ex: "gastei 10,99 no mercado".' };
-  let numStr = money[1];
-  numStr = numStr.includes(',') ? numStr.replace(/\./g, '').replace(',', '.') : (/^\d{1,3}(\.\d{3})+$/.test(numStr) ? numStr.replace(/\./g, '') : numStr);
-  const amount = parseFloat(numStr);
-  if (!(amount > 0)) return { error: 'Valor inválido.' };
-  rest = rest.replace(money[0], ' ');
-
-  // tipo
+  // tipo ("vai me pagar" / "me deve" = valor a receber)
+  const receivableRe = /\b(vai me pagar|vao me pagar|vai me devolver|vao me devolver|vai me dar|me pagar|me paga|me deve|me devem|esta me devendo|vou receber|vamos receber|a receber)\b/;
   const incomeRe = /\b(recebi|recebemos|ganhei|entrou|entrada|deposito|depositaram|salario|vendi|reembolso|rendeu)\b/;
   const expenseRe = /\b(gastei|gasto|gastamos|paguei|pagamos|pago|pagamento|comprei|compramos|compra|debito|debitou|saiu|perdi)\b/;
-  const type = incomeRe.test(n) ? 'income' : (expenseRe.test(n) ? 'expense' : '');
+  const isReceivable = receivableRe.test(n);
+  const type = (isReceivable || incomeRe.test(n)) ? 'income' : (expenseRe.test(n) ? 'expense' : '');
+  if (isReceivable) cut(receivableRe);
+
+  // parcelas e mes inicial (so para receitas / a receber)
+  let installments = 1, perInstallment = null, startDate = '', explicitDia = null;
+  if (type !== 'expense') {
+    const per = cut(/\b(\d{1,2})\s*(?:x|vezes|parcelas?)\s*de\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)(?:\s*(?:reais|real))?/);
+    if (per && Number(per[1]) >= 2 && Number(per[1]) <= 60) {
+      installments = Number(per[1]);
+      perInstallment = parseFloat(per[2].replace(',', '.'));
+    } else {
+      const cnt = cut(/\b(?:em\s+|por\s+|durante\s+)?(\d{1,2})\s*(?:x|vezes|parcelas?|meses)\b/);
+      if (cnt && Number(cnt[1]) >= 2 && Number(cnt[1]) <= 60) installments = Number(cnt[1]);
+    }
+    const diaM = cut(/\bdia\s+(\d{1,2})\b/);
+    if (diaM) explicitDia = Math.min(31, Math.max(1, Number(diaM[1])));
+    const MONTHS = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    const nextM = cut(/\b(?:(?:comecando|iniciando|inicio|a partir)\s+(?:de\s+|em\s+|no\s+)?)?(?:mes que vem|proximo mes|mes seguinte)\b/);
+    const monM = nextM ? null : cut(new RegExp('\\b(?:(?:comecando|iniciando|inicio|a partir)\\s+(?:de\\s+|em\\s+|do\\s+mes\\s+de\\s+|no\\s+mes\\s+de\\s+)?|em\\s+|no\\s+mes\\s+de\\s+|de\\s+)?(' + MONTHS.join('|') + ')\\b'));
+    if (nextM || monM) {
+      let [ty, tm] = today.split('-').map(Number);
+      let y = ty, mo;
+      if (nextM) { mo = tm + 1; if (mo > 12) { mo = 1; y += 1; } }
+      else { mo = MONTHS.indexOf(monM[1]) + 1; if (mo < tm) y += 1; }
+      const day = explicitDia || ((y === ty && mo === tm) ? Number(today.slice(8)) : 1);
+      startDate = `${y}-${String(mo).padStart(2, '0')}-${String(Math.min(day, daysInMonth(y, mo))).padStart(2, '0')}`;
+    }
+  }
+
+  // valor: "10,99", "10.99", "1.250,50", "R$ 45", "45 reais"
+  let amount;
+  if (perInstallment > 0) {
+    amount = Math.round(perInstallment * installments * 100) / 100;
+  } else {
+    const money = rest.match(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?:\s*(?:reais|real|conto|contos))?/i);
+    if (!money) return { error: 'Não encontrei o valor na frase. Ex: "gastei 10,99 no mercado".' };
+    let numStr = money[1];
+    numStr = numStr.includes(',') ? numStr.replace(/\./g, '').replace(',', '.') : (/^\d{1,3}(\.\d{3})+$/.test(numStr) ? numStr.replace(/\./g, '') : numStr);
+    amount = parseFloat(numStr);
+    if (!(amount > 0)) return { error: 'Valor inválido.' };
+    rest = rest.replace(money[0], ' ');
+  }
 
   // data
-  const today = getLocalTodayStr();
   let date = today;
-  const shift = days => { const d = new Date(today + 'T00:00:00'); d.setDate(d.getDate() + days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const dm = rest.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
   const dia = quickNorm(rest).match(/\bdia (\d{1,2})\b/);
-  if (/\banteontem\b/i.test(quickNorm(rest))) { date = shift(-2); rest = rest.replace(/anteontem/i, ' '); }
+  if (startDate) { date = startDate; }
+  else if (explicitDia && (isReceivable || installments > 1)) {
+    // a receber: o "dia N" olha para frente (este mes se ainda nao passou, senao o proximo)
+    let [y, m] = today.split('-').map(Number);
+    if (explicitDia < Number(today.slice(8))) { m += 1; if (m > 12) { m = 1; y += 1; } }
+    date = `${y}-${String(m).padStart(2, '0')}-${String(Math.min(explicitDia, daysInMonth(y, m))).padStart(2, '0')}`;
+  }
+  else if (/\banteontem\b/i.test(quickNorm(rest))) { date = shift(-2); rest = rest.replace(/anteontem/i, ' '); }
   else if (/\bontem\b/i.test(quickNorm(rest))) { date = shift(-1); rest = rest.replace(/ontem/i, ' '); }
   else if (/\bhoje\b/i.test(quickNorm(rest))) { rest = rest.replace(/hoje/i, ' '); }
   else if (dm) {
@@ -10607,7 +10662,10 @@ function parseQuickEntry(text) {
   desc = desc.charAt(0).toUpperCase() + desc.slice(1);
 
   const rule = matchFinanceRule(desc);
-  return { type, amount, date, description: desc, accountId: account ? account.id : '', categoryId: rule ? rule.categoryId : '', tag: rule && rule.tag ? rule.tag : '' };
+  return {
+    type, amount, date, description: desc, accountId: account ? account.id : '', categoryId: rule ? rule.categoryId : '', tag: rule && rule.tag ? rule.tag : '',
+    installments, status: (isReceivable || installments > 1) ? 'pending' : 'done'
+  };
 }
 
 function handleQuickEntryParse(textOverride) {
@@ -10651,6 +10709,10 @@ function renderQuickEntryConfirm() {
           ${d.type ? '' : '<option value="" selected>— escolha —</option>'}<option value="expense" ${d.type === 'expense' ? 'selected' : ''}>🔴 Despesa</option><option value="income" ${d.type === 'income' ? 'selected' : ''}>🟢 Receita</option></select></div>
         <div>${lbl('Valor (R$) *')}<input type="number" class="input-field" step="0.01" min="0.01" value="${d.amount > 0 ? d.amount : ''}" style="width:100%; ${bad('valor')}" onchange="setQuickDraft('amount', parseFloat(this.value))"></div>
         <div>${lbl('Data *')}<input type="date" class="input-field" value="${d.date || ''}" style="width:100%; ${bad('data')}" onchange="setQuickDraft('date', this.value)"></div>
+        ${d.type === 'income' ? `
+        <div>${lbl('Situação')}<select class="select-field" style="width:100%;" onchange="setQuickDraft('status', this.value)">
+          <option value="done" ${d.status !== 'pending' && !(d.installments > 1) ? 'selected' : ''}>Já recebi</option><option value="pending" ${d.status === 'pending' || d.installments > 1 ? 'selected' : ''}>A receber (ainda não caiu)</option></select></div>
+        <div>${lbl('Parcelas')}<input type="number" class="input-field" min="1" max="60" step="1" value="${d.installments || 1}" style="width:100%;" onchange="setQuickDraft('installments', Math.max(1, Math.min(60, parseInt(this.value) || 1)))"></div>` : ''}
         <div style="grid-column: span 2;">${lbl('Descrição')}<input type="text" class="input-field" value="${importEsc(d.description)}" style="width:100%;" onchange="setQuickDraft('description', this.value)"></div>
         <div>${lbl('Conta ou cartão *')}<select class="select-field" style="width:100%; ${bad('conta')}" onchange="setQuickDraft('accountId', this.value)">
           <option value="">— escolha a conta —</option>${accounts.map(a => `<option value="${a.id}" ${d.accountId === a.id ? 'selected' : ''}>${a.icon || ''} ${importEsc(a.name)}</option>`).join('')}</select></div>
@@ -10658,12 +10720,37 @@ function renderQuickEntryConfirm() {
           <option value="">— escolha a categoria —</option>${cats.map(c => `<option value="${c.id}" ${d.categoryId === c.id ? 'selected' : ''}>${c.icon || ''} ${importEsc(c.name)}</option>`).join('')}</select></div>
         <div>${lbl('Tag')}<input type="text" class="input-field" list="finance-tags-datalist" value="${importEsc(d.tag || '')}" style="width:100%;" onchange="setQuickDraft('tag', this.value)"></div>
       </div>
+      ${getQuickInstallmentPreview(d)}
       ${missingList.length ? `<div style="color:var(--red); font-size:12px; margin-top:8px;">Campos obrigatórios que faltam: <strong>${missingList.join(', ')}</strong>.</div>` : ''}
       <div style="display:flex; gap:8px; margin-top:10px;">
         <button type="button" class="btn btn-secondary btn-sm" onclick="cancelQuickEntry()">Cancelar</button>
         <button type="button" class="btn btn-success btn-sm" ${missingList.length ? 'disabled' : ''} onclick="confirmQuickEntry()">✅ Lançar</button>
       </div>
     </div>`;
+}
+
+// Parcelas de uma receita: valor total dividido (a ultima leva os centavos),
+// uma por mes a partir da data informada.
+function splitQuickInstallments(d) {
+  const n = d.type === 'income' ? Math.max(1, Math.min(60, parseInt(d.installments) || 1)) : 1;
+  const per = Math.floor((d.amount * 100) / n) / 100;
+  const list = [];
+  for (let i = 1; i <= n; i++) {
+    list.push({ number: i, date: addMonthsToDateStr(d.date, i - 1), amount: i < n ? per : parseFloat((d.amount - per * (n - 1)).toFixed(2)) });
+  }
+  return list;
+}
+
+function getQuickInstallmentPreview(d) {
+  if (d.type !== 'income' || !(d.amount > 0) || !d.date) return '';
+  const list = splitQuickInstallments(d);
+  const pending = d.status === 'pending' || list.length > 1;
+  if (list.length === 1 && !pending) return '';
+  const fmt = x => NumFmt.date(x.date).slice(3);
+  const body = list.length > 1
+    ? `${list.length} parcelas: ${list.map(x => `${NumFmt.money(x.amount)} em ${NumFmt.date(x.date)}`).join(' · ')}`
+    : `${NumFmt.money(list[0].amount)} previsto para ${NumFmt.date(list[0].date)}`;
+  return `<div style="font-size:12px; margin-top:8px; padding:8px 10px; border-radius:8px; background:var(--green-glow);">💰 ${body}. Ficam em <strong>Agenda → A receber</strong> e só entram no saldo quando você confirmar que o dinheiro caiu.</div>`;
 }
 
 function setQuickDraft(key, value) {
@@ -10689,6 +10776,33 @@ function confirmQuickEntry() {
   const acc = (AppState.financeAccounts || []).find(a => a.id === d.accountId);
   if (!acc) return;
   const isCardPurchase = d.type === 'expense' && acc.type === 'credit_card';
+  const plan = splitQuickInstallments(d);
+  const asReceivable = d.type === 'income' && (d.status === 'pending' || plan.length > 1);
+  if (asReceivable) {
+    const groupId = plan.length > 1 ? ('insg_' + Date.now() + '_' + Math.floor(Math.random() * 1000)) : null;
+    const created = plan.map(p => ({
+      id: 'ftx_' + Date.now() + '_' + p.number + '_' + Math.floor(Math.random() * 100000),
+      type: 'income', description: plan.length > 1 ? `${d.description} (${p.number}/${plan.length})` : d.description,
+      amount: p.amount, date: p.date, accountId: d.accountId, categoryId: d.categoryId,
+      notes: '', tags: d.tag && d.tag.trim() ? [d.tag.trim()] : [], source: 'manual', importId: null, originalAccountLabel: null,
+      transferAccountId: null, investmentDirection: null,
+      isCardPurchase: false, installmentGroupId: groupId, installmentNumber: plan.length > 1 ? p.number : null, installmentTotal: plan.length > 1 ? plan.length : null,
+      invoiceMonth: null, fixedCostId: null, goalId: null, goalDirection: null, ignored: false, pending: true, splitGroupId: null
+    }));
+    AppState.financeTransactions.unshift(...created);
+    localStorage.setItem('b3_finance_transactions', JSON.stringify(AppState.financeTransactions));
+    logFinanceChange('create', 'transacao', `A receber: ${d.description} (${NumFmt.money(d.amount)}${plan.length > 1 ? ` em ${plan.length}x` : ''})`);
+    showToast(plan.length > 1
+      ? `A receber: ${plan.length} parcelas de ${NumFmt.money(plan[0].amount)} (${NumFmt.date(plan[0].date)} a ${NumFmt.date(plan[plan.length - 1].date)}). Veja em Agenda → A receber.`
+      : `A receber: ${NumFmt.money(d.amount)} em ${NumFmt.date(d.date)}. Veja em Agenda → A receber.`, 'success');
+    AppState.financeAgendaTab = 'receive';
+    AppState.financeQuickDraft = null;
+    const inp = document.getElementById('finance-quick-input');
+    if (inp) inp.value = '';
+    cancelQuickEntry();
+    renderFinanceView();
+    return;
+  }
   const tx = {
     id: 'ftx_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
     type: d.type, description: d.description, amount: d.amount, date: d.date, accountId: d.accountId,
@@ -11074,9 +11188,18 @@ function renderFinanceTransactionsList() {
 // em Lançamentos precisa refletir o pagamento real, nao so o planejado.
 // So depois de confirmada ela deixa de ser "pending" e passa a aparecer em
 // Lançamentos, no mes da data informada aqui (ver getFilteredFinanceTransactions).
+function setConfirmPaymentModalMode(income) {
+  const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+  set('finance-confirm-payment-title', income ? '✅ Confirmar Recebimento' : '✅ Confirmar Pagamento');
+  set('finance-confirm-payment-account-label', income ? 'Caiu em qual conta?' : 'Pago com qual conta?');
+  set('finance-confirm-payment-date-label', income ? 'Data do recebimento' : 'Data do pagamento');
+  set('finance-confirm-payment-ok', income ? 'Confirmar Recebimento' : 'Confirmar Pagamento');
+}
+
 function openConfirmPendingPaymentModal(id) {
   const tx = (AppState.financeTransactions || []).find(t => t.id === id);
   if (!tx) return;
+  setConfirmPaymentModalMode(tx.type === 'income');
   document.getElementById('finance-confirm-payment-tx-id').value = id;
   document.getElementById('finance-confirm-payment-kind').value = 'pending';
   document.getElementById('finance-confirm-payment-desc').textContent = `${tx.description} — ${NumFmt.money(tx.amount)} (vencimento ${NumFmt.date(tx.date)})`;
@@ -11111,10 +11234,11 @@ function handleConfirmPendingPayment() {
   tx.pending = false;
   localStorage.setItem('b3_finance_transactions', JSON.stringify(AppState.financeTransactions));
   const acc = (AppState.financeAccounts || []).find(a => a.id === accountId);
-  logFinanceChange('update', 'transacao', `Pagamento de "${tx.description}" (${NumFmt.money(tx.amount)}) confirmado em ${NumFmt.date(paymentDate)} via ${acc ? acc.name : 'conta'}`);
+  const isIncome = tx.type === 'income';
+  logFinanceChange('update', 'transacao', `${isIncome ? 'Recebimento' : 'Pagamento'} de "${tx.description}" (${NumFmt.money(tx.amount)}) confirmado em ${NumFmt.date(paymentDate)} via ${acc ? acc.name : 'conta'}`);
   closeConfirmPendingPaymentModal();
   renderFinanceView();
-  showToast('Pagamento confirmado! Já aparece em Lançamentos.', 'success');
+  showToast(isIncome ? 'Recebimento confirmado! Já aparece em Lançamentos.' : 'Pagamento confirmado! Já aparece em Lançamentos.', 'success');
 }
 
 function toggleFinanceCalendar() {
@@ -11902,7 +12026,7 @@ function getIncomeNeedByMonth() {
 
   return months.map(month => {
     const pending = txs
-      .filter(tx => tx.pending && clampMonth((tx.date || '').slice(0, 7)) === month)
+      .filter(tx => tx.pending && tx.type !== 'income' && clampMonth((tx.date || '').slice(0, 7)) === month)
       .reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
 
     const fixed = (AppState.financeFixedCosts || [])
@@ -12019,59 +12143,81 @@ function renderFinanceFixedCostsSection() {
 // - mesmo escopo que Lançamentos ja usa, navegado pelos mesmos botoes de
 // mes. Trocar pra novembro mostra so pendencias de novembro, dezembro so
 // as de dezembro, etc.
+function setFinanceAgendaTab(tab) {
+  AppState.financeAgendaTab = tab === 'receive' ? 'receive' : 'pay';
+  renderFinancePendingPaymentsSection();
+}
+
+// Agenda = A pagar (parcelas/pagamentos programados, do mes ativo) + A receber
+// (receitas futuras ainda nao confirmadas, de todos os meses). Ambos sao
+// lancamentos com pending:true - so entram no saldo/resumo quando confirmados.
 function renderFinancePendingPaymentsSection() {
   const container = document.getElementById('finance-pending-payments-container');
   const totalEl = document.getElementById('finance-pending-payments-total');
-  const titleEl = document.getElementById('finance-pending-payments-title');
+  const receiveTotalEl = document.getElementById('finance-agenda-receive-total');
+  const tabsEl = document.getElementById('finance-agenda-tabs');
   if (!container) return;
-  if (titleEl) titleEl.textContent = `📅 Pagamentos Programados (${AppState.financeActiveMonth})`;
+  const tab = AppState.financeAgendaTab === 'receive' ? 'receive' : 'pay';
+  const month = AppState.financeActiveMonth;
 
-  const pending = (AppState.financeTransactions || [])
-    .filter(tx => tx.pending && (tx.date || '').slice(0, 7) === AppState.financeActiveMonth)
+  const allPending = (AppState.financeTransactions || []).filter(tx => tx.pending);
+  const pay = allPending
+    .filter(tx => tx.type !== 'income' && (tx.date || '').slice(0, 7) === month)
     .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const receive = allPending
+    .filter(tx => tx.type === 'income')
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const sum = list => list.reduce((acc, tx) => acc + (Number(tx.amount) || 0), 0);
 
-  if (totalEl) {
-    const total = pending.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
-    totalEl.textContent = `Total: ${NumFmt.money(total)}`;
+  if (totalEl) totalEl.textContent = `A pagar ${NumFmt.money(sum(pay))}`;
+  if (receiveTotalEl) receiveTotalEl.textContent = `A receber ${NumFmt.money(sum(receive))}`;
+  if (tabsEl) {
+    const tabBtn = (key, label, n) => `<button type="button" class="btn btn-sm ${tab === key ? 'btn-success' : 'btn-secondary'}" onclick="setFinanceAgendaTab('${key}')">${label} (${n})</button>`;
+    tabsEl.innerHTML = tabBtn('pay', 'A pagar', pay.length) + tabBtn('receive', 'A receber', receive.length);
   }
 
-  if (pending.length === 0) {
-    container.innerHTML = `<div class="state-box"><div class="state-icon">📅</div><div class="state-title">Nenhum pagamento programado pendente em ${AppState.financeActiveMonth}</div><div class="state-desc">Parcelas de um lançamento parcelado fora do cartão (ex: Pix futuro combinado em N vezes) aparecem aqui, no mês delas, até você confirmar que o pagamento foi feito de verdade. Navegue pelos meses acima pra ver as de outros meses.</div></div>`;
+  const income = tab === 'receive';
+  const list = income ? receive : pay;
+
+  if (list.length === 0) {
+    container.innerHTML = income
+      ? `<div class="state-box"><div class="state-icon">💰</div><div class="state-title">Nada a receber</div><div class="state-desc">Valores que alguém vai te pagar (ex: no Lançamento rápido, "Kevin vai me pagar 900 reais em 3 meses começando em janeiro") aparecem aqui, de todos os meses, até você confirmar que o dinheiro caiu.</div></div>`
+      : `<div class="state-box"><div class="state-icon">📅</div><div class="state-title">Nenhum pagamento programado pendente em ${month}</div><div class="state-desc">Parcelas de um lançamento parcelado fora do cartão (ex: Pix futuro combinado em N vezes) aparecem aqui, no mês delas, até você confirmar que o pagamento foi feito de verdade. Navegue pelos meses acima pra ver as de outros meses.</div></div>`;
     return;
   }
 
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const rowsHtml = pending.map(tx => {
+  const todayStr = getLocalTodayStr();
+  const rowsHtml = list.map(tx => {
     const acc = (AppState.financeAccounts || []).find(a => a.id === tx.accountId);
     const cat = (AppState.financeCategories || []).find(c => c.id === tx.categoryId);
     let statusHtml;
     if (tx.date < todayStr) statusHtml = `<span class="status-pill bad">⚠️ Atrasada</span>`;
-    else if (tx.date === todayStr) statusHtml = `<span class="status-pill warn">Vence hoje</span>`;
+    else if (tx.date === todayStr) statusHtml = `<span class="status-pill warn">${income ? 'Previsto hoje' : 'Vence hoje'}</span>`;
     else statusHtml = `<span class="status-pill info">${NumFmt.date(tx.date)}</span>`;
 
     let groupProgress = '';
     if (tx.installmentGroupId) {
       const group = (AppState.financeTransactions || []).filter(t => t.installmentGroupId === tx.installmentGroupId);
       const paidCount = group.filter(t => !t.pending).length;
-      groupProgress = ` <span style="font-size:11px; color:var(--text-sub);">(${paidCount}/${group.length} pagas)</span>`;
+      groupProgress = ` <span style="font-size:11px; color:var(--text-sub);">(${paidCount}/${group.length} ${income ? 'recebidas' : 'pagas'})</span>`;
     }
 
     return `
       <tr class="fav-table-row" style="cursor:pointer;" onclick="openFinanceTransactionModal('${tx.id}')" title="Clique para editar">
-        <td>${tx.description}${groupProgress}</td>
+        <td>${importEsc(tx.description)}${groupProgress}</td>
         <td style="font-size:12px; color:var(--text-sub);">${cat ? cat.icon + ' ' + cat.name : '—'}</td>
         <td style="font-size:12px; color:var(--text-sub);">${acc ? (acc.icon || '') + ' ' + acc.name : 'Conta removida'}</td>
         <td class="text-right text-mono" style="font-weight:700;">${NumFmt.money(tx.amount)}</td>
         <td class="text-center">${statusHtml}</td>
         <td class="text-center">
-          <button class="btn btn-success btn-sm" onclick="event.stopPropagation(); openConfirmPendingPaymentModal('${tx.id}')">✅ Marcar como pago</button>
+          <button class="btn btn-success btn-sm" onclick="event.stopPropagation(); openConfirmPendingPaymentModal('${tx.id}')">${income ? '✅ Marcar como recebido' : '✅ Marcar como pago'}</button>
         </td>
       </tr>`;
   }).join('');
 
   container.innerHTML = `
     <table class="custom-table compact">
-      <thead><tr><th>Descrição</th><th>Categoria</th><th>Conta</th><th class="text-right">Valor</th><th class="text-center">Vencimento</th><th class="text-center">Ação</th></tr></thead>
+      <thead><tr><th>Descrição</th><th>Categoria</th><th>Conta</th><th class="text-right">Valor</th><th class="text-center">${income ? 'Previsão' : 'Vencimento'}</th><th class="text-center">Ação</th></tr></thead>
       <tbody>${rowsHtml}</tbody>
     </table>`;
 }
@@ -12102,6 +12248,7 @@ function openConfirmFixedCostPaymentModal(fc) {
   const month = AppState.financeActiveMonth;
   document.getElementById('finance-confirm-payment-tx-id').value = fc.id;
   document.getElementById('finance-confirm-payment-kind').value = 'fixedcost';
+  setConfirmPaymentModalMode(false);
   document.getElementById('finance-confirm-payment-desc').textContent = `${fc.description} — ${NumFmt.money(fc.amount)} (custo fixo de ${month}, vence dia ${fc.dueDay})`;
 
   // Custo fixo pode ser pago no cartao (ex: assinatura), entao aqui cartao
@@ -19337,7 +19484,7 @@ function getFinanceCalendarReminders(period, now = new Date()) {
     }
   }
   for (const tx of AppState.financeTransactions || []) {
-    if (tx.pending) add(`pending-${tx.id}`, tx.date, 'Pagamento programado', tx.description);
+    if (tx.pending) add(`pending-${tx.id}`, tx.date, tx.type === 'income' ? 'Recebimento previsto' : 'Pagamento programado', tx.description);
   }
   for (const card of AppState.financeAccounts || []) {
     if (card.type !== 'credit_card' || card.archived || !(card.closingDay >= 1 && card.closingDay <= 31) ||
@@ -19658,14 +19805,15 @@ function checkFinanceDueAlerts(today, horizon) {
   });
 
   (AppState.financeTransactions || []).filter(tx => tx.pending).forEach(tx => {
+    const inc = tx.type === 'income';
     if (tx.date < todayStr) {
-      fire(`pending-${tx.id}-overdue`, `⚠️ Pagamento programado atrasado: ${tx.description}`,
-        `${NumFmt.money(tx.amount)} venceu em ${fmt(tx.date)} e ainda não foi confirmado.`,
-        `⚠️ ${tx.description} atrasado (${NumFmt.money(tx.amount)}, venceu ${fmt(tx.date)}).`, 'error');
+      fire(`pending-${tx.id}-overdue`, inc ? `⚠️ Recebimento atrasado: ${tx.description}` : `⚠️ Pagamento programado atrasado: ${tx.description}`,
+        `${NumFmt.money(tx.amount)} ${inc ? 'estava previsto para' : 'venceu em'} ${fmt(tx.date)} e ainda não foi confirmado.`,
+        `⚠️ ${tx.description} atrasado (${NumFmt.money(tx.amount)}, ${inc ? 'previsto' : 'venceu'} ${fmt(tx.date)}).`, 'error');
     } else if (tx.date <= horizonStr) {
-      fire(`pending-${tx.id}-soon`, `📅 Pagamento programado: ${tx.description}`,
-        `${NumFmt.money(tx.amount)} vence em ${fmt(tx.date)}.`,
-        `📅 ${tx.description} vence em ${fmt(tx.date)} (${NumFmt.money(tx.amount)}).`, 'warn');
+      fire(`pending-${tx.id}-soon`, inc ? `💰 Recebimento previsto: ${tx.description}` : `📅 Pagamento programado: ${tx.description}`,
+        `${NumFmt.money(tx.amount)} ${inc ? 'previsto para' : 'vence em'} ${fmt(tx.date)}.`,
+        `${inc ? '💰' : '📅'} ${tx.description} ${inc ? 'previsto para' : 'vence em'} ${fmt(tx.date)} (${NumFmt.money(tx.amount)}).`, 'warn');
     }
   });
 
