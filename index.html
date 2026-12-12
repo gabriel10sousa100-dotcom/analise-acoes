@@ -1259,25 +1259,6 @@
           </div>
         </div>
 
-        <!-- FILTROS -->
-        <div class="card" style="margin-bottom: 20px;" data-fin-block="filters" data-fin-title="Filtros" data-fin-default="full">
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-            <div style="display: flex; gap: 8px; flex-wrap: wrap;" id="finance-type-filter-bar">
-              <button class="cat-btn active" onclick="setFinanceFilter('type','all', this)">🌐 Todos</button>
-              <button class="cat-btn" onclick="setFinanceFilter('type','income', this)">🟢 Receita</button>
-              <button class="cat-btn" onclick="setFinanceFilter('type','expense', this)">🔴 Despesa</button>
-              <button class="cat-btn" onclick="setFinanceFilter('type','transfer', this)">🔁 Transferência</button>
-              <button class="cat-btn" onclick="setFinanceFilter('type','investment', this)">📈 Investimento</button>
-            </div>
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-              <select class="select-field" id="finance-filter-category" onchange="setFinanceFilter('categoryId', this.value)" style="width: 170px;">
-                <option value="all">Todas as Categorias</option>
-              </select>
-              <button class="btn btn-secondary btn-sm" onclick="openFinanceCategoryModal()">⚙️ Categorias</button>
-            </div>
-          </div>
-        </div>
-
         <!-- LANCAMENTOS -->
         <div class="card finance-collapsible" style="margin-bottom: 20px;" data-fin-block="transactions" data-fin-title="Lançamentos" data-fin-default="full">
           <div class="card-header">
@@ -1302,6 +1283,21 @@
             </div>
           </div>
           <div id="finance-transactions-panel" hidden>
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;" id="finance-type-filter-bar">
+                <button class="cat-btn active" onclick="setFinanceFilter('type','all', this)">🌐 Todos</button>
+                <button class="cat-btn" onclick="setFinanceFilter('type','income', this)">🟢 Receita</button>
+                <button class="cat-btn" onclick="setFinanceFilter('type','expense', this)">🔴 Despesa</button>
+                <button class="cat-btn" onclick="setFinanceFilter('type','transfer', this)">🔁 Transferência</button>
+                <button class="cat-btn" onclick="setFinanceFilter('type','investment', this)">📈 Investimento</button>
+              </div>
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <select class="select-field" id="finance-filter-category" onchange="setFinanceFilter('categoryId', this.value)" style="width: 170px;">
+                  <option value="all">Todas as Categorias</option>
+                </select>
+                <button class="btn btn-secondary btn-sm" onclick="openFinanceCategoryModal()">⚙️ Categorias</button>
+              </div>
+            </div>
             <div style="position: relative; margin-bottom: 12px;">
               <input type="search" class="input-field" id="finance-tx-search" placeholder="🔎 Buscar lançamento por descrição, valor, categoria, tag ou data (ex: adidas, 30,00, 12/10/2026)" autocomplete="off" oninput="onFinanceSearchInput(this.value)" style="width: 100%;">
             </div>
@@ -1379,12 +1375,12 @@
         </div>
 
         <!-- OBJETIVOS -->
-        <div class="card" style="margin-bottom: 20px;" data-fin-block="goals" data-fin-title="Objetivos" data-fin-default="full">
+        <div class="card finance-collapsible" style="margin-bottom: 20px;" data-fin-block="goals" data-fin-title="Objetivos" data-fin-default="full">
           <div class="card-header">
-            <div class="card-title">🎯 Objetivos</div>
+            <h2 class="card-title"><button type="button" class="finance-disclosure" aria-expanded="false" aria-controls="finance-goals-grid" onclick="toggleFinanceDisclosure(this)">🎯 Objetivos</button></h2>
             <button class="btn btn-success btn-sm" onclick="openFinanceGoalModal()">+ Nova Meta</button>
           </div>
-          <div class="grid grid-3" id="finance-goals-grid" style="margin-top: 4px;"></div>
+          <div class="grid grid-3" id="finance-goals-grid" style="margin-top: 4px;" hidden></div>
         </div>
 
         <!-- ORCAMENTO POR CATEGORIA -->
@@ -1439,9 +1435,11 @@
         </div>
 
         <!-- CARTAO DE CREDITO -->
-        <div class="card" data-fin-block="cards" data-fin-title="Cartões de crédito" data-fin-default="full">
-          <div class="card-title">💳 Cartões de Crédito</div>
-          <div id="finance-cards-section" style="margin-top: 10px;">
+        <div class="card finance-collapsible" data-fin-block="cards" data-fin-title="Cartões de crédito" data-fin-default="full">
+          <div class="card-header">
+            <h2 class="card-title"><button type="button" class="finance-disclosure" aria-expanded="false" aria-controls="finance-cards-section" onclick="toggleFinanceDisclosure(this)">💳 Cartões de Crédito</button></h2>
+          </div>
+          <div id="finance-cards-section" style="margin-top: 10px;" hidden>
             <div class="state-box">
               <div class="state-icon">💳</div>
               <div class="state-title">Nenhum cartão cadastrado</div>
