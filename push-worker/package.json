@@ -1,0 +1,12 @@
+{
+  "name": "b3-push-gratuito",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@block65/webcrypto-web-push": "2.0.0",
+    "jose": "^6.2.18"
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.0"
+  }
+}

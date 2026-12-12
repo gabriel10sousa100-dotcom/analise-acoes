@@ -2,6 +2,7 @@
   "name": "B3 — Análise de Ações, Barsi & Carteira",
   "short_name": "B3 Ações",
   "description": "Plataforma de análise de ações, dividendos Barsi, fundos imobiliários e carteira",
+  "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
