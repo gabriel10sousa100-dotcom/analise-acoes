@@ -10763,6 +10763,19 @@ function setQuickDraft(key, value) {
   renderQuickEntryConfirm();
 }
 
+// Depois de lancar, volta ao estado inicial: campo vazio, sem confirmacao,
+// com o foco no campo e o bloco visivel, pronto para a proxima frase.
+function resetQuickEntryToStart() {
+  AppState.financeQuickDraft = null;
+  const input = document.getElementById('finance-quick-input');
+  if (input) input.value = '';
+  const box = document.getElementById('finance-quick-confirm');
+  if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+  const block = document.querySelector('[data-fin-block="quick-entry"]');
+  if (block) block.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (input) input.focus({ preventScroll: true });
+}
+
 function cancelQuickEntry() {
   AppState.financeQuickDraft = null;
   const box = document.getElementById('finance-quick-confirm');
@@ -10795,11 +10808,8 @@ function confirmQuickEntry() {
       ? `A receber: ${plan.length} parcelas de ${NumFmt.money(plan[0].amount)} (${NumFmt.date(plan[0].date)} a ${NumFmt.date(plan[plan.length - 1].date)}). Veja em Agenda → A receber.`
       : `A receber: ${NumFmt.money(d.amount)} em ${NumFmt.date(d.date)}. Veja em Agenda → A receber.`, 'success');
     AppState.financeAgendaTab = 'receive';
-    AppState.financeQuickDraft = null;
-    const inp = document.getElementById('finance-quick-input');
-    if (inp) inp.value = '';
-    cancelQuickEntry();
-    renderFinanceView();
+    resetQuickEntryToStart();
+    renderFinanceView().then(resetQuickEntryToStart);
     return;
   }
   const tx = {
@@ -10816,11 +10826,8 @@ function confirmQuickEntry() {
   localStorage.setItem('b3_finance_transactions', JSON.stringify(AppState.financeTransactions));
   logFinanceChange('create', 'transacao', `Lançamento rápido: ${d.description} (${NumFmt.money(d.amount)})`);
   showToast(`${d.type === 'income' ? 'Receita' : 'Despesa'} de ${NumFmt.money(d.amount)} lançada em ${acc.name}.`, 'success');
-  AppState.financeQuickDraft = null;
-  const input = document.getElementById('finance-quick-input');
-  if (input) input.value = '';
-  cancelQuickEntry();
-  renderFinanceView();
+  resetQuickEntryToStart();
+  renderFinanceView().then(resetQuickEntryToStart);
 }
 
 // Link/atalho: ?lancar=gastei 10,99 no mc donalds  -> abre a aba e ja interpreta
