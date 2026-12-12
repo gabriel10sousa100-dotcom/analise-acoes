@@ -1231,7 +1231,7 @@
         <!-- LANCAMENTO RAPIDO -->
         <div class="card" style="margin-bottom: 20px;" data-fin-block="quick-entry" data-fin-title="Lançamento rápido" data-fin-default="full">
           <div class="card-title">⚡ Lançamento rápido</div>
-          <p style="font-size: 11.5px; color: var(--text-muted); margin: 4px 0 8px;">Escreva (ou fale, usando o microfone do teclado): "gastei 10,99 no mc donald's na nubank", "recebi 500 do João ontem". O app entende e pede para você confirmar.</p>
+          <p style="font-size: 11.5px; color: var(--text-muted); margin: 4px 0 8px;">Escreva (ou fale, usando o microfone do teclado): "gastei 10,99 no mc donald's na nubank", "recebi 500 do João ontem". O app entende e pede para você confirmar. Obrigatórios: receita ou despesa, valor, data, conta e categoria.</p>
           <form style="display:flex; gap:8px; flex-wrap:wrap;" onsubmit="event.preventDefault(); handleQuickEntryParse();">
             <input type="text" class="input-field" id="finance-quick-input" placeholder="gastei 10,99 no mc donald's" autocomplete="off" style="flex:1 1 260px;">
             <button type="submit" class="btn btn-success btn-sm">Interpretar</button>
@@ -10557,7 +10557,8 @@ function parseQuickEntry(text) {
 
   // tipo
   const incomeRe = /\b(recebi|recebemos|ganhei|entrou|entrada|deposito|depositaram|salario|vendi|reembolso|rendeu)\b/;
-  const type = incomeRe.test(n) ? 'income' : 'expense';
+  const expenseRe = /\b(gastei|gasto|gastamos|paguei|pagamos|pago|pagamento|comprei|compramos|compra|debito|debitou|saiu|perdi)\b/;
+  const type = incomeRe.test(n) ? 'income' : (expenseRe.test(n) ? 'expense' : '');
 
   // data
   const today = getLocalTodayStr();
@@ -10602,7 +10603,7 @@ function parseQuickEntry(text) {
     .replace(/\s+(no|na|em|do|da|com)$/i, '')
     .trim();
   desc = desc.replace(/^(no|na|em|do|da|com)\s+/i, '').trim();
-  if (!desc) desc = type === 'income' ? 'Receita' : 'Despesa';
+  if (!desc) desc = type === 'income' ? 'Receita' : type === 'expense' ? 'Despesa' : 'Lançamento';
   desc = desc.charAt(0).toUpperCase() + desc.slice(1);
 
   const rule = matchFinanceRule(desc);
@@ -10622,34 +10623,45 @@ function handleQuickEntryParse(textOverride) {
   renderQuickEntryConfirm();
 }
 
+function getQuickDraftMissing(d) {
+  const missing = [];
+  if (d.type !== 'income' && d.type !== 'expense') missing.push('receita ou despesa');
+  if (!(Number(d.amount) > 0)) missing.push('valor');
+  if (!d.date || isNaN(new Date(d.date + 'T00:00:00').getTime())) missing.push('data');
+  if (!d.accountId) missing.push('conta');
+  if (!d.categoryId) missing.push('categoria');
+  return missing;
+}
+
 function renderQuickEntryConfirm() {
   const box = document.getElementById('finance-quick-confirm');
   const d = AppState.financeQuickDraft;
   if (!box || !d) return;
   const accounts = (AppState.financeAccounts || []).filter(a => !a.archived);
-  const cats = (AppState.financeCategories || []).filter(c => !c.archived && (c.appliesTo || ['expense', 'income']).includes(d.type));
+  const cats = (AppState.financeCategories || []).filter(c => !c.archived && (!d.type || (c.appliesTo || ['expense', 'income']).includes(d.type)));
+  const missingList = getQuickDraftMissing(d);
+  const bad = f => missingList.includes(f) ? 'border-color:var(--red);' : '';
   const lbl = t => `<label style="display:block; font-size:10.5px; font-weight:700; color:var(--text-sub); text-transform:uppercase; margin-bottom:3px;">${t}</label>`;
-  const missing = !d.accountId;
   box.style.display = 'block';
   box.innerHTML = `
     <div style="border:1px solid rgba(0,0,0,0.12); border-radius:10px; padding:12px; margin-top:10px;">
       <div style="font-size:12px; font-weight:700; margin-bottom:8px;">Confira antes de lançar</div>
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
-        <div>${lbl('Tipo')}<select class="select-field" style="width:100%;" onchange="setQuickDraft('type', this.value)">
-          <option value="expense" ${d.type === 'expense' ? 'selected' : ''}>🔴 Despesa</option><option value="income" ${d.type === 'income' ? 'selected' : ''}>🟢 Receita</option></select></div>
-        <div>${lbl('Valor (R$)')}<input type="number" class="input-field" step="0.01" min="0.01" value="${d.amount}" style="width:100%;" onchange="setQuickDraft('amount', parseFloat(this.value))"></div>
-        <div>${lbl('Data')}<input type="date" class="input-field" value="${d.date}" style="width:100%;" onchange="setQuickDraft('date', this.value)"></div>
+        <div>${lbl('Receita ou despesa *')}<select class="select-field" style="width:100%; ${bad('receita ou despesa')}" onchange="setQuickDraft('type', this.value)">
+          ${d.type ? '' : '<option value="" selected>— escolha —</option>'}<option value="expense" ${d.type === 'expense' ? 'selected' : ''}>🔴 Despesa</option><option value="income" ${d.type === 'income' ? 'selected' : ''}>🟢 Receita</option></select></div>
+        <div>${lbl('Valor (R$) *')}<input type="number" class="input-field" step="0.01" min="0.01" value="${d.amount > 0 ? d.amount : ''}" style="width:100%; ${bad('valor')}" onchange="setQuickDraft('amount', parseFloat(this.value))"></div>
+        <div>${lbl('Data *')}<input type="date" class="input-field" value="${d.date || ''}" style="width:100%; ${bad('data')}" onchange="setQuickDraft('date', this.value)"></div>
         <div style="grid-column: span 2;">${lbl('Descrição')}<input type="text" class="input-field" value="${importEsc(d.description)}" style="width:100%;" onchange="setQuickDraft('description', this.value)"></div>
-        <div>${lbl('Conta ou cartão *')}<select class="select-field" style="width:100%; ${missing ? 'border-color:var(--red);' : ''}" onchange="setQuickDraft('accountId', this.value)">
+        <div>${lbl('Conta ou cartão *')}<select class="select-field" style="width:100%; ${bad('conta')}" onchange="setQuickDraft('accountId', this.value)">
           <option value="">— escolha a conta —</option>${accounts.map(a => `<option value="${a.id}" ${d.accountId === a.id ? 'selected' : ''}>${a.icon || ''} ${importEsc(a.name)}</option>`).join('')}</select></div>
-        <div>${lbl('Categoria')}<select class="select-field" style="width:100%;" onchange="setQuickDraft('categoryId', this.value)">
-          <option value="">Outros / sem categoria</option>${cats.map(c => `<option value="${c.id}" ${d.categoryId === c.id ? 'selected' : ''}>${c.icon || ''} ${importEsc(c.name)}</option>`).join('')}</select></div>
+        <div>${lbl('Categoria *')}<select class="select-field" style="width:100%; ${bad('categoria')}" onchange="setQuickDraft('categoryId', this.value)">
+          <option value="">— escolha a categoria —</option>${cats.map(c => `<option value="${c.id}" ${d.categoryId === c.id ? 'selected' : ''}>${c.icon || ''} ${importEsc(c.name)}</option>`).join('')}</select></div>
         <div>${lbl('Tag')}<input type="text" class="input-field" list="finance-tags-datalist" value="${importEsc(d.tag || '')}" style="width:100%;" onchange="setQuickDraft('tag', this.value)"></div>
       </div>
-      ${missing ? `<div style="color:var(--red); font-size:12px; margin-top:8px;">Escolha a conta ou o cartão para poder lançar (obrigatório).</div>` : ''}
+      ${missingList.length ? `<div style="color:var(--red); font-size:12px; margin-top:8px;">Campos obrigatórios que faltam: <strong>${missingList.join(', ')}</strong>.</div>` : ''}
       <div style="display:flex; gap:8px; margin-top:10px;">
         <button type="button" class="btn btn-secondary btn-sm" onclick="cancelQuickEntry()">Cancelar</button>
-        <button type="button" class="btn btn-success btn-sm" ${missing || !(d.amount > 0) ? 'disabled' : ''} onclick="confirmQuickEntry()">✅ Lançar</button>
+        <button type="button" class="btn btn-success btn-sm" ${missingList.length ? 'disabled' : ''} onclick="confirmQuickEntry()">✅ Lançar</button>
       </div>
     </div>`;
 }
@@ -10658,7 +10670,10 @@ function setQuickDraft(key, value) {
   const d = AppState.financeQuickDraft;
   if (!d) return;
   d[key] = value;
-  if (key === 'type') d.categoryId = '';
+  if (key === 'type' && d.categoryId) {
+    const c = (AppState.financeCategories || []).find(x => x.id === d.categoryId);
+    if (!c || !(c.appliesTo || ['expense', 'income']).includes(d.type)) d.categoryId = '';
+  }
   renderQuickEntryConfirm();
 }
 
@@ -10670,15 +10685,14 @@ function cancelQuickEntry() {
 
 function confirmQuickEntry() {
   const d = AppState.financeQuickDraft;
-  if (!d || !d.accountId || !(d.amount > 0)) return;
+  if (!d || getQuickDraftMissing(d).length) return;
   const acc = (AppState.financeAccounts || []).find(a => a.id === d.accountId);
   if (!acc) return;
   const isCardPurchase = d.type === 'expense' && acc.type === 'credit_card';
-  const outros = (AppState.financeCategories || []).find(c => c.name.toLowerCase() === 'outros');
   const tx = {
     id: 'ftx_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
     type: d.type, description: d.description, amount: d.amount, date: d.date, accountId: d.accountId,
-    categoryId: d.categoryId || (outros ? outros.id : null),
+    categoryId: d.categoryId,
     notes: '', tags: d.tag && d.tag.trim() ? [d.tag.trim()] : [], source: 'manual', importId: null, originalAccountLabel: null,
     transferAccountId: null, investmentDirection: null,
     isCardPurchase, installmentGroupId: null, installmentNumber: null, installmentTotal: null,
