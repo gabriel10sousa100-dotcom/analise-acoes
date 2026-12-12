@@ -247,6 +247,7 @@
     .finance-disclosure:hover { color: var(--accent); }
     .finance-disclosure::before, .finance-file-actions summary::after { content: ''; flex: 0 0 6px; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
     .finance-disclosure[aria-expanded="true"]::before, .finance-file-actions summary::after { transform: rotate(45deg); }
+    .finance-collapsible > [hidden] { display: none; }
     .finance-collapsible:has(> [hidden]) { align-self: start; }
     .finance-collapsible:has(> [hidden]) > .card-header { margin-bottom: 0; }
     .finance-tx-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
