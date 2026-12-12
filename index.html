@@ -1039,6 +1039,17 @@
           </div>
         </div>
 
+        <!-- LANCAMENTO RAPIDO -->
+        <div class="card" style="margin-bottom: 20px;" data-fin-block="quick-entry" data-fin-title="Lançamento rápido" data-fin-default="full">
+          <div class="card-title">⚡ Lançamento rápido</div>
+          <p style="font-size: 11.5px; color: var(--text-muted); margin: 4px 0 8px;">Escreva (ou fale, usando o microfone do teclado): "gastei 10,99 no mc donald's na nubank", "recebi 500 do João ontem". O app entende e pede para você confirmar.</p>
+          <form style="display:flex; gap:8px; flex-wrap:wrap;" onsubmit="event.preventDefault(); handleQuickEntryParse();">
+            <input type="text" class="input-field" id="finance-quick-input" placeholder="gastei 10,99 no mc donald's" autocomplete="off" style="flex:1 1 260px;">
+            <button type="submit" class="btn btn-success btn-sm">Interpretar</button>
+          </form>
+          <div id="finance-quick-confirm" style="display:none;"></div>
+        </div>
+
         <!-- RESUMO EM FRASE -->
         <div class="card" style="margin-bottom: 20px;" data-fin-block="summary-text" data-fin-title="Resumo do mês em frase" data-fin-default="full">
           <div class="card-title">📝 Resumo do mês</div>
@@ -9554,6 +9565,194 @@ function checkPriceCeilingAlerts() {
   if (dirty) localStorage.setItem('b3_triggered_unusual_spending_alerts', JSON.stringify(AppState.triggeredUnusualSpendingAlerts));
 }
 
+// ================================================================
+// LANCAMENTO RAPIDO POR TEXTO / VOZ ("gastei 10,99 no mc donald's")
+// ================================================================
+// Interpreta a frase aqui mesmo, sem IA e sem enviar nada a ninguem. Sempre
+// mostra uma tela de confirmacao; a conta e obrigatoria (fica em branco se a
+// frase nao citar nenhuma).
+function quickNorm(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+function parseQuickEntry(text) {
+  const raw = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!raw) return null;
+  let rest = raw;
+  const n = quickNorm(raw);
+
+  // valor: "10,99", "10.99", "1.250,50", "R$ 45", "45 reais"
+  const money = rest.match(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?:\s*(?:reais|real|conto|contos))?/i);
+  if (!money) return { error: 'Não encontrei o valor na frase. Ex: "gastei 10,99 no mercado".' };
+  let numStr = money[1];
+  numStr = numStr.includes(',') ? numStr.replace(/\./g, '').replace(',', '.') : (/^\d{1,3}(\.\d{3})+$/.test(numStr) ? numStr.replace(/\./g, '') : numStr);
+  const amount = parseFloat(numStr);
+  if (!(amount > 0)) return { error: 'Valor inválido.' };
+  rest = rest.replace(money[0], ' ');
+
+  // tipo
+  const incomeRe = /\b(recebi|recebemos|ganhei|entrou|entrada|deposito|depositaram|salario|vendi|reembolso|rendeu)\b/;
+  const type = incomeRe.test(n) ? 'income' : 'expense';
+
+  // data
+  const today = getLocalTodayStr();
+  let date = today;
+  const shift = days => { const d = new Date(today + 'T00:00:00'); d.setDate(d.getDate() + days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const dm = rest.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+  const dia = quickNorm(rest).match(/\bdia (\d{1,2})\b/);
+  if (/\banteontem\b/i.test(quickNorm(rest))) { date = shift(-2); rest = rest.replace(/anteontem/i, ' '); }
+  else if (/\bontem\b/i.test(quickNorm(rest))) { date = shift(-1); rest = rest.replace(/ontem/i, ' '); }
+  else if (/\bhoje\b/i.test(quickNorm(rest))) { rest = rest.replace(/hoje/i, ' '); }
+  else if (dm) {
+    const y = dm[3] ? (dm[3].length === 2 ? 2000 + Number(dm[3]) : Number(dm[3])) : Number(today.slice(0, 4));
+    date = `${y}-${String(dm[2]).padStart(2, '0')}-${String(dm[1]).padStart(2, '0')}`;
+    rest = rest.replace(dm[0], ' ');
+  } else if (dia) {
+    let [y, m] = today.split('-').map(Number);
+    const day = Number(dia[1]);
+    if (day > Number(today.slice(8))) { m -= 1; if (m < 1) { m = 12; y -= 1; } }
+    date = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    rest = rest.replace(/dia\s+\d{1,2}/i, ' ');
+  }
+
+  // conta citada na frase (a mais longa que aparecer)
+  const accounts = (AppState.financeAccounts || []).filter(a => !a.archived);
+  const nRest = quickNorm(rest);
+  const account = accounts
+    .filter(a => quickNorm(a.name).length >= 2 && nRest.includes(quickNorm(a.name)))
+    .sort((a, b) => quickNorm(b.name).length - quickNorm(a.name).length)[0] || null;
+  if (account) {
+    const re = new RegExp('(?:\\b(?:no|na|do|da|pelo|pela|com o|com a|cartao|conta)\\s+)*' + quickNorm(account.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    // remove do texto original o trecho equivalente (comparando sem acento, mesmo tamanho)
+    const idx = quickNorm(rest).search(re);
+    const m2 = quickNorm(rest).match(re);
+    if (idx >= 0 && m2) rest = rest.slice(0, idx) + ' ' + rest.slice(idx + m2[0].length);
+  }
+
+  // descricao: tira os verbos e as preposicoes soltas
+  let desc = rest
+    .replace(/\b(gastei|gasto|paguei|pagamento|pago|comprei|compra|gasteii|recebi|ganhei|entrou|deposito|vendi|reembolso|salario|foi|foram|de|reais|real)\b/gi, ' ')
+    .replace(/\s+/g, ' ').trim()
+    .replace(/^(no|na|nos|nas|em|do|da|dos|das|com|pro|pra|para|o|a)\s+/i, '')
+    .replace(/\s+(no|na|em|do|da|com)$/i, '')
+    .trim();
+  desc = desc.replace(/^(no|na|em|do|da|com)\s+/i, '').trim();
+  if (!desc) desc = type === 'income' ? 'Receita' : 'Despesa';
+  desc = desc.charAt(0).toUpperCase() + desc.slice(1);
+
+  const rule = matchFinanceRule(desc);
+  return { type, amount, date, description: desc, accountId: account ? account.id : '', categoryId: rule ? rule.categoryId : '', tag: rule && rule.tag ? rule.tag : '' };
+}
+
+function handleQuickEntryParse(textOverride) {
+  const input = document.getElementById('finance-quick-input');
+  const text = typeof textOverride === 'string' ? textOverride : (input ? input.value : '');
+  if (input && typeof textOverride === 'string') input.value = textOverride;
+  const parsed = parseQuickEntry(text);
+  const box = document.getElementById('finance-quick-confirm');
+  if (!box) return;
+  if (!parsed) { box.style.display = 'none'; return; }
+  if (parsed.error) { box.style.display = 'block'; box.innerHTML = `<div style="color:var(--red); font-size:12.5px;">${importEsc(parsed.error)}</div>`; return; }
+  AppState.financeQuickDraft = parsed;
+  renderQuickEntryConfirm();
+}
+
+function renderQuickEntryConfirm() {
+  const box = document.getElementById('finance-quick-confirm');
+  const d = AppState.financeQuickDraft;
+  if (!box || !d) return;
+  const accounts = (AppState.financeAccounts || []).filter(a => !a.archived);
+  const cats = (AppState.financeCategories || []).filter(c => !c.archived && (c.appliesTo || ['expense', 'income']).includes(d.type));
+  const lbl = t => `<label style="display:block; font-size:10.5px; font-weight:700; color:var(--text-sub); text-transform:uppercase; margin-bottom:3px;">${t}</label>`;
+  const missing = !d.accountId;
+  box.style.display = 'block';
+  box.innerHTML = `
+    <div style="border:1px solid rgba(0,0,0,0.12); border-radius:10px; padding:12px; margin-top:10px;">
+      <div style="font-size:12px; font-weight:700; margin-bottom:8px;">Confira antes de lançar</div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+        <div>${lbl('Tipo')}<select class="select-field" style="width:100%;" onchange="setQuickDraft('type', this.value)">
+          <option value="expense" ${d.type === 'expense' ? 'selected' : ''}>🔴 Despesa</option><option value="income" ${d.type === 'income' ? 'selected' : ''}>🟢 Receita</option></select></div>
+        <div>${lbl('Valor (R$)')}<input type="number" class="input-field" step="0.01" min="0.01" value="${d.amount}" style="width:100%;" onchange="setQuickDraft('amount', parseFloat(this.value))"></div>
+        <div>${lbl('Data')}<input type="date" class="input-field" value="${d.date}" style="width:100%;" onchange="setQuickDraft('date', this.value)"></div>
+        <div style="grid-column: span 2;">${lbl('Descrição')}<input type="text" class="input-field" value="${importEsc(d.description)}" style="width:100%;" onchange="setQuickDraft('description', this.value)"></div>
+        <div>${lbl('Conta ou cartão *')}<select class="select-field" style="width:100%; ${missing ? 'border-color:var(--red);' : ''}" onchange="setQuickDraft('accountId', this.value)">
+          <option value="">— escolha a conta —</option>${accounts.map(a => `<option value="${a.id}" ${d.accountId === a.id ? 'selected' : ''}>${a.icon || ''} ${importEsc(a.name)}</option>`).join('')}</select></div>
+        <div>${lbl('Categoria')}<select class="select-field" style="width:100%;" onchange="setQuickDraft('categoryId', this.value)">
+          <option value="">Outros / sem categoria</option>${cats.map(c => `<option value="${c.id}" ${d.categoryId === c.id ? 'selected' : ''}>${c.icon || ''} ${importEsc(c.name)}</option>`).join('')}</select></div>
+        <div>${lbl('Tag')}<input type="text" class="input-field" list="finance-tags-datalist" value="${importEsc(d.tag || '')}" style="width:100%;" onchange="setQuickDraft('tag', this.value)"></div>
+      </div>
+      ${missing ? `<div style="color:var(--red); font-size:12px; margin-top:8px;">Escolha a conta ou o cartão para poder lançar (obrigatório).</div>` : ''}
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="cancelQuickEntry()">Cancelar</button>
+        <button type="button" class="btn btn-success btn-sm" ${missing || !(d.amount > 0) ? 'disabled' : ''} onclick="confirmQuickEntry()">✅ Lançar</button>
+      </div>
+    </div>`;
+}
+
+function setQuickDraft(key, value) {
+  const d = AppState.financeQuickDraft;
+  if (!d) return;
+  d[key] = value;
+  if (key === 'type') d.categoryId = '';
+  renderQuickEntryConfirm();
+}
+
+function cancelQuickEntry() {
+  AppState.financeQuickDraft = null;
+  const box = document.getElementById('finance-quick-confirm');
+  if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+}
+
+function confirmQuickEntry() {
+  const d = AppState.financeQuickDraft;
+  if (!d || !d.accountId || !(d.amount > 0)) return;
+  const acc = (AppState.financeAccounts || []).find(a => a.id === d.accountId);
+  if (!acc) return;
+  const isCardPurchase = d.type === 'expense' && acc.type === 'credit_card';
+  const outros = (AppState.financeCategories || []).find(c => c.name.toLowerCase() === 'outros');
+  const tx = {
+    id: 'ftx_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
+    type: d.type, description: d.description, amount: d.amount, date: d.date, accountId: d.accountId,
+    categoryId: d.categoryId || (outros ? outros.id : null),
+    notes: '', tags: d.tag && d.tag.trim() ? [d.tag.trim()] : [], source: 'manual', importId: null, originalAccountLabel: null,
+    transferAccountId: null, investmentDirection: null,
+    isCardPurchase, installmentGroupId: null, installmentNumber: null, installmentTotal: null,
+    invoiceMonth: isCardPurchase && acc.closingDay ? getInvoiceCycleForDate(acc, d.date) : null,
+    fixedCostId: null, goalId: null, goalDirection: null, ignored: false, pending: false, splitGroupId: null
+  };
+  AppState.financeTransactions.unshift(tx);
+  localStorage.setItem('b3_finance_transactions', JSON.stringify(AppState.financeTransactions));
+  logFinanceChange('create', 'transacao', `Lançamento rápido: ${d.description} (${NumFmt.money(d.amount)})`);
+  showToast(`${d.type === 'income' ? 'Receita' : 'Despesa'} de ${NumFmt.money(d.amount)} lançada em ${acc.name}.`, 'success');
+  AppState.financeQuickDraft = null;
+  const input = document.getElementById('finance-quick-input');
+  if (input) input.value = '';
+  cancelQuickEntry();
+  renderFinanceView();
+}
+
+// Link/atalho: ?lancar=gastei 10,99 no mc donalds  -> abre a aba e ja interpreta
+(function captureQuickEntryParam() {
+  try {
+    const p = new URLSearchParams(location.search);
+    const q = p.get('lancar');
+    if (!q) return;
+    sessionStorage.setItem('b3_pending_quick_entry', q);
+    window.addEventListener('load', () => setTimeout(() => { if (sessionStorage.getItem('b3_pending_quick_entry') && typeof setTab === 'function') setTab('financas'); }, 1500));
+    p.delete('lancar');
+    const qs = p.toString();
+    history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+  } catch (e) { /* ignora */ }
+})();
+
+function consumePendingQuickEntry() {
+  let q = null;
+  try { q = sessionStorage.getItem('b3_pending_quick_entry'); } catch (e) { return; }
+  if (!q) return;
+  sessionStorage.removeItem('b3_pending_quick_entry');
+  setTimeout(() => handleQuickEntryParse(q), 300);
+}
+
 async function renderFinanceView() {
   applyFinanceLayout();
   ensureDefaultFinanceCategoriesPresent();
@@ -9577,6 +9776,7 @@ async function renderFinanceView() {
   renderFinanceSummaryText();
   renderFinanceMonthCompare();
   renderFinanceReconcile();
+  consumePendingQuickEntry();
   renderFinanceGoalsSection();
   renderFinanceBudgetSection();
   renderFinanceIncomeNeedSection();
