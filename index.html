@@ -3169,6 +3169,10 @@
           <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Categoria</label>
           <select class="select-field" id="finance-fixedcost-category" style="width: 100%;"></select>
         </div>
+        <label style="display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; cursor: pointer;">
+          <input type="checkbox" id="finance-fixedcost-variable" style="margin-top: 2px;">
+          <span><strong>Valor variável</strong> (recorrente, mas muda todo mês, como luz e água). O valor acima é só uma estimativa inicial: depois de alguns meses o app usa a <strong>média dos últimos pagamentos</strong> como previsão.</span>
+        </label>
         <div style="display: flex; gap: 10px; margin-top: 10px;">
           <button type="button" class="btn btn-secondary" style="flex: 1;" onclick="closeFinanceFixedCostModal()">Cancelar</button>
           <button type="button" class="btn btn-secondary" id="finance-fixedcost-delete-btn" style="color: var(--red); display: none;" onclick="handleDeleteCurrentFinanceFixedCost()">Excluir</button>
@@ -3249,8 +3253,8 @@
       <div id="finance-confirm-payment-desc" style="font-size: 13px; color: var(--text-sub);"></div>
       <div id="finance-confirm-payment-amount-box" style="display: none;">
         <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Valor real desta conta (R$)</label>
-        <input type="number" class="input-field" id="finance-confirm-payment-amount" min="0.01" step="0.01" style="width: 100%;">
-        <div style="font-size: 11px; color: var(--text-sub); margin-top: 4px;">Já vem com o valor cadastrado. Se a conta veio diferente neste mês, ajuste aqui.</div>
+        <input type="number" class="input-field" id="finance-confirm-payment-amount" min="0.01" step="0.01" style="width: 100%;" oninput="updateFixedCostAmountHint()">
+        <div id="finance-confirm-payment-amount-hint" style="font-size: 11px; color: var(--text-sub); margin-top: 4px;"></div>
       </div>
       <div>
         <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;" id="finance-confirm-payment-account-label">Pago com qual conta?</label>
@@ -12044,7 +12048,7 @@ function getIncomeNeedByMonth() {
 
     const fixed = (AppState.financeFixedCosts || [])
       .filter(fc => fc.active && !isFixedCostPaidForMonth(fc, month))
-      .reduce((s, fc) => s + (Number(fc.amount) || 0), 0);
+      .reduce((s, fc) => s + getFixedCostExpectedAmount(fc), 0);
 
     const investedThisMonth = txs
       .filter(tx => tx.type === 'investment' && tx.investmentDirection === 'contribution' && !tx.pending && (tx.date || '').slice(0, 7) === month)
@@ -12106,7 +12110,7 @@ function renderFinanceFixedCostsSection() {
   const costs = (AppState.financeFixedCosts || []).filter(fc => fc.active);
 
   if (totalEl) {
-    const total = costs.reduce((sum, fc) => sum + (Number(fc.amount) || 0), 0);
+    const total = costs.reduce((sum, fc) => sum + getFixedCostExpectedAmount(fc), 0);
     totalEl.textContent = `Total: ${NumFmt.money(total)}/mês`;
   }
 
@@ -12128,13 +12132,19 @@ function renderFinanceFixedCostsSection() {
 
     // Pago com valor diferente do cadastrado: mostra o valor real e o cadastrado como referencia.
     const paidTx = paid ? (AppState.financeTransactions || []).find(t => t.fixedCostId === fc.id && t.fixedCostMonth === AppState.financeActiveMonth) : null;
-    const amountHtml = paidTx && Math.abs(Number(paidTx.amount) - Number(fc.amount)) >= 0.005
-      ? `${NumFmt.money(paidTx.amount)}<div style="font-size:10.5px; font-weight:500; color:var(--text-sub);">cadastrado ${NumFmt.money(fc.amount)}</div>`
-      : NumFmt.money(fc.amount);
+    const expected = getFixedCostExpectedAmount(fc);
+    const histAvg = fc.variable && paidTx ? getFixedCostHistoryAverage(fc, AppState.financeActiveMonth) : null;
+    const aboveAvg = paidTx && histAvg && Number(paidTx.amount) > histAvg * 1.3;
+    const sub = t => `<div style="font-size:10.5px; font-weight:500; color:var(--text-sub);">${t}</div>`;
+    let amountHtml;
+    if (paidTx && Math.abs(Number(paidTx.amount) - Number(fc.amount)) >= 0.005) amountHtml = `${NumFmt.money(paidTx.amount)}${aboveAvg ? ' ⚠️' : ''}${sub(aboveAvg ? `acima da média (${NumFmt.money(histAvg)})` : `cadastrado ${NumFmt.money(fc.amount)}`)}`;
+    else if (!paid && fc.variable && Math.abs(expected - Number(fc.amount)) >= 0.005) amountHtml = `~${NumFmt.money(expected)}${sub('média dos últimos meses')}`;
+    else amountHtml = (fc.variable && !paid ? '~' : '') + NumFmt.money(paidTx ? paidTx.amount : fc.amount);
+    const variableBadge = fc.variable ? ' <span class="status-pill info" style="font-size:9.5px; padding:1px 7px;">variável</span>' : '';
 
     return `
       <tr class="fav-table-row" style="cursor:pointer;" onclick="openFinanceFixedCostModal('${fc.id}')">
-        <td>${fc.description}</td>
+        <td>${fc.description}${variableBadge}</td>
         <td style="font-size:12px; color:var(--text-sub);">${cat ? cat.icon + ' ' + cat.name : '—'}</td>
         <td class="text-right text-mono" style="font-weight:700;">${amountHtml}</td>
         <td class="text-center">${statusHtml}</td>
@@ -12270,7 +12280,8 @@ function openConfirmFixedCostPaymentModal(fc) {
   setConfirmPaymentModalMode(false);
   document.getElementById('finance-confirm-payment-desc').textContent = `${fc.description} — valor cadastrado ${NumFmt.money(fc.amount)} (custo fixo de ${month}, vence dia ${fc.dueDay})`;
   document.getElementById('finance-confirm-payment-amount-box').style.display = 'block';
-  document.getElementById('finance-confirm-payment-amount').value = Number(fc.amount) || '';
+  document.getElementById('finance-confirm-payment-amount').value = getFixedCostExpectedAmount(fc) || '';
+  updateFixedCostAmountHint();
 
   // Custo fixo pode ser pago no cartao (ex: assinatura), entao aqui cartao
   // tambem e opcao - diferente do Pix de Pagamentos Programados.
@@ -12337,6 +12348,41 @@ function unmarkFinanceFixedCostPaid(id) {
   showToast(linked.length ? 'Pagamento desfeito e lançamento excluído.' : 'Pagamento desfeito.', 'info');
 }
 
+// Custo fixo "variavel": a previsao e a media dos ultimos pagamentos reais
+// (ate 3), senao o valor cadastrado. excludeMonth ignora um mes (para comparar
+// o pago do mes com o historico anterior).
+function getFixedCostHistoryAverage(fc, excludeMonth = '') {
+  const paid = (AppState.financeTransactions || [])
+    .filter(t => t.fixedCostId === fc.id && t.fixedCostMonth && t.fixedCostMonth !== excludeMonth && Number(t.amount) > 0)
+    .sort((a, b) => b.fixedCostMonth.localeCompare(a.fixedCostMonth))
+    .slice(0, 3);
+  if (!paid.length) return null;
+  return paid.reduce((sum, t) => sum + Number(t.amount), 0) / paid.length;
+}
+
+function getFixedCostExpectedAmount(fc) {
+  if (fc.variable) {
+    const avg = getFixedCostHistoryAverage(fc);
+    if (avg) return Math.round(avg * 100) / 100;
+  }
+  return Number(fc.amount) || 0;
+}
+
+function updateFixedCostAmountHint() {
+  const hint = document.getElementById('finance-confirm-payment-amount-hint');
+  const fc = (AppState.financeFixedCosts || []).find(f => f.id === document.getElementById('finance-confirm-payment-tx-id').value);
+  if (!hint || !fc) return;
+  const avg = getFixedCostHistoryAverage(fc, AppState.financeActiveMonth);
+  const v = parseFloat(document.getElementById('finance-confirm-payment-amount').value);
+  if (fc.variable && avg && v > avg * 1.3) {
+    hint.style.color = 'var(--red)';
+    hint.textContent = `⚠️ ${NumFmt.num((v / avg - 1) * 100, 0)}% acima da média dos últimos meses (${NumFmt.money(avg)}).`;
+  } else {
+    hint.style.color = 'var(--text-sub)';
+    hint.textContent = fc.variable && avg ? `Média dos últimos pagamentos: ${NumFmt.money(avg)}. Ajuste se a conta veio diferente.` : 'Já vem com o valor cadastrado. Se a conta veio diferente neste mês, ajuste aqui.';
+  }
+}
+
 function openFinanceFixedCostModal(editId = '') {
   const modal = document.getElementById('finance-fixedcost-modal');
   document.getElementById('finance-fixedcost-edit-id').value = editId;
@@ -12351,6 +12397,7 @@ function openFinanceFixedCostModal(editId = '') {
   document.getElementById('finance-fixedcost-amount').value = fc ? fc.amount : '';
   document.getElementById('finance-fixedcost-dueday').value = fc ? fc.dueDay : '';
   if (fc) catSel.value = fc.categoryId;
+  document.getElementById('finance-fixedcost-variable').checked = !!(fc && fc.variable);
   document.getElementById('finance-fixedcost-delete-btn').style.display = editId ? 'inline-flex' : 'none';
   document.getElementById('finance-fixedcost-submit-btn').textContent = editId ? 'Salvar Alterações' : 'Salvar Custo Fixo';
 
@@ -12369,6 +12416,7 @@ function handleSaveFinanceFixedCost(e) {
   const amount = parseFloat(document.getElementById('finance-fixedcost-amount').value);
   const dueDay = parseInt(document.getElementById('finance-fixedcost-dueday').value);
   const categoryId = document.getElementById('finance-fixedcost-category').value;
+  const variable = document.getElementById('finance-fixedcost-variable').checked;
 
   if (!description || isNaN(amount) || amount <= 0 || isNaN(dueDay) || dueDay < 1 || dueDay > 31) {
     showToast('Preencha os campos corretamente.', 'error');
@@ -12378,12 +12426,12 @@ function handleSaveFinanceFixedCost(e) {
   if (editId) {
     const idx = AppState.financeFixedCosts.findIndex(f => f.id === editId);
     if (idx === -1) return;
-    AppState.financeFixedCosts[idx] = { ...AppState.financeFixedCosts[idx], description, amount, dueDay, categoryId };
+    AppState.financeFixedCosts[idx] = { ...AppState.financeFixedCosts[idx], description, amount, dueDay, categoryId, variable };
     logFinanceChange('update', 'custo_fixo', `Custo fixo "${description}" atualizado`);
   } else {
     AppState.financeFixedCosts.unshift({
       id: 'ffix_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-      description, amount, dueDay, categoryId, active: true, createdAt: new Date().toISOString(), paidMonths: []
+      description, amount, dueDay, categoryId, variable, active: true, createdAt: new Date().toISOString(), paidMonths: []
     });
     logFinanceChange('create', 'custo_fixo', `Custo fixo "${description}" criado (${NumFmt.money(amount)}, vence dia ${dueDay})`);
   }
