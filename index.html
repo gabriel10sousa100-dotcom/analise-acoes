@@ -3247,6 +3247,11 @@
       <input type="hidden" id="finance-confirm-payment-tx-id" value="">
       <input type="hidden" id="finance-confirm-payment-kind" value="pending">
       <div id="finance-confirm-payment-desc" style="font-size: 13px; color: var(--text-sub);"></div>
+      <div id="finance-confirm-payment-amount-box" style="display: none;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Valor real desta conta (R$)</label>
+        <input type="number" class="input-field" id="finance-confirm-payment-amount" min="0.01" step="0.01" style="width: 100%;">
+        <div style="font-size: 11px; color: var(--text-sub); margin-top: 4px;">Já vem com o valor cadastrado. Se a conta veio diferente neste mês, ajuste aqui.</div>
+      </div>
       <div>
         <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;" id="finance-confirm-payment-account-label">Pago com qual conta?</label>
         <select class="select-field" id="finance-confirm-payment-account" style="width: 100%;"></select>
@@ -11200,6 +11205,8 @@ function setConfirmPaymentModalMode(income) {
   set('finance-confirm-payment-account-label', income ? 'Caiu em qual conta?' : 'Pago com qual conta?');
   set('finance-confirm-payment-date-label', income ? 'Data do recebimento' : 'Data do pagamento');
   set('finance-confirm-payment-ok', income ? 'Confirmar Recebimento' : 'Confirmar Pagamento');
+  const amountBox = document.getElementById('finance-confirm-payment-amount-box');
+  if (amountBox) amountBox.style.display = 'none'; // so o custo fixo mostra o valor editavel
 }
 
 function openConfirmPendingPaymentModal(id) {
@@ -12119,11 +12126,17 @@ function renderFinanceFixedCostsSection() {
     else if (isCurrentMonthActive && todayDay > fc.dueDay) statusHtml = `<span class="status-pill bad">⚠️ Vencido</span>`;
     else statusHtml = `<span class="status-pill warn">Vence dia ${fc.dueDay}</span>`;
 
+    // Pago com valor diferente do cadastrado: mostra o valor real e o cadastrado como referencia.
+    const paidTx = paid ? (AppState.financeTransactions || []).find(t => t.fixedCostId === fc.id && t.fixedCostMonth === AppState.financeActiveMonth) : null;
+    const amountHtml = paidTx && Math.abs(Number(paidTx.amount) - Number(fc.amount)) >= 0.005
+      ? `${NumFmt.money(paidTx.amount)}<div style="font-size:10.5px; font-weight:500; color:var(--text-sub);">cadastrado ${NumFmt.money(fc.amount)}</div>`
+      : NumFmt.money(fc.amount);
+
     return `
       <tr class="fav-table-row" style="cursor:pointer;" onclick="openFinanceFixedCostModal('${fc.id}')">
         <td>${fc.description}</td>
         <td style="font-size:12px; color:var(--text-sub);">${cat ? cat.icon + ' ' + cat.name : '—'}</td>
-        <td class="text-right text-mono" style="font-weight:700;">${NumFmt.money(fc.amount)}</td>
+        <td class="text-right text-mono" style="font-weight:700;">${amountHtml}</td>
         <td class="text-center">${statusHtml}</td>
         <td class="text-center">
           ${paid
@@ -12255,7 +12268,9 @@ function openConfirmFixedCostPaymentModal(fc) {
   document.getElementById('finance-confirm-payment-tx-id').value = fc.id;
   document.getElementById('finance-confirm-payment-kind').value = 'fixedcost';
   setConfirmPaymentModalMode(false);
-  document.getElementById('finance-confirm-payment-desc').textContent = `${fc.description} — ${NumFmt.money(fc.amount)} (custo fixo de ${month}, vence dia ${fc.dueDay})`;
+  document.getElementById('finance-confirm-payment-desc').textContent = `${fc.description} — valor cadastrado ${NumFmt.money(fc.amount)} (custo fixo de ${month}, vence dia ${fc.dueDay})`;
+  document.getElementById('finance-confirm-payment-amount-box').style.display = 'block';
+  document.getElementById('finance-confirm-payment-amount').value = Number(fc.amount) || '';
 
   // Custo fixo pode ser pago no cartao (ex: assinatura), entao aqui cartao
   // tambem e opcao - diferente do Pix de Pagamentos Programados.
@@ -12279,12 +12294,14 @@ function handleConfirmFixedCostPayment() {
   const fc = (AppState.financeFixedCosts || []).find(f => f.id === fcId);
   const acc = (AppState.financeAccounts || []).find(a => a.id === accountId);
   if (!fc || !acc || !paymentDate) { showToast('Selecione a conta e a data do pagamento.', 'error'); return; }
+  const paidAmount = parseFloat(document.getElementById('finance-confirm-payment-amount').value);
+  if (!(paidAmount > 0)) { showToast('Informe o valor pago.', 'error'); return; }
 
   const month = AppState.financeActiveMonth;
   const isCard = acc.type === 'credit_card';
   AppState.financeTransactions.unshift({
     id: 'ftx_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-    type: 'expense', description: fc.description, amount: Number(fc.amount), date: paymentDate, accountId, categoryId: fc.categoryId,
+    type: 'expense', description: fc.description, amount: paidAmount, date: paymentDate, accountId, categoryId: fc.categoryId,
     notes: '', tags: [], source: 'manual', importId: null, originalAccountLabel: null,
     transferAccountId: null, investmentDirection: null, goalId: null, goalDirection: null,
     isCardPurchase: isCard, invoiceMonth: isCard ? getInvoiceCycleForDate(acc, paymentDate) : null,
@@ -12296,7 +12313,7 @@ function handleConfirmFixedCostPayment() {
 
   localStorage.setItem('b3_finance_transactions', JSON.stringify(AppState.financeTransactions));
   localStorage.setItem('b3_finance_fixed_costs', JSON.stringify(AppState.financeFixedCosts));
-  logFinanceChange('update', 'custo_fixo', `Custo fixo "${fc.description}" de ${month} pago em ${NumFmt.date(paymentDate)} via ${acc.name} (${NumFmt.money(fc.amount)})`);
+  logFinanceChange('update', 'custo_fixo', `Custo fixo "${fc.description}" de ${month} pago em ${NumFmt.date(paymentDate)} via ${acc.name} (${NumFmt.money(paidAmount)}${paidAmount !== Number(fc.amount) ? `, cadastrado ${NumFmt.money(fc.amount)}` : ''})`);
   closeConfirmPendingPaymentModal();
   renderFinanceView();
   showToast('Pagamento confirmado! Já aparece em Lançamentos.', 'success');
