@@ -1116,21 +1116,24 @@
         </div>
 
         <!-- PORTFOLIO ALLOCATION CHARTS -->
-        <div class="grid grid-2" style="margin-bottom: 20px;" id="port-charts-container">
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">Diversificação por Ativo (% Carteira)</div>
+        <div class="card finance-collapsible" style="margin-bottom: 20px;">
+          <div class="card-title"><button type="button" class="finance-disclosure" aria-expanded="false" aria-controls="port-charts-container" onclick="togglePortfolioCharts(this)">📊 Gráficos: diversificação por ativo e por setor</button></div>
+          <div class="grid grid-2" style="margin-top: 14px;" id="port-charts-container" hidden>
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Diversificação por Ativo (% Carteira)</div>
+              </div>
+              <div style="height: 240px; position: relative;">
+                <canvas id="port-asset-chart"></canvas>
+              </div>
             </div>
-            <div style="height: 240px; position: relative;">
-              <canvas id="port-asset-chart"></canvas>
-            </div>
-          </div>
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">🏢 Alocação por Setor Econômico</div>
-            </div>
-            <div style="height: 240px; position: relative;">
-              <canvas id="port-sector-chart"></canvas>
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">🏢 Alocação por Setor Econômico</div>
+              </div>
+              <div style="height: 240px; position: relative;">
+                <canvas id="port-sector-chart"></canvas>
+              </div>
             </div>
           </div>
         </div>
@@ -9877,6 +9880,11 @@ function portfolioTooltipLabel(ctx) {
   const total = (ctx.dataset.data || []).reduce((s, v, i) => s + (ctx.chart.getDataVisibility(i) ? (Number(v) || 0) : 0), 0);
   const pct = total > 0 ? (ctx.parsed / total) * 100 : 0;
   return ` R$ ${ctx.parsed.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} (${pct.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%)`;
+}
+
+function togglePortfolioCharts(button) {
+  toggleFinanceDisclosure(button);
+  [AppState.portAssetChartInstance, AppState.portSectorChartInstance].forEach(chart => chart && chart.resize());
 }
 
 function renderPortfolioCharts(assetLabels, assetValues, sectorMap) {
