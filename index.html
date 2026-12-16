@@ -3510,6 +3510,26 @@
       <button class="modal-close" onclick="closeSmartRebalanceModal()">✕</button>
     </div>
     <div style="padding: 10px 0;">
+      <details id="target-pct-box" style="margin-bottom: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 16px;">
+        <summary style="cursor: pointer; font-weight: 700; font-size: 13.5px;">⚖️ Quero deixar X% da carteira em um ativo: quanto comprar?</summary>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: end; margin-top: 12px;">
+          <label style="font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase;">Ativo
+            <input type="text" class="input-field" id="target-pct-symbol" list="target-pct-symbols" placeholder="ex: PETR4" style="width: 100%; margin-top: 5px; text-transform: uppercase;" oninput="runTargetPctCalc()">
+            <datalist id="target-pct-symbols"></datalist>
+          </label>
+          <label style="font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase;">% desejado
+            <input type="number" class="input-field" id="target-pct-value" value="10" min="0.1" max="99" step="0.5" style="width: 100%; margin-top: 5px;" oninput="runTargetPctCalc()">
+          </label>
+          <label style="font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase;">Sobre qual carteira
+            <select class="select-field" id="target-pct-base" style="width: 100%; margin-top: 5px; height: 38px;" onchange="runTargetPctCalc()"></select>
+          </label>
+          <label style="font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase;">Preço de compra (R$)
+            <input type="number" class="input-field" id="target-pct-price" min="0" step="0.01" placeholder="vazio = cotação atual" style="width: 100%; margin-top: 5px;" oninput="runTargetPctCalc()">
+          </label>
+        </div>
+        <div id="target-pct-result" style="margin-top: 12px;"></div>
+      </details>
+
       <div style="font-size: 12.5px; color: var(--text-sub); margin-bottom: 16px;">
         Defina o valor disponível para investir hoje. O algoritmo prioriza as melhores oportunidades com maior Margem de Segurança Barsi.
       </div>
@@ -15557,8 +15577,85 @@ function openSmartRebalanceModal() {
   const modal = document.getElementById('smart-rebalance-modal');
   if (modal) {
     modal.classList.add('active');
+    initTargetPctCalc();
     runSmartRebalance();
   }
+}
+
+function initTargetPctCalc() {
+  const baseSel = document.getElementById('target-pct-base');
+  if (!baseSel) return;
+  const prev = baseSel.value;
+  const opts = [['all', '💼 Toda a carteira'], ['type:Ação', '📈 Só ações'], ['type:FII', '🏢 Só FIIs'], ['type:ETF', '🧺 Só ETFs']]
+    .concat((AppState.portfolioGroups || []).map(g => ['group:' + g.id, '🗂️ Grupo: ' + g.name]));
+  baseSel.innerHTML = opts.map(([v, l]) => `<option value="${importEsc(v)}">${importEsc(l)}</option>`).join('');
+  if (opts.some(o => o[0] === prev)) baseSel.value = prev;
+  const symbols = new Set([...getConsolidatedPortfolio().map(p => p.symbol), ...(AppState.favorites || []), ...(AppState.fiiFavorites || [])]);
+  document.getElementById('target-pct-symbols').innerHTML = [...symbols].map(s => `<option value="${importEsc(s)}"></option>`).join('');
+  runTargetPctCalc();
+}
+
+// Quanto comprar de um ativo para ele chegar a t% de uma carteira (base).
+// B = t * V_outros / (1 - t) - P, onde V_outros = valor da base sem o ativo
+// e P = valor atual do ativo (a compra tambem aumenta a carteira).
+function computeTargetPct(symbol, targetPct, baseKey, buyPrice) {
+  const t = targetPct / 100;
+  const positions = getConsolidatedPortfolio();
+  const inBase = pos => {
+    if (baseKey === 'all') return true;
+    if (baseKey.startsWith('type:')) return getPortfolioPositionType(pos.symbol) === baseKey.slice(5);
+    const group = (AppState.portfolioGroups || []).find(g => 'group:' + g.id === baseKey);
+    return !!group && group.symbols.includes(pos.symbol);
+  };
+  const base = positions.filter(inBase);
+  const value = pos => pos.quantity * getPortfolioPositionPrice(pos);
+  const own = positions.find(p => p.symbol === symbol);
+  const currentValue = own ? value(own) : 0;
+  const othersValue = base.filter(p => p.symbol !== symbol).reduce((s, p) => s + value(p), 0);
+  const quote = Number(AppState.stockMap[symbol]?.close);
+  const price = buyPrice > 0 ? buyPrice : (quote > 0 ? quote : (own ? getPortfolioPositionPrice(own) : 0));
+  const currentPct = currentValue + othersValue > 0 ? currentValue / (currentValue + othersValue) * 100 : 0;
+  const needed = t * othersValue / (1 - t) - currentValue;
+  const shares = needed > 0 && price > 0 ? Math.ceil(needed / price - 1e-9) : 0;
+  const cost = shares * price;
+  const finalValue = currentValue + cost;
+  const finalTotal = othersValue + finalValue;
+  return { price, usedQuote: !(buyPrice > 0), othersValue, currentValue, currentPct, needed, shares, cost, finalPct: finalTotal > 0 ? finalValue / finalTotal * 100 : 0, finalTotal, ownQty: own ? own.quantity : 0, basePositions: base.length };
+}
+
+function runTargetPctCalc() {
+  const box = document.getElementById('target-pct-result');
+  if (!box) return;
+  const symbol = (document.getElementById('target-pct-symbol').value || '').trim().toUpperCase();
+  const pct = parseFloat(document.getElementById('target-pct-value').value);
+  const baseKey = document.getElementById('target-pct-base').value || 'all';
+  const buyPrice = parseFloat(document.getElementById('target-pct-price').value);
+  const msg = text => { box.innerHTML = `<div style="font-size:12.5px; color:var(--text-sub);">${text}</div>`; };
+  if (!symbol) return msg('Informe o ativo e o percentual desejado.');
+  if (!(pct > 0 && pct < 100)) return msg('O percentual deve estar entre 0 e 100.');
+  const r = computeTargetPct(symbol, pct, baseKey, buyPrice);
+  if (!(r.price > 0)) return msg(`Sem cotação para ${importEsc(symbol)}. Informe o preço de compra.`);
+  if (r.basePositions === 0 && r.currentValue === 0) return msg('A carteira escolhida não tem posições para calcular.');
+  const row = (label, val, strong) => `<div style="display:flex; justify-content:space-between; gap:12px; padding:3px 0;"><span style="color:var(--text-sub);">${label}</span><span class="text-mono" ${strong ? 'style="font-weight:800; color:var(--green);"' : ''}>${val}</span></div>`;
+  const priceNote = r.usedQuote ? 'cotação atual' : 'preço informado';
+  let head;
+  if (r.needed <= 0) {
+    head = `<div style="font-weight:700; color:var(--yellow); margin-bottom:6px;">${importEsc(symbol)} já está em ${NumFmt.num(r.currentPct, 1)}% da carteira (meta ${NumFmt.num(pct, 1)}%). Nada a comprar.</div>`;
+  } else {
+    head = `<div style="font-weight:800; font-size:14px; color:var(--green); margin-bottom:6px;">Comprar ${r.shares} ${r.shares === 1 ? 'unidade' : 'unidades'} de ${importEsc(symbol)} (${NumFmt.money(r.cost)})</div>`;
+  }
+  const action = r.shares > 0 ? `<button class="btn btn-success btn-sm" style="margin-top:8px;" onclick="applyRebalanceTrade('${importEsc(symbol)}', ${r.price}, ${r.shares})">➕ Lançar Compra</button>` : '';
+  box.innerHTML = `<div style="background:rgba(0,0,0,0.035); border:1px solid var(--border); border-radius:var(--radius-md); padding:12px 16px; font-size:12.5px;">
+    ${head}
+    ${row('Valor do ativo hoje', `${NumFmt.money(r.currentValue)} (${NumFmt.num(r.currentPct, 1)}% da carteira escolhida)`)}
+    ${row('Resto da carteira escolhida', NumFmt.money(r.othersValue))}
+    ${row('Preço usado na compra', `${NumFmt.money(r.price)} (${priceNote})`)}
+    ${r.shares > 0 ? row('Valor exato necessário', NumFmt.money(r.needed)) : ''}
+    ${r.shares > 0 ? row('Carteira depois da compra', `${NumFmt.money(r.finalTotal)}`) : ''}
+    ${r.shares > 0 ? row(`${importEsc(symbol)} depois da compra`, `${NumFmt.num(r.finalPct, 2)}%`, true) : ''}
+    <div style="font-size:11px; color:var(--text-dim); margin-top:6px;">A compra também aumenta a carteira, por isso o cálculo considera o novo total. As cotas são arredondadas para cima, para atingir ao menos a meta. As posições atuais usam a cotação de mercado; as novas cotas usam o preço de compra.</div>
+    ${action}
+  </div>`;
 }
 
 function closeSmartRebalanceModal() {
