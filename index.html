@@ -3021,6 +3021,7 @@
       <button type="button" class="btn btn-secondary btn-sm" onclick="selectVisibleImportRows()">Marcar visíveis</button>
       <button type="button" class="btn btn-secondary btn-sm" onclick="clearImportRowSelection()">Limpar seleção</button>
     </div>
+    <div id="generic-import-review-links" hidden style="border:1px solid rgba(0,0,0,0.1); border-radius:10px; padding:10px 12px; margin:10px 0;"></div>
     <div class="table-responsive import-review-table" role="region" aria-label="Movimentações do extrato" tabindex="0">
       <table style="width:100%; font-size:12px;">
         <thead><tr><th scope="col">Marcar</th><th scope="col">Movimentação</th><th scope="col">Valor</th><th scope="col">Categoria</th><th scope="col">Ações</th></tr></thead>
@@ -3168,6 +3169,11 @@
         <div>
           <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Categoria</label>
           <select class="select-field" id="finance-fixedcost-category" style="width: 100%;"></select>
+        </div>
+        <div>
+          <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Aparece no extrato como (opcional)</label>
+          <input type="text" class="input-field" id="finance-fixedcost-statement" placeholder="ex: ENEL, VIVO FIBRA" style="width: 100%;">
+          <div style="font-size: 11px; color: var(--text-sub); margin-top: 4px;">Ajuda a importação a reconhecer esta conta no extrato. Sem isso, ele tenta pela descrição acima.</div>
         </div>
         <label style="display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; cursor: pointer;">
           <input type="checkbox" id="finance-fixedcost-variable" style="margin-top: 2px;">
@@ -12398,6 +12404,7 @@ function openFinanceFixedCostModal(editId = '') {
   document.getElementById('finance-fixedcost-dueday').value = fc ? fc.dueDay : '';
   if (fc) catSel.value = fc.categoryId;
   document.getElementById('finance-fixedcost-variable').checked = !!(fc && fc.variable);
+  document.getElementById('finance-fixedcost-statement').value = fc ? (fc.statementName || '') : '';
   document.getElementById('finance-fixedcost-delete-btn').style.display = editId ? 'inline-flex' : 'none';
   document.getElementById('finance-fixedcost-submit-btn').textContent = editId ? 'Salvar Alterações' : 'Salvar Custo Fixo';
 
@@ -12417,6 +12424,7 @@ function handleSaveFinanceFixedCost(e) {
   const dueDay = parseInt(document.getElementById('finance-fixedcost-dueday').value);
   const categoryId = document.getElementById('finance-fixedcost-category').value;
   const variable = document.getElementById('finance-fixedcost-variable').checked;
+  const statementName = document.getElementById('finance-fixedcost-statement').value.trim();
 
   if (!description || isNaN(amount) || amount <= 0 || isNaN(dueDay) || dueDay < 1 || dueDay > 31) {
     showToast('Preencha os campos corretamente.', 'error');
@@ -12426,12 +12434,12 @@ function handleSaveFinanceFixedCost(e) {
   if (editId) {
     const idx = AppState.financeFixedCosts.findIndex(f => f.id === editId);
     if (idx === -1) return;
-    AppState.financeFixedCosts[idx] = { ...AppState.financeFixedCosts[idx], description, amount, dueDay, categoryId, variable };
+    AppState.financeFixedCosts[idx] = { ...AppState.financeFixedCosts[idx], description, amount, dueDay, categoryId, variable, statementName };
     logFinanceChange('update', 'custo_fixo', `Custo fixo "${description}" atualizado`);
   } else {
     AppState.financeFixedCosts.unshift({
       id: 'ffix_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-      description, amount, dueDay, categoryId, variable, active: true, createdAt: new Date().toISOString(), paidMonths: []
+      description, amount, dueDay, categoryId, variable, statementName, active: true, createdAt: new Date().toISOString(), paidMonths: []
     });
     logFinanceChange('create', 'custo_fixo', `Custo fixo "${description}" criado (${NumFmt.money(amount)}, vence dia ${dueDay})`);
   }
@@ -14212,8 +14220,8 @@ function openGenericImportModal() {
   AppState.genericImportStaging = {
     files: [], rowEdits: new Map(), rules: [], newAccounts: new Map(), fileCategories: new Map(),
     historyRules: getFinanceCategoryRuleSuggestions(), markInvestments: true, detectTransfers: true,
-    pairChoice: {}, errors: [], ownNames, ignoreOwn: true, ignoreInvoice: true,
-    snapshot: ['b3_finance_accounts', 'b3_finance_categories', 'b3_finance_transactions', 'b3_finance_category_rules']
+    pairChoice: {}, linkChoice: {}, links: [], linkByRow: new Map(), errors: [], ownNames, ignoreOwn: true, ignoreInvoice: true,
+    snapshot: ['b3_finance_accounts', 'b3_finance_categories', 'b3_finance_transactions', 'b3_finance_category_rules', 'b3_finance_fixed_costs']
       .map(key => [key, localStorage.getItem(key)])
   };
   document.getElementById('generic-import-file-input').value = '';
@@ -14860,9 +14868,120 @@ function refreshGenericImportReview(message = '') {
       similarName: getImportDescriptionName(row.description)
     };
   });
+  computeImportLinkSuggestions(st, rows);
   const selected = new Set(rows.filter(row => !row.locked && st.review?.selected.has(row.id)).map(row => row.id));
   st.review = { rows, selected, othersOnly: st.review?.othersOnly || false };
   renderGenericImportReview(message);
+}
+
+// Sugere ligar linhas do extrato a itens que ja existem no app:
+//  - Agenda: parcela pendente (A pagar / A receber) de mesmo sentido e valor,
+//    data ate 10 dias da prevista (a conta pode ser outra);
+//  - Custo fixo ainda nao pago no mes: nome do extrato (ou descricao do custo)
+//    aparece na linha, vencimento perto da data e valor plausivel.
+// So sugere: o usuario aceita item a item (st.linkChoice).
+function computeImportLinkSuggestions(st, rows) {
+  const dayMs = 86400000;
+  const time = d => new Date(d + 'T00:00:00').getTime();
+  const links = [];
+  const usedTx = new Set();
+  const usedFixed = new Set();
+  const linkedRows = new Set();
+  const eligible = rows.filter(r => !r.locked && !r.isDup && !r.pair && !r.autoIgnore && !r.counterpart
+    && (r.type === 'expense' || r.type === 'income') && r.date);
+  const pendings = (AppState.financeTransactions || []).filter(t => t.pending && (t.type === 'expense' || t.type === 'income'));
+
+  eligible.forEach(row => {
+    const amount = Math.abs(row.amount);
+    let best = null, bestDiff = Infinity;
+    pendings.forEach(tx => {
+      if (usedTx.has(tx.id) || tx.type !== row.type || Math.abs((Number(tx.amount) || 0) - amount) >= 0.01) return;
+      const diff = Math.abs(time(tx.date) - time(row.date)) / dayMs;
+      if (diff <= 10 && diff < bestDiff) { best = tx; bestDiff = diff; }
+    });
+    if (best) {
+      usedTx.add(best.id); linkedRows.add(row.id);
+      links.push({ kind: 'agenda', key: 'ag|' + row.id + '|' + best.id, row, tx: best, expectType: row.type });
+    }
+  });
+
+  const fixedCosts = (AppState.financeFixedCosts || []).filter(fc => fc.active);
+  eligible.filter(r => r.type === 'expense' && !linkedRows.has(r.id)).forEach(row => {
+    const name = ' ' + importNorm(stripNubankAccountDetails(row.description || '')) + ' ';
+    const amount = Math.abs(row.amount);
+    let best = null;
+    fixedCosts.forEach(fc => {
+      const keys = [fc.statementName, fc.description].map(importNorm).filter(k => k.length >= 3);
+      if (!keys.some(k => name.includes(' ' + k + ' '))) return;
+      const ym = row.date.slice(0, 7);
+      let cand = null;
+      for (const off of [-1, 0, 1]) {
+        const m = addMonthsToYYYYMM(ym, off);
+        const [y, mo] = m.split('-').map(Number);
+        const due = m + '-' + String(Math.min(Number(fc.dueDay) || 1, daysInMonth(y, mo))).padStart(2, '0');
+        const diff = Math.abs(time(due) - time(row.date)) / dayMs;
+        if (diff <= 10 && (!cand || diff < cand.diff)) cand = { month: m, diff };
+      }
+      if (!cand || isFixedCostPaidForMonth(fc, cand.month) || usedFixed.has(fc.id + '|' + cand.month)) return;
+      const expected = getFixedCostExpectedAmount(fc) || Number(fc.amount) || 0;
+      if (!(expected > 0) || Math.abs(amount - expected) > expected * (fc.variable ? 0.6 : 0.3)) return;
+      const score = cand.diff + Math.abs(amount - expected) / expected;
+      if (!best || score < best.score) best = { fc, month: cand.month, score };
+    });
+    if (best) {
+      usedFixed.add(best.fc.id + '|' + best.month);
+      links.push({ kind: 'fixed', key: 'fx|' + row.id + '|' + best.fc.id, row, fc: best.fc, month: best.month, expectType: 'expense' });
+    }
+  });
+
+  links.forEach(l => { l.enabled = st.linkChoice[l.key] === true; });
+  st.links = links;
+  st.linkByRow = new Map(links.map(l => [l.row.id, l]));
+}
+
+function toggleImportLink(key, checked) {
+  const st = AppState.genericImportStaging;
+  if (!st) return;
+  st.linkChoice[key] = checked;
+  refreshGenericImportReview();
+}
+
+function setAllImportLinks(checked) {
+  const st = AppState.genericImportStaging;
+  if (!st) return;
+  (st.links || []).forEach(l => { st.linkChoice[l.key] = checked; });
+  refreshGenericImportReview();
+}
+
+function describeImportLink(link) {
+  if (link.kind === 'agenda') {
+    return `Agenda (${link.tx.type === 'income' ? 'A receber' : 'A pagar'}): ${importEsc(link.tx.description)}, previsto para ${NumFmt.date(link.tx.date)}`;
+  }
+  return `Custo fixo: ${importEsc(link.fc.description)} (${link.month})`;
+}
+
+function renderGenericImportLinks() {
+  const st = AppState.genericImportStaging;
+  const box = document.getElementById('generic-import-review-links');
+  if (!st || !box) return;
+  const links = st.links || [];
+  if (!links.length) { box.hidden = true; box.innerHTML = ''; return; }
+  const accepted = links.filter(l => l.enabled).length;
+  box.hidden = false;
+  box.innerHTML = `
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+      <strong style="font-size:12px; flex:1;">🔗 ${links.length} sugestão(ões) de vínculo com a Agenda e os Custos Fixos (${accepted} aceita(s))</strong>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="setAllImportLinks(true)">Aceitar todas</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="setAllImportLinks(false)">Desfazer todas</button>
+    </div>
+    <div style="max-height:200px; overflow:auto; border:1px solid rgba(0,0,0,0.08); border-radius:8px;">
+      ${links.map(l => `<label style="display:flex; align-items:flex-start; gap:8px; padding:6px 8px; border-bottom:1px solid rgba(0,0,0,0.05); font-size:11.5px; cursor:pointer;">
+        <input type="checkbox" ${l.enabled ? 'checked' : ''} data-link-key="${importEsc(l.key)}" onchange="toggleImportLink(this.dataset.linkKey, this.checked)" style="margin-top:2px;">
+        <span style="flex:1;"><strong>${NumFmt.money(Math.abs(l.row.amount))}</strong> · ${NumFmt.date(l.row.date)} ${importEsc(l.row.description)}<br>
+        <span style="color:var(--text-sub);">${describeImportLink(l)}</span></span>
+      </label>`).join('')}
+    </div>
+    <div style="font-size:11px; color:var(--text-sub); margin-top:4px;">Aceitas: a movimentação <strong>não cria lançamento novo</strong>. Na Agenda, o item vira pago/recebido com a data e a conta do extrato; no custo fixo, o mês fica como pago com o valor do extrato. Sem aceitar, a linha entra como lançamento comum.</div>`;
 }
 
 function getImportReviewCategoryName(st, details) {
@@ -14941,6 +15060,7 @@ function renderGenericImportReview(message = '') {
     if (!selected.size) document.getElementById('generic-import-review-selected').checked = false;
   }
   const rows = getVisibleImportReviewRows(st, categoryRows);
+  renderGenericImportLinks();
   document.getElementById('generic-import-review-rows').innerHTML = rows.map(row => {
     const details = getGenericImportRowDetails(st, row);
     const category = getImportReviewCategoryName(st, details);
@@ -14959,6 +15079,7 @@ function renderGenericImportReview(message = '') {
         ${details.splits.length || details.categoryOrigin ? `<br>${importEsc(category)}<br><small>${importEsc(details.categoryOrigin)}</small>` : ''}
         ${details.tag ? `<br><small>Tag: ${importEsc(details.tag)}</small>` : ''}
         ${details.notes ? `<br><small>Obs.: ${importEsc(details.notes)}</small>` : ''}
+        ${(() => { const l = st.linkByRow.get(row.id); return l && l.enabled ? `<br><small>🔗 ${describeImportLink(l)}</small>` : ''; })()}
         ${st.rowEdits.has(row.id) ? '<br><small>Ajustada na prévia</small>' : ''}`}</td>
       <td>${row.locked ? '' : `<button type="button" class="btn btn-secondary btn-sm" data-row-id="${id}"
         aria-label="Editar ${importEsc(details.description)}" onclick="openGenericImportRowEditor(this.dataset.rowId)">Editar</button>`}</td>
@@ -15270,6 +15391,8 @@ function getGenericImportPlan(st) {
   const usedAccounts = new Set();
   const usedCategories = new Set(st.rules.map(rule => rule.categoryId));
   const existingIds = new Set(st.comp.existingIds);
+  const linkedUpdates = new Map();
+  const fixedPaid = [];
   let duplicates = 0;
   let invalid = false;
   const rows = [...st.review.rows].sort((a, b) => Number(!!b.pair) - Number(!!a.pair));
@@ -15289,6 +15412,16 @@ function getGenericImportPlan(st) {
     if (!st.accountById.has(details.accountId) || (details.type === 'transfer'
         && (!st.accountById.has(details.transferAccountId) || details.accountId === details.transferAccountId))) {
       invalid = true;
+      continue;
+    }
+    const link = st.linkByRow?.get(row.id);
+    const activeLink = link && link.enabled && link.expectType === details.type ? link : null;
+    if (activeLink && activeLink.kind === 'agenda' && !linkedUpdates.has(activeLink.tx.id)) {
+      linkedUpdates.set(activeLink.tx.id, {
+        accountId: details.accountId, date: details.date, amount: details.amount, importId: rowId,
+        originalAccountLabel: 'CSV: ' + row.fileLabel, pending: false
+      });
+      [details.accountId, row.sourceAccountId].filter(Boolean).forEach(id => usedAccounts.add(id));
       continue;
     }
     const manual = details.type === 'transfer'
@@ -15311,10 +15444,20 @@ function getGenericImportPlan(st) {
       importId, importRowIds: pair ? sourceRows : undefined,
       originalAccountLabel: pair ? `CSV: ${row.fileLabel} ↔ ${pair.i.fileLabel}` : 'CSV: ' + row.fileLabel
     };
+    const fixedLink = activeLink && activeLink.kind === 'fixed' ? activeLink : null;
     materializeGenericImportDraft(st, details, metadata).forEach(tx => {
+      if (fixedLink) {
+        tx.fixedCostId = fixedLink.fc.id;
+        tx.fixedCostMonth = fixedLink.month;
+        const current = st.categoryById.get(tx.categoryId);
+        if ((!current || importNorm(current.name) === 'outros') && st.categoryById.has(fixedLink.fc.categoryId)) tx.categoryId = fixedLink.fc.categoryId;
+      }
       transactions.push(tx);
       if (tx.categoryId) usedCategories.add(tx.categoryId);
     });
+    if (fixedLink && !fixedPaid.some(p => p.fcId === fixedLink.fc.id && p.month === fixedLink.month)) {
+      fixedPaid.push({ fcId: fixedLink.fc.id, month: fixedLink.month });
+    }
     [details.accountId, details.transferAccountId, row.sourceAccountId, pair?.i.sourceAccountId]
       .filter(Boolean).forEach(id => usedAccounts.add(id));
   }
@@ -15322,7 +15465,7 @@ function getGenericImportPlan(st) {
     (AppState.financeAccounts || []).includes(account) || usedAccounts.has(account.id));
   const categories = [...st.categoryById.values()].filter(category =>
     (AppState.financeCategories || []).includes(category) || usedCategories.has(category.id));
-  return { accounts, categories, transactions, matched, counterpartIds, duplicates, invalid };
+  return { accounts, categories, transactions, matched, counterpartIds, linkedUpdates, fixedPaid, duplicates, invalid };
 }
 
 function renderGenericImportConfirmation() {
@@ -15341,19 +15484,21 @@ function renderGenericImportConfirmation() {
       ${transfers ? ` · ${transfers} ${transfers === 1 ? 'transferência' : 'transferências'}` : ''}</p>
     <p style="font-size:12px;">Entradas <strong>${NumFmt.money(totals.income)}</strong> · Saídas <strong>${NumFmt.money(totals.expense)}</strong></p>
     ${plan.duplicates || plan.matched.length ? `<p style="font-size:12px; color:var(--text-muted);">Já existentes: ${plan.duplicates + plan.matched.length}.</p>` : ''}
+    ${plan.linkedUpdates.size ? `<p style="font-size:12px;">🔗 ${plan.linkedUpdates.size} item(ns) da Agenda serão baixados com os dados do extrato (sem criar lançamento novo).</p>` : ''}
+    ${plan.fixedPaid.length ? `<p style="font-size:12px;">📌 ${plan.fixedPaid.length} custo(s) fixo(s) serão marcados como pagos.</p>` : ''}
     ${updates ? `<p style="font-size:12px;">${updates} movimentações existentes serão marcadas como ignoradas para evitar duplicar transferências.</p>` : ''}
     ${plan.invalid ? '<p style="color:var(--red);">Confira a conta de origem e destino das movimentações antes de importar.</p>' : ''}
     ${st.rules.length ? `<p style="margin-top:10px;"><strong>Regras a salvar</strong></p><ul>${st.rules.map(rule =>
       `<li>“${importEsc(rule.keyword)}” → ${importEsc(st.categoryById.get(rule.categoryId)?.name || '')}</li>`).join('')}</ul>` : ''}
   `;
   const button = document.getElementById('generic-import-confirm-btn');
-  button.disabled = plan.invalid || (!plan.transactions.length && !st.rules.length);
+  button.disabled = plan.invalid || (!plan.transactions.length && !st.rules.length && !plan.linkedUpdates.size);
 }
 
 function handleConfirmGenericImport() {
   const st = AppState.genericImportStaging;
   const plan = st?.confirmation;
-  if (st?.step !== 'confirm' || !plan || plan.invalid || (!plan.transactions.length && !st.rules.length)) return;
+  if (st?.step !== 'confirm' || !plan || plan.invalid || (!plan.transactions.length && !st.rules.length && !plan.linkedUpdates.size)) return;
   const storedTransactions = localStorage.getItem('b3_finance_transactions');
   if (st.snapshot.some(([key, value]) => localStorage.getItem(key) !== value)
       || (storedTransactions && storedTransactions !== JSON.stringify(AppState.financeTransactions))) {
@@ -15364,7 +15509,12 @@ function handleConfirmGenericImport() {
     b3_finance_accounts: plan.accounts,
     b3_finance_categories: plan.categories,
     b3_finance_transactions: [...plan.transactions, ...AppState.financeTransactions.map(tx =>
-      plan.counterpartIds.has(tx.id) ? { ...tx, ignored: true } : tx)],
+      plan.linkedUpdates.has(tx.id) ? { ...tx, ...plan.linkedUpdates.get(tx.id) }
+        : plan.counterpartIds.has(tx.id) ? { ...tx, ignored: true } : tx)],
+    b3_finance_fixed_costs: (AppState.financeFixedCosts || []).map(fc => {
+      const months = plan.fixedPaid.filter(p => p.fcId === fc.id).map(p => p.month);
+      return months.length ? { ...fc, paidMonths: [...new Set([...(fc.paidMonths || []), ...months])] } : fc;
+    }),
     b3_finance_own_names: st.ownNames || [],
     b3_finance_category_rules: st.effectiveRules
   };
@@ -15387,8 +15537,11 @@ function handleConfirmGenericImport() {
   AppState.financeAccounts = values.b3_finance_accounts;
   AppState.financeCategories = values.b3_finance_categories;
   AppState.financeTransactions = values.b3_finance_transactions;
+  AppState.financeFixedCosts = values.b3_finance_fixed_costs;
   AppState.financeCategoryRules = values.b3_finance_category_rules;
   const total = plan.transactions.length;
+  if (plan.linkedUpdates.size) logFinanceChange('import', 'transacao', `${plan.linkedUpdates.size} item(ns) da Agenda baixados pelo extrato.`);
+  if (plan.fixedPaid.length) logFinanceChange('import', 'custo_fixo', `${plan.fixedPaid.length} custo(s) fixo(s) marcados como pagos pelo extrato.`);
   if (total) logFinanceChange('import', 'transacao', `${total} movimentações importadas de ${st.files.length} arquivo(s).`);
   logImportManualMatches(plan.matched);
   closeGenericImportModal();
