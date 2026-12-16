@@ -3530,6 +3530,9 @@
         <div id="target-pct-result" style="margin-top: 12px;"></div>
       </details>
 
+      <details id="aporte-box" style="margin-bottom: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 16px;">
+      <summary style="cursor: pointer; font-weight: 700; font-size: 13.5px;">💵 Valor a aportar hoje (R$): sugestão automática e distribuição manual</summary>
+      <div style="margin-top: 12px;"></div>
       <div style="font-size: 12.5px; color: var(--text-sub); margin-bottom: 16px;">
         Defina o valor disponível para investir hoje. O algoritmo prioriza as melhores oportunidades com maior Margem de Segurança Barsi.
       </div>
@@ -3539,7 +3542,7 @@
           <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">
             💵 Valor a Aportar Hoje (R$)
           </label>
-          <input type="number" class="input-field" id="rebalance-amount-input" placeholder="ex: 2000.00" value="2000" min="10" step="10" style="width: 100%; font-size: 14px; font-weight: 700; font-family: 'JetBrains Mono', monospace;">
+          <input type="number" class="input-field" id="rebalance-amount-input" oninput="runManualAlloc()" placeholder="ex: 2000.00" value="2000" min="10" step="10" style="width: 100%; font-size: 14px; font-weight: 700; font-family: 'JetBrains Mono', monospace;">
           <div class="shortcut-chips" style="margin-top: 6px;">
             <span class="shortcut-chip" onclick="setRebalanceAmount(500)">+ R$ 500</span>
             <span class="shortcut-chip" onclick="setRebalanceAmount(1000)">+ R$ 1.000</span>
@@ -3572,6 +3575,15 @@
 
       <!-- REBALANCE RESULT BOX -->
       <div id="rebalance-results-box" style="margin-top: 16px;"></div>
+
+      <div style="margin-top: 18px; border-top: 1px dashed var(--border); padding-top: 14px;">
+        <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">✍️ Distribuir meu aporte manualmente</div>
+        <div style="font-size: 12px; color: var(--text-sub); margin-bottom: 10px;">Ex.: com R$ 1.000 no campo acima, coloque R$ 200 em VALE3 e R$ 700 em PETR4. Informe o preço que você pretende pagar; vazio usa a cotação atual do projeto.</div>
+        <div id="manual-alloc-rows"></div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="addManualAllocRow()">+ Adicionar ativo</button>
+        <div id="manual-alloc-total" style="margin-top: 10px; font-size: 12.5px;"></div>
+      </div>
+      </details>
     </div>
   </div>
 </div>
@@ -15578,8 +15590,53 @@ function openSmartRebalanceModal() {
   if (modal) {
     modal.classList.add('active');
     initTargetPctCalc();
+    if (!document.querySelector('#manual-alloc-rows .manual-alloc-row')) { addManualAllocRow(); addManualAllocRow(); }
     runSmartRebalance();
   }
+}
+
+function addManualAllocRow() {
+  const holder = document.getElementById('manual-alloc-rows');
+  if (!holder) return;
+  const row = document.createElement('div');
+  row.className = 'manual-alloc-row';
+  row.style.cssText = 'display:grid; grid-template-columns: 1fr 1fr 1fr auto; gap:8px; align-items:center; margin-bottom:8px;';
+  row.innerHTML = `
+    <input type="text" class="input-field manual-alloc-symbol" list="target-pct-symbols" placeholder="Ativo (ex: VALE3)" style="text-transform:uppercase;" oninput="runManualAlloc()">
+    <input type="number" class="input-field manual-alloc-amount" min="0" step="10" placeholder="Valor (R$)" oninput="runManualAlloc()">
+    <input type="number" class="input-field manual-alloc-price" min="0" step="0.01" placeholder="Preço (vazio = cotação)" oninput="runManualAlloc()">
+    <button type="button" class="btn btn-secondary btn-sm" title="Remover" onclick="this.closest('.manual-alloc-row').remove(); runManualAlloc();">✕</button>
+    <div class="manual-alloc-out" style="grid-column: 1 / -1; font-size:12px; color:var(--text-sub);"></div>`;
+  holder.appendChild(row);
+}
+
+function runManualAlloc() {
+  const totalBox = document.getElementById('manual-alloc-total');
+  if (!totalBox) return;
+  const budget = parseFloat(document.getElementById('rebalance-amount-input')?.value) || 0;
+  let allocated = 0, spent = 0;
+  document.querySelectorAll('#manual-alloc-rows .manual-alloc-row').forEach(row => {
+    const symbol = row.querySelector('.manual-alloc-symbol').value.trim().toUpperCase();
+    const amount = parseFloat(row.querySelector('.manual-alloc-amount').value) || 0;
+    const typed = parseFloat(row.querySelector('.manual-alloc-price').value);
+    const out = row.querySelector('.manual-alloc-out');
+    if (!symbol || amount <= 0) { out.textContent = ''; return; }
+    const quote = Number(AppState.stockMap[symbol]?.close);
+    const price = typed > 0 ? typed : (quote > 0 ? quote : 0);
+    allocated += amount;
+    if (!(price > 0)) { out.innerHTML = `<span style="color:var(--red);">Sem cotação para ${importEsc(symbol)}: informe o preço.</span>`; return; }
+    const shares = Math.floor(amount / price + 1e-9);
+    const cost = shares * price;
+    spent += cost;
+    out.innerHTML = shares > 0
+      ? `<strong style="color:var(--green);">${shares} un.</strong> × ${NumFmt.money(price)} (${typed > 0 ? 'preço informado' : 'cotação atual'}) = <strong>${NumFmt.money(cost)}</strong> · sobra ${NumFmt.money(amount - cost)}
+         <button type="button" class="btn btn-success btn-sm" style="margin-left:8px;" onclick="applyRebalanceTrade('${importEsc(symbol)}', ${price}, ${shares})">➕ Lançar Compra</button>`
+      : `<span style="color:var(--yellow);">${NumFmt.money(amount)} não compra nem 1 unidade a ${NumFmt.money(price)}.</span>`;
+  });
+  if (allocated <= 0) { totalBox.textContent = ''; return; }
+  const diff = budget - allocated;
+  const diffTxt = diff >= 0 ? `ainda sem destino: <strong>${NumFmt.money(diff)}</strong>` : `<strong style="color:var(--red);">passou do valor a aportar em ${NumFmt.money(-diff)}</strong>`;
+  totalBox.innerHTML = `Distribuído: <strong>${NumFmt.money(allocated)}</strong> de ${NumFmt.money(budget)} (${diffTxt}) · Gasto real em ações/cotas inteiras: <strong>${NumFmt.money(spent)}</strong>`;
 }
 
 function initTargetPctCalc() {
@@ -15647,7 +15704,7 @@ function runTargetPctCalc() {
   const action = r.shares > 0 ? `<button class="btn btn-success btn-sm" style="margin-top:8px;" onclick="applyRebalanceTrade('${importEsc(symbol)}', ${r.price}, ${r.shares})">➕ Lançar Compra</button>` : '';
   box.innerHTML = `<div style="background:rgba(0,0,0,0.035); border:1px solid var(--border); border-radius:var(--radius-md); padding:12px 16px; font-size:12.5px;">
     ${head}
-    ${row('Valor do ativo hoje', `${NumFmt.money(r.currentValue)} (${NumFmt.num(r.currentPct, 1)}% da carteira escolhida)`)}
+    ${row(`O que você já tem de ${importEsc(symbol)} (${NumFmt.num(r.ownQty, 0)} un. × cotação)`, `${NumFmt.money(r.currentValue)} (${NumFmt.num(r.currentPct, 1)}% da carteira escolhida)`)}
     ${row('Resto da carteira escolhida', NumFmt.money(r.othersValue))}
     ${row('Preço usado na compra', `${NumFmt.money(r.price)} (${priceNote})`)}
     ${r.shares > 0 ? row('Valor exato necessário', NumFmt.money(r.needed)) : ''}
