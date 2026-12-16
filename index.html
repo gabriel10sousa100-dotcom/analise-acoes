@@ -1066,9 +1066,9 @@
         </section>
 
         <!-- BENCHMARK COMPARISON BAR WITH TIMEFRAME CONTROLS -->
-        <div class="card" style="margin-bottom: 20px;">
-          <div class="card-title">🏁 Rentabilidade real (com proventos) x CDI, Ibovespa e IFIX</div>
-          <div id="real-return-container" style="margin-top: 10px;"></div>
+        <div class="card finance-collapsible" style="margin-bottom: 20px;">
+          <div class="card-title"><button type="button" class="finance-disclosure" aria-expanded="false" aria-controls="real-return-container" onclick="toggleFinanceDisclosure(this)">🏁 Rentabilidade real (com proventos) x CDI, Ibovespa e IFIX</button></div>
+          <div id="real-return-container" style="margin-top: 10px;" hidden></div>
         </div>
         <div class="card" style="margin-bottom: 20px;">
           <div class="card-header" style="flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;">
@@ -1136,12 +1136,12 @@
         </div>
 
         <!-- PORTFOLIO POSITIONS TABLE -->
-        <div class="card" style="margin-bottom: 20px;">
+        <div class="card finance-collapsible" style="margin-bottom: 20px;">
           <div class="card-header">
-            <div class="card-title">Minhas Posições Detalhadas</div>
+            <div class="card-title"><button type="button" class="finance-disclosure" aria-expanded="false" aria-controls="portfolio-table-container" onclick="toggleFinanceDisclosure(this)">Minhas Posições Detalhadas</button></div>
             <div style="font-size: 12px; color: var(--text-sub);" id="port-table-summary">0 posições registradas</div>
           </div>
-          <div class="table-responsive" id="portfolio-table-container">
+          <div class="table-responsive" id="portfolio-table-container" hidden>
             <div class="state-box">
               <div class="state-icon">💼</div>
               <div class="state-title">Nenhum lançamento registrado</div>
@@ -1151,12 +1151,12 @@
         </div>
 
         <!-- PORTFOLIO DIVIDENDS TABLE -->
-        <div class="card" style="margin-bottom: 20px;">
+        <div class="card finance-collapsible" style="margin-bottom: 20px;">
           <div class="card-header">
-            <div class="card-title">💰 Extrato de Proventos da Minha Carteira</div>
+            <div class="card-title"><button type="button" class="finance-disclosure" aria-expanded="false" aria-controls="portfolio-dividends-container" onclick="toggleFinanceDisclosure(this)">💰 Extrato de Proventos da Minha Carteira</button></div>
             <div style="font-size: 12px; color: var(--text-sub);" id="port-div-summary">0 lançamentos de proventos</div>
           </div>
-          <div class="table-responsive" id="portfolio-dividends-container">
+          <div class="table-responsive" id="portfolio-dividends-container" hidden>
             <div class="state-box">
               <div class="spinner-ring"></div>
               <div class="state-title">Carregando proventos da carteira...</div>
@@ -3537,6 +3537,7 @@
             <option value="wallet_sync" selected>💼 Ativos da Carteira (Sincronizado com Minha Carteira)</option>
             <option value="favorites_sync">⭐ Todos os Ativos Favoritos (Ações & FIIs)</option>
             <option value="barsi_strategy">🟡 Estratégia Buy & Hold Barsi (Preço Teto 5A)</option>
+            <option value="teto_projetivo">🔴 Preço Teto Projetivo (simulações salvas)</option>
             <option value="greenblatt_formula">🟢 Joel Greenblatt (Fórmula Mágica)</option>
             <option value="fii_discount">🏢 Fundos Imobiliários & Fiagros (Menor P/VP & Maior DY)</option>
           </select>
@@ -15613,6 +15614,20 @@ function runSmartRebalance() {
     strategyLabel = '🟡 Estratégia Buy & Hold Barsi (Preço Teto 5A)';
     const candidateSet = new Set([...(AppState.favorites || []).filter(t => !isFII(t)), ...Object.keys(B3_FUNDAMENTAL_DB)]);
     candidateTickers = Array.from(candidateSet);
+  } else if (universe === 'teto_projetivo') {
+    strategyLabel = '🔴 Preço Teto Projetivo (simulações salvas)';
+    candidateTickers = Object.keys(AppState.precoTetoProjetivo || {}).filter(sym => getSavedTetoProjetivo(sym).teto > 0);
+    if (candidateTickers.length === 0) {
+      resultBox.style.display = 'block';
+      resultBox.innerHTML = `
+        <div class="state-box" style="padding: 20px;">
+          <div class="state-icon">🔴</div>
+          <div class="state-title">Nenhum Preço Teto Projetivo salvo</div>
+          <div class="state-desc">Abra a aba <strong>Preço Teto Projetivo</strong>, simule o lucro, o payout e o DY de uma ação e salve. Ela passa a aparecer aqui, ordenada pela margem sobre o teto projetado.</div>
+        </div>
+      `;
+      return;
+    }
   } else if (universe === 'greenblatt_formula') {
     strategyLabel = '🟢 Joel Greenblatt (Fórmula Mágica)';
     const allDbTickers = Object.keys(B3_FUNDAMENTAL_DB).filter(t => !isFII(t));
@@ -15661,6 +15676,10 @@ function runSmartRebalance() {
     } else {
       dpa5y = fund.dpa5y || fund.dpa || (price * 0.06);
       teto5y = dpa5y > 0 ? (dpa5y / 0.06) : price;
+      if (universe === 'teto_projetivo') {
+        const projected = getSavedTetoProjetivo(sym, tetoProjetivoYears()[0], price).teto;
+        if (projected > 0) teto5y = projected;
+      }
       margin5y = teto5y > 0 && price > 0 ? ((teto5y - price) / teto5y) * 100 : 0;
       dy = price > 0 && fund.dpa ? (fund.dpa / price) * 100 : 6.0;
       roe = fund.roe || 15.0;
@@ -15684,7 +15703,7 @@ function runSmartRebalance() {
   });
 
   let eligible = scoredList;
-  if (universe === 'barsi_strategy') {
+  if (universe === 'barsi_strategy' || universe === 'teto_projetivo') {
     const belowTeto = scoredList.filter(item => item.margin5y >= 0);
     eligible = belowTeto.length > 0 ? belowTeto : scoredList.filter(item => item.margin5y >= -5);
     eligible.sort((a, b) => b.margin5y - a.margin5y);
@@ -15847,8 +15866,8 @@ function runSmartRebalance() {
           <tr>
             <th>Ativo Recomendado</th>
             <th class="text-right">Cotação Atual</th>
-            <th class="text-right" title="Preço Teto Histórico Barsi (5 Anos)">Preço Teto 5A</th>
-            <th class="text-right" title="Margem de Segurança em relação ao Preço Teto Barsi">Margem de Segurança</th>
+            <th class="text-right" title="${universe === 'teto_projetivo' ? 'Preço Teto Projetivo salvo para o ano atual' : 'Preço Teto Histórico Barsi (5 Anos)'}">${universe === 'teto_projetivo' ? 'Teto Projetivo' : 'Preço Teto 5A'}</th>
+            <th class="text-right" title="Margem de Segurança em relação ao preço teto">Margem de Segurança</th>
             <th class="text-right" style="color: var(--green);">Qtd Sugerida</th>
             <th class="text-right">Total a Comprar</th>
             <th class="text-right">% do Aporte</th>
