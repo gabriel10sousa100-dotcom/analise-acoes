@@ -3522,6 +3522,7 @@
           </label>
           <label style="font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase;">Sobre qual carteira
             <select class="select-field" id="target-pct-base" style="width: 100%; margin-top: 5px; height: 38px;" onchange="runTargetPctCalc()"></select>
+            <span style="display:block; margin-top:4px; font-size:10.5px; font-weight:400; text-transform:none; color:var(--text-dim);">O % é calculado sobre o valor dessa carteira. "Grupo" = os grupos que você criou em Minha Carteira.</span>
           </label>
           <label style="font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase;">Preço de compra (R$)
             <input type="number" class="input-field" id="target-pct-price" min="0" step="0.01" placeholder="vazio = cotação atual" style="width: 100%; margin-top: 5px;" oninput="runTargetPctCalc()">
@@ -15643,8 +15644,15 @@ function initTargetPctCalc() {
   const baseSel = document.getElementById('target-pct-base');
   if (!baseSel) return;
   const prev = baseSel.value;
-  const opts = [['all', '💼 Toda a carteira'], ['type:Ação', '📈 Só ações'], ['type:FII', '🏢 Só FIIs'], ['type:ETF', '🧺 Só ETFs']]
-    .concat((AppState.portfolioGroups || []).map(g => ['group:' + g.id, '🗂️ Grupo: ' + g.name]));
+  const positions = getConsolidatedPortfolio();
+  const describe = list => {
+    const total = list.reduce((s, p) => s + p.quantity * getPortfolioPositionPrice(p), 0);
+    return `${list.length} ativo${list.length === 1 ? '' : 's'} · ${NumFmt.money(total)}`;
+  };
+  const opts = [['all', `💼 Toda a carteira (${describe(positions)})`]]
+    .concat([['Ação', '📈 Só ações'], ['FII', '🏢 Só FIIs'], ['ETF', '🧺 Só ETFs']]
+      .map(([t, label]) => ['type:' + t, `${label} (${describe(positions.filter(p => getPortfolioPositionType(p.symbol) === t))})`]))
+    .concat((AppState.portfolioGroups || []).map(g => ['group:' + g.id, `🗂️ Grupo "${g.name}" (${describe(positions.filter(p => g.symbols.includes(p.symbol)))})`]));
   baseSel.innerHTML = opts.map(([v, l]) => `<option value="${importEsc(v)}">${importEsc(l)}</option>`).join('');
   if (opts.some(o => o[0] === prev)) baseSel.value = prev;
   const symbols = new Set([...getConsolidatedPortfolio().map(p => p.symbol), ...(AppState.favorites || []), ...(AppState.fiiFavorites || [])]);
@@ -15705,7 +15713,7 @@ function runTargetPctCalc() {
   box.innerHTML = `<div style="background:rgba(0,0,0,0.035); border:1px solid var(--border); border-radius:var(--radius-md); padding:12px 16px; font-size:12.5px;">
     ${head}
     ${row(`O que você já tem de ${importEsc(symbol)} (${NumFmt.num(r.ownQty, 0)} un. × cotação)`, `${NumFmt.money(r.currentValue)} (${NumFmt.num(r.currentPct, 1)}% da carteira escolhida)`)}
-    ${row('Resto da carteira escolhida', NumFmt.money(r.othersValue))}
+    ${row('Resto da carteira escolhida (sem ' + importEsc(symbol) + ')', NumFmt.money(r.othersValue))}
     ${row('Preço usado na compra', `${NumFmt.money(r.price)} (${priceNote})`)}
     ${r.shares > 0 ? row('Valor exato necessário', NumFmt.money(r.needed)) : ''}
     ${r.shares > 0 ? row('Carteira depois da compra', `${NumFmt.money(r.finalTotal)}`) : ''}
