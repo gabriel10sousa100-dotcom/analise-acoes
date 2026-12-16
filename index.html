@@ -485,6 +485,7 @@
       overflow-y: auto; 
     }
     .modal-overlay.active { display: flex; animation: fadeIn 0.15s ease; }
+    #trade-modal { z-index: 1100; } /* abre por cima da Calculadora de Aporte */
     .modal-box { 
       background: var(--card-elevated); 
       border: 1px solid var(--border-active); 
@@ -16058,7 +16059,6 @@ function applyRebalanceTrade(symbol, price, qty) {
   const notesInput = document.getElementById('trade-notes');
   if (qtyInput) qtyInput.value = qty;
   if (notesInput) notesInput.value = 'Aporte Sugerido — Calculadora de Rebalanceamento';
-  recalcTradeTotal();
   showToast(`Lançamento de compra para ${qty} ações de ${symbol} pré-preenchido!`, 'info');
 }
 
