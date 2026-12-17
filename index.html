@@ -9000,7 +9000,7 @@ function getCardInvoiceForCycle(cardAccountId, invoiceMonth) {
   const card = (AppState.financeAccounts || []).find(a => a.id === cardAccountId);
   const txs = (AppState.financeTransactions || []).filter(tx => tx.accountId === cardAccountId && !tx.ignored && tx.invoiceMonth === invoiceMonth && !isCardTxCoveredByAnchor(card, tx));
   const anchorAmount = invoiceMonth === getCardAnchorCycle(card) ? Number(card.balanceAnchor.amount) : 0;
-  const total = anchorAmount + txs.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+  const total = anchorAmount + txs.reduce((sum, tx) => sum + (tx.type === 'income' ? -1 : 1) * (Number(tx.amount) || 0), 0);
   const currentCycle = getCardCurrentOpenCycle(cardAccountId);
   let status = 'closed';
   if (invoiceMonth === currentCycle) status = 'open';
@@ -9036,7 +9036,7 @@ function getCardFutureCommitted(cardAccountId) {
   if (!currentCycle) return 0;
   return (AppState.financeTransactions || [])
     .filter(tx => tx.accountId === cardAccountId && !tx.ignored && tx.invoiceMonth && tx.invoiceMonth > currentCycle && !isCardTxCoveredByAnchor(card, tx))
-    .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+    .reduce((sum, tx) => sum + (tx.type === 'income' ? -1 : 1) * (Number(tx.amount) || 0), 0);
 }
 
 // "Usado" do limite = soma de despesas cujo invoiceMonth ainda nao foi
@@ -14207,6 +14207,26 @@ function findTransferPairs(rows) {
   return pairs;
 }
 
+// Fatura (ciclo do app) que vence na data informada no PDF.
+function getInvoiceMonthForDueDate(card, dueDate) {
+  const dueMonth = dueDate.slice(0, 7);
+  return card.dueDay && card.closingDay && card.dueDay <= card.closingDay ? addMonthsToYYYYMM(dueMonth, -1) : dueMonth;
+}
+
+// "(Parcela 01 de 06)" ou "- Parcela 3/4" no nome da compra de cartao.
+const CARD_INSTALLMENT_RE = /\s*[-–]?\s*\(?\s*parcela\s+(\d{1,2})\s*(?:de|\/)\s*(\d{1,2})\s*\)?/i;
+function parseCardInstallment(description) {
+  const m = String(description || '').match(CARD_INSTALLMENT_RE);
+  if (!m) return null;
+  const number = +m[1], total = +m[2];
+  if (!(number >= 1 && total >= number && total <= 60)) return null;
+  const base = importNorm(String(description).replace(CARD_INSTALLMENT_RE, ' '));
+  return { number, total, base };
+}
+function setCardInstallmentNumber(description, number) {
+  return String(description).replace(CARD_INSTALLMENT_RE, match => match.replace(/(parcela\s+)(\d{1,2})/i, (all, prefix, old) => prefix + String(number).padStart(old.length, '0')));
+}
+
 // Junta tudo: linhas de todos os arquivos, duplicatas ja importadas e pares.
 function computeGenericImport(st) {
   const existingIds = new Set((AppState.financeTransactions || []).flatMap(tx =>
@@ -14230,6 +14250,8 @@ function computeGenericImport(st) {
       const chosenAccount = r.existingAccountId ? (AppState.financeAccounts || []).find(a => a.id === r.existingAccountId) : null;
       r.cardSignInverted = !!(chosenAccount && chosenAccount.type === 'credit_card' && !pf.f.invertSign && !pf.f.interCard);
       if (r.cardSignInverted) r.amount = -r.amount;
+      r.invoiceMonth = chosenAccount && chosenAccount.type === 'credit_card' && pf.f.invoiceMeta
+        ? getInvoiceMonthForDueDate(chosenAccount, pf.f.invoiceMeta.due) : null;
       const csvId = choice.mode === 'existing' && choice.existingId ? 'csv_' + choice.existingId + '_' + r.key : null;
       r.isDup = (csvId && existingIds.has(csvId)) || r.legacyIds.some(id => existingIds.has(id));
       all.push(r);
@@ -14456,9 +14478,19 @@ function pdfPagesToCsvText(pages) {
   return lines.join('\n');
 }
 
-async function pdfBufferToCsvText(buffer) {
+// Fatura de cartao (Inter): vencimento e total estao na 1a pagina.
+function detectCardInvoiceMeta(pages) {
+  const text = (pages[0] || []).map(it => it.str.trim()).join(' ').replace(/\s+/g, ' ');
+  const due = text.match(/Data de Vencimento\s+(\d{2})\/(\d{2})\/(\d{4})/i);
+  const total = text.match(/Total da sua fatura\s+R\$\s*([\d.]+,\d{2})/i);
+  if (!due || !total) return null;
+  return { due: `${due[3]}-${due[2]}-${due[1]}`, total: parseFlexibleAmount(total[1]) };
+}
+
+async function pdfBufferToCsvText(buffer, outMeta) {
   const pages = await extractPdfPages(buffer);
   if (!pages.some(p => p.length)) throw new Error('esse PDF não tem texto selecionável (parece uma imagem/escaneado)');
+  if (outMeta) outMeta.value = detectCardInvoiceMeta(pages);
   return pdfPagesToCsvText(pages);
 }
 
@@ -14586,13 +14618,15 @@ async function handleGenericFilesSelected(event) {
       const buffer = await readFileAsBuffer(file);
       const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
       const isImage = /\.(png|jpe?g|webp|bmp)$/i.test(file.name) || (file.type || '').startsWith('image/');
-      const text = isPdf ? await pdfBufferToCsvText(buffer)
+      const pdfMeta = { value: null };
+      const text = isPdf ? await pdfBufferToCsvText(buffer, pdfMeta)
         : isImage ? await imageBufferToCsvText(buffer, file.type, (status, progress) => {
             const pct = status === 'recognizing text' ? ' ' + Math.round((progress || 0) * 100) + '%' : '';
             if (AppState.genericImportStaging === st) setGenericImportStatus('Lendo o print' + pct + '…');
           })
         : detectAndDecodeText(buffer);
       const entry = buildGenericFileEntry(text, file.name);
+      if (entry && pdfMeta.value) entry.invoiceMeta = pdfMeta.value;
       if (entry) entries.push(entry); else errors.push(`${file.name}: não parece um CSV de lançamentos`);
     } catch (err) {
       errors.push(`${file.name}: ${err.message}`);
@@ -15274,6 +15308,14 @@ function renderGenericFileCard(st, pf, idx) {
 
   const cardNote = pf.rows.some(r => r.cardSignInverted)
     ? `<div style="font-size:11.5px; color:var(--text-sub); margin-bottom:6px;">💳 Cartão de crédito: os sinais foram invertidos (valor positivo no arquivo = despesa; negativo = estorno/pagamento).</div>` : '';
+  let reconNote = '';
+  if (f.invoiceMeta && pf.rows.some(r => r.invoiceMonth)) {
+    const sum = -pf.rows.filter(r => !r.autoIgnore).reduce((acc, r) => acc + r.amount, 0);
+    const diff = Math.round((sum - f.invoiceMeta.total) * 100) / 100;
+    reconNote = diff === 0
+      ? `<div style="font-size:11.5px; color:var(--green); margin-bottom:6px;">✅ Fatura do PDF (vence ${NumFmt.date(f.invoiceMeta.due)}): ${NumFmt.money(f.invoiceMeta.total)}. Confere com a soma das linhas.</div>`
+      : `<div style="font-size:11.5px; color:var(--red); margin-bottom:6px;">⚠️ Fatura do PDF (vence ${NumFmt.date(f.invoiceMeta.due)}): ${NumFmt.money(f.invoiceMeta.total)}, mas as linhas somam ${NumFmt.money(sum)} (diferença ${NumFmt.money(Math.abs(diff))}). Confira se alguma linha ficou de fora.</div>`;
+  }
   const isOpen = f.open ?? !pf.rows.length;
   const warn = pf.rows.length === 0
     ? `<div style="color:var(--red); font-size:12px; margin-bottom:8px;">Nenhum lançamento válido com esse mapeamento. Escolha as colunas de <strong>Data</strong> e de <strong>Valor</strong> (ou Débito/Crédito).</div>`
@@ -15285,7 +15327,7 @@ function renderGenericFileCard(st, pf, idx) {
           <span style="font-weight:400; color:var(--text-sub);">— ${pf.rows.length} lançamento(s)${pf.skipped ? `, ${pf.skipped} linha(s) ignorada(s)` : ''}</span></span>
         <button type="button" class="btn btn-secondary btn-sm" style="padding:2px 8px;" title="Remover este arquivo" onclick="removeGenericFile(${idx})">✕</button>
       </div>
-      ${pf.rows.length ? `<div style="margin-bottom:8px;"><div style="font-size:10.5px; font-weight:700; color:var(--text-sub); text-transform:uppercase; margin-bottom:4px;">Conta cadastrada que recebe esses lançamentos</div>${accountRows}${cardNote}</div>` : ''}
+      ${pf.rows.length ? `<div style="margin-bottom:8px;"><div style="font-size:10.5px; font-weight:700; color:var(--text-sub); text-transform:uppercase; margin-bottom:4px;">Conta cadastrada que recebe esses lançamentos</div>${accountRows}${cardNote}${reconNote}</div>` : ''}
     <details class="import-settings" ${isOpen ? 'open' : ''} ontoggle="setGenericFileOpen(${idx}, this.open)">
       <summary>Opções avançadas</summary>
       <div style="margin-top:10px;">
@@ -15452,6 +15494,8 @@ function getGenericImportPlan(st) {
   const usedCategories = new Set(st.rules.map(rule => rule.categoryId));
   const existingIds = new Set(st.comp.existingIds);
   const linkedUpdates = new Map();
+  const usedProjected = new Set();
+  let projectedCount = 0;
   const fixedPaid = [];
   let duplicates = 0;
   let invalid = false;
@@ -15484,6 +15528,22 @@ function getGenericImportPlan(st) {
       [details.accountId, row.sourceAccountId].filter(Boolean).forEach(id => usedAccounts.add(id));
       continue;
     }
+    const cardAcc = st.accountById.get(details.accountId);
+    const inst = cardAcc?.type === 'credit_card' && details.type === 'expense' && !(details.installmentCount > 1) && !details.splits.length
+      ? parseCardInstallment(details.description) : null;
+    if (inst) {
+      const projected = (AppState.financeTransactions || []).find(t => t.projectedInstallment && !usedProjected.has(t.id)
+        && t.accountId === details.accountId && t.installmentNumber === inst.number && t.installmentTotal === inst.total && t.installmentBase === inst.base);
+      if (projected) {
+        usedProjected.add(projected.id);
+        linkedUpdates.set(projected.id, {
+          date: details.date, amount: details.amount, importId: rowId, description: details.description,
+          originalAccountLabel: 'CSV: ' + row.fileLabel, projectedInstallment: false,
+          ...(row.invoiceMonth ? { invoiceMonth: row.invoiceMonth } : {})
+        });
+        continue;
+      }
+    }
     const manual = details.type === 'transfer'
       ? findManualTransferMatch(matchedIds, details.accountId, details.transferAccountId, details.amount, details.date)
       : findManualMatchForImportRow(matchedIds, details.accountId, getGenericImportSignedAmount(details), details.date);
@@ -15506,6 +15566,28 @@ function getGenericImportPlan(st) {
     };
     const fixedLink = activeLink && activeLink.kind === 'fixed' ? activeLink : null;
     materializeGenericImportDraft(st, details, metadata).forEach(tx => {
+      if (row.invoiceMonth && cardAcc?.type === 'credit_card' && details.accountId === row.sourceAccountId
+          && (tx.type === 'expense' || tx.type === 'income') && !tx.installmentGroupId) {
+        tx.invoiceMonth = row.invoiceMonth;
+        tx.isCardPurchase = tx.type === 'expense';
+      }
+      if (inst && tx.type === 'expense') {
+        const groupId = makeGenericImportId('insg_');
+        tx.installmentGroupId = groupId; tx.installmentNumber = inst.number; tx.installmentTotal = inst.total; tx.installmentBase = inst.base;
+        for (let k = inst.number + 1; k <= inst.total; k++) {
+          const exists = [...(AppState.financeTransactions || []), ...transactions].some(t => t.accountId === tx.accountId
+            && t.installmentTotal === inst.total && t.installmentNumber === k && Math.abs((Number(t.amount) || 0) - tx.amount) < 0.01
+            && (t.installmentBase === inst.base || t.source !== 'import'));
+          if (exists) continue;
+          transactions.push({
+            ...tx, id: makeGenericImportId('ftx_'), description: setCardInstallmentNumber(tx.description, k),
+            date: addMonthsToDateStr(tx.date, k - inst.number), invoiceMonth: addMonthsToYYYYMM(tx.invoiceMonth, k - inst.number),
+            installmentNumber: k, projectedInstallment: true, importId: 'proj_' + rowId + '_' + k, importRowIds: undefined,
+            notes: 'Parcela prevista a partir da fatura importada'
+          });
+          projectedCount++;
+        }
+      }
       if (fixedLink) {
         tx.fixedCostId = fixedLink.fc.id;
         tx.fixedCostMonth = fixedLink.month;
@@ -15525,7 +15607,7 @@ function getGenericImportPlan(st) {
     (AppState.financeAccounts || []).includes(account) || usedAccounts.has(account.id));
   const categories = [...st.categoryById.values()].filter(category =>
     (AppState.financeCategories || []).includes(category) || usedCategories.has(category.id));
-  return { accounts, categories, transactions, matched, counterpartIds, linkedUpdates, fixedPaid, duplicates, invalid };
+  return { accounts, categories, transactions, matched, counterpartIds, linkedUpdates, fixedPaid, duplicates, invalid, projectedCount };
 }
 
 function renderGenericImportConfirmation() {
@@ -15543,6 +15625,7 @@ function renderGenericImportConfirmation() {
     <p><strong>${plan.transactions.length}</strong> ${plan.transactions.length === 1 ? 'movimentação' : 'movimentações'} para importar · <strong>${others}</strong> em Outros
       ${transfers ? ` · ${transfers} ${transfers === 1 ? 'transferência' : 'transferências'}` : ''}</p>
     <p style="font-size:12px;">Entradas <strong>${NumFmt.money(totals.income)}</strong> · Saídas <strong>${NumFmt.money(totals.expense)}</strong></p>
+    ${plan.projectedCount ? `<p style="font-size:12px;">📅 ${plan.projectedCount} parcela(s) futura(s) prevista(s) nas próximas faturas (viram a parcela real quando você importar a fatura seguinte).</p>` : ''}
     ${plan.duplicates || plan.matched.length ? `<p style="font-size:12px; color:var(--text-muted);">Já existentes: ${plan.duplicates + plan.matched.length}.</p>` : ''}
     ${plan.linkedUpdates.size ? `<p style="font-size:12px;">🔗 ${plan.linkedUpdates.size} item(ns) da Agenda serão baixados com os dados do extrato (sem criar lançamento novo).</p>` : ''}
     ${plan.fixedPaid.length ? `<p style="font-size:12px;">📌 ${plan.fixedPaid.length} custo(s) fixo(s) serão marcados como pagos.</p>` : ''}
