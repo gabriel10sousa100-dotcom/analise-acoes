@@ -14225,6 +14225,11 @@ function computeGenericImport(st) {
       r.accountName = accountDisplayName(pf.f, r.accKey);
       r.existingAccountId = choice.mode === 'existing' && choice.existingId ? choice.existingId : null;
       r.unset = choice.mode === 'unset';
+      // Cartao de credito: a fatura traz a compra como valor positivo, entao o sinal e invertido
+      // (Nubank e Inter ja tem tratamento proprio no arquivo e nao sao invertidos de novo).
+      const chosenAccount = r.existingAccountId ? (AppState.financeAccounts || []).find(a => a.id === r.existingAccountId) : null;
+      r.cardSignInverted = !!(chosenAccount && chosenAccount.type === 'credit_card' && !pf.f.invertSign && !pf.f.interCard);
+      if (r.cardSignInverted) r.amount = -r.amount;
       const csvId = choice.mode === 'existing' && choice.existingId ? 'csv_' + choice.existingId + '_' + r.key : null;
       r.isDup = (csvId && existingIds.has(csvId)) || r.legacyIds.some(id => existingIds.has(id));
       all.push(r);
@@ -15267,6 +15272,8 @@ function renderGenericFileCard(st, pf, idx) {
       </div>`;
   }).join('');
 
+  const cardNote = pf.rows.some(r => r.cardSignInverted)
+    ? `<div style="font-size:11.5px; color:var(--text-sub); margin-bottom:6px;">💳 Cartão de crédito: os sinais foram invertidos (valor positivo no arquivo = despesa; negativo = estorno/pagamento).</div>` : '';
   const isOpen = f.open ?? !pf.rows.length;
   const warn = pf.rows.length === 0
     ? `<div style="color:var(--red); font-size:12px; margin-bottom:8px;">Nenhum lançamento válido com esse mapeamento. Escolha as colunas de <strong>Data</strong> e de <strong>Valor</strong> (ou Débito/Crédito).</div>`
@@ -15278,7 +15285,7 @@ function renderGenericFileCard(st, pf, idx) {
           <span style="font-weight:400; color:var(--text-sub);">— ${pf.rows.length} lançamento(s)${pf.skipped ? `, ${pf.skipped} linha(s) ignorada(s)` : ''}</span></span>
         <button type="button" class="btn btn-secondary btn-sm" style="padding:2px 8px;" title="Remover este arquivo" onclick="removeGenericFile(${idx})">✕</button>
       </div>
-      ${pf.rows.length ? `<div style="margin-bottom:8px;"><div style="font-size:10.5px; font-weight:700; color:var(--text-sub); text-transform:uppercase; margin-bottom:4px;">Conta cadastrada que recebe esses lançamentos</div>${accountRows}</div>` : ''}
+      ${pf.rows.length ? `<div style="margin-bottom:8px;"><div style="font-size:10.5px; font-weight:700; color:var(--text-sub); text-transform:uppercase; margin-bottom:4px;">Conta cadastrada que recebe esses lançamentos</div>${accountRows}${cardNote}</div>` : ''}
     <details class="import-settings" ${isOpen ? 'open' : ''} ontoggle="setGenericFileOpen(${idx}, this.open)">
       <summary>Opções avançadas</summary>
       <div style="margin-top:10px;">
