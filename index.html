@@ -15007,7 +15007,13 @@ function renderGenericImportLinks() {
   const box = document.getElementById('generic-import-review-links');
   if (!st || !box) return;
   const links = st.links || [];
-  if (!links.length) { box.hidden = true; box.innerHTML = ''; return; }
+  if (!links.length) {
+    const agendaCount = (AppState.financeTransactions || []).filter(t => t.pending && (t.type === 'expense' || t.type === 'income')).length;
+    const fixedCount = (AppState.financeFixedCosts || []).filter(fc => fc.active).length;
+    box.hidden = false;
+    box.innerHTML = `<div style="font-size:11.5px; color:var(--text-sub);">🔗 Nenhuma linha deste extrato bateu com a Agenda (${agendaCount} item(ns) pendente(s)) nem com os Custos Fixos (${fixedCount} ativo(s)). Para casar, o valor precisa ser igual na Agenda, e nos Custos Fixos o nome do extrato precisa aparecer em "Aparece no extrato como", com vencimento a até 10 dias da data.</div>`;
+    return;
+  }
   const accepted = links.filter(l => l.enabled).length;
   box.hidden = false;
   box.innerHTML = `
