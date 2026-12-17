@@ -13993,7 +13993,7 @@ function buildGenericFileEntry(text, fileName) {
   // Fatura de cartao do Nubank (date,category,title,amount): compra vem positiva.
   const isNubankCard = headerIdx >= 0 && headers.map(importNorm).join('|') === 'date|category|title|amount';
   // Fatura de cartao do Inter (Data | Movimentacao | Beneficiario | Valor): compra vem sem sinal, credito/estorno vem com "+".
-  const interNorm = headers.map(importNorm);
+  const interNorm = headers.map(h => importNorm(h).replace(/\s+/g, '')); // o PDF do Inter separa "Bene fi ciário"
   const isInterCard = headerIdx >= 0 && ['data', 'movimentacao', 'beneficiario', 'valor'].every(h => interNorm.includes(h));
 
   return {
