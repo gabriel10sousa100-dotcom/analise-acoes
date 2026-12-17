@@ -13902,7 +13902,7 @@ function detectDayFirst(values) {
 
 const IMPORT_HEADER_ALIASES = {
   date: ['data', 'date', 'dt', 'data lancamento', 'data lanc', 'data da compra', 'data compra', 'data movimento', 'data mov', 'data transacao', 'data da transacao', 'data operacao', 'dia'],
-  desc: ['descricao', 'descricao do lancamento', 'description', 'historico', 'lancamento', 'estabelecimento', 'detalhes', 'detalhe', 'memo', 'title', 'titulo', 'favorecido', 'beneficiario', 'merchant', 'payee', 'nome', 'name', 'transacao', 'compra'],
+  desc: ['descricao', 'descricao do lancamento', 'description', 'historico', 'lancamento', 'estabelecimento', 'detalhes', 'detalhe', 'memo', 'title', 'titulo', 'movimentacao', 'favorecido', 'beneficiario', 'merchant', 'payee', 'nome', 'name', 'transacao', 'compra'],
   amount: ['valor', 'amount', 'value', 'montante', 'quantia', 'valor r', 'valor rs'],
   debit: ['debito', 'debitos', 'saida', 'saidas', 'debit', 'retirada', 'valor debito'],
   credit: ['credito', 'creditos', 'entrada', 'entradas', 'credit', 'deposito', 'valor credito'],
@@ -13992,12 +13992,16 @@ function buildGenericFileEntry(text, fileName) {
   }
   // Fatura de cartao do Nubank (date,category,title,amount): compra vem positiva.
   const isNubankCard = headerIdx >= 0 && headers.map(importNorm).join('|') === 'date|category|title|amount';
+  // Fatura de cartao do Inter (Data | Movimentacao | Beneficiario | Valor): compra vem sem sinal, credito/estorno vem com "+".
+  const interNorm = headers.map(importNorm);
+  const isInterCard = headerIdx >= 0 && ['data', 'movimentacao', 'beneficiario', 'valor'].every(h => interNorm.includes(h));
 
   return {
     id: ++genericImportFileSeq,
     fileName: fileName || '',
     delimiter, headerIdx, headers, dataRows, mapping,
     invertSign: isNubankCard,
+    interCard: isInterCard,
     accountMap: {},
     open: undefined
   };
@@ -14037,6 +14041,7 @@ function buildFileRows(f) {
     }
     if (!date || amount === null || amount === 0) { skipped++; return; }
     if (f.invertSign) amount = -amount;
+    if (f.interCard && m.amount >= 0) amount = /^\s*\+/.test(String(r[m.amount] ?? '')) ? Math.abs(amount) : -Math.abs(amount);
 
     const rawDesc = (m.desc >= 0 ? String(r[m.desc] ?? '') : '').replace(/\s+/g, ' ').trim();
     if (/^saldo\b/i.test(importNorm(rawDesc))) { skipped++; return; }
@@ -14106,7 +14111,7 @@ function accountDisplayName(f, key) {
 // ---- Cruzamento: transferencias entre contas ----
 const TRANSFER_KEYWORD_RE = /\b(pix|ted|doc|tef|transf\w*|transferencia)\b/;
 // Pagamento de fatura de cartao (conta -> cartao) ou o "pagamento recebido" do lado do cartao
-const INVOICE_PAYMENT_RE = /\b(pagamento|pagto|pag)\b.{0,20}\bfatura\b|\bfatura\b.{0,20}\bcartao\b|\bpagamento recebido\b/;
+const INVOICE_PAYMENT_RE = /\b(pagamento|pagto|pag)\b.{0,20}\bfatura\b|\bfatura\b.{0,20}\bcartao\b|\bpagamento recebido\b|\bpagamento on line\b/;
 
 // Procura, nas descricoes de Pix/TED, um nome que aparece tanto recebendo quanto
 // enviando - provavelmente e o proprio dono das contas. So sugere; o usuario confirma.
