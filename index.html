@@ -14020,6 +14020,11 @@ function buildGenericFileEntry(text, fileName) {
     delimiter, headerIdx, headers, dataRows, mapping,
     invertSign: isNubankCard,
     interCard: isInterCard,
+    plusCredit: (() => {
+      if (!mapping || mapping.amount < 0) return false;
+      const raws = dataRows.map(r => String(r[mapping.amount] ?? '').trim()).filter(Boolean);
+      return raws.some(v => v.startsWith('+')) && !raws.some(v => /^[-−–]/.test(v));
+    })(),
     accountMap: {},
     open: undefined
   };
@@ -14080,7 +14085,8 @@ function buildFileRows(f) {
     legacyIds.push('mobills_' + date + '_' + description + '_' + amount + '_' + accKey);
     rows.push({
       id: `${f.id}:${idx}`, fileId: f.id, date, description, amount, category, tag, accKey,
-      key: `${base}#${seen[base]}`, legacyIds, fileLabel
+      key: `${base}#${seen[base]}`, legacyIds, fileLabel,
+      plusSigned: m.amount >= 0 && /^\s*\+/.test(String(r[m.amount] ?? ''))
     });
   });
   return { rows, skipped };
@@ -14129,7 +14135,7 @@ function accountDisplayName(f, key) {
 // ---- Cruzamento: transferencias entre contas ----
 const TRANSFER_KEYWORD_RE = /\b(pix|ted|doc|tef|transf\w*|transferencia)\b/;
 // Pagamento de fatura de cartao (conta -> cartao) ou o "pagamento recebido" do lado do cartao
-const INVOICE_PAYMENT_RE = /\b(pagamento|pagto|pag)\b.{0,20}\bfatura\b|\bfatura\b.{0,20}\bcartao\b|\bpagamento recebido\b|\bpagamento on line\b/;
+const INVOICE_PAYMENT_RE = /\b(pagamento|pagto|pgto|pag)\b.{0,20}\bfatura\b|\bpagamento efetuado\b|\bfatura\b.{0,20}\bcartao\b|\bpagamento recebido\b|\bpagamento on line\b/;
 
 // Procura, nas descricoes de Pix/TED, um nome que aparece tanto recebendo quanto
 // enviando - provavelmente e o proprio dono das contas. So sugere; o usuario confirma.
@@ -14231,8 +14237,19 @@ function getInvoiceMonthForDueDate(card, dueDate) {
   return card.dueDay && card.closingDay && card.dueDay <= card.closingDay ? addMonthsToYYYYMM(dueMonth, -1) : dueMonth;
 }
 
+// Vencimento pela data no nome do arquivo (Nubank_2026-12-22.csv, fatura-10-11-2026.pdf), so se o dia bate
+// (ate 7 dias) com o vencimento cadastrado no cartao.
+function guessInvoiceDueFromFileName(fileName, card) {
+  const name = String(fileName || '');
+  let m = name.match(/(\d{4})[-_.](\d{2})[-_.](\d{2})/), iso = null;
+  if (m) iso = `${m[1]}-${m[2]}-${m[3]}`;
+  else if ((m = name.match(/(\d{2})[-_.](\d{2})[-_.](\d{4})/))) iso = `${m[3]}-${m[2]}-${m[1]}`;
+  if (!iso || !parseFlexibleDate(iso) || !card?.dueDay) return null;
+  return Math.abs(Number(iso.slice(8, 10)) - Number(card.dueDay)) <= 7 ? iso : null;
+}
+
 // "(Parcela 01 de 06)" ou "- Parcela 3/4" no nome da compra de cartao.
-const CARD_INSTALLMENT_RE = /\s*[-–]?\s*\(?\s*parcela\s+(\d{1,2})\s*(?:de|\/)\s*(\d{1,2})\s*\)?/i;
+const CARD_INSTALLMENT_RE = /\s*[-–]?\s*\(?\s*parc(?:ela)?\.?\s*(\d{1,2})\s*(?:de|\/)\s*(\d{1,2})\s*\)?/i;
 function parseCardInstallment(description) {
   const m = String(description || '').match(CARD_INSTALLMENT_RE);
   if (!m) return null;
@@ -14242,7 +14259,7 @@ function parseCardInstallment(description) {
   return { number, total, base };
 }
 function setCardInstallmentNumber(description, number) {
-  return String(description).replace(CARD_INSTALLMENT_RE, match => match.replace(/(parcela\s+)(\d{1,2})/i, (all, prefix, old) => prefix + String(number).padStart(old.length, '0')));
+  return String(description).replace(CARD_INSTALLMENT_RE, match => match.replace(/(parc(?:ela)?\.?\s*)(\d{1,2})/i, (all, prefix, old) => prefix + String(number).padStart(old.length, '0')));
 }
 
 // Junta tudo: linhas de todos os arquivos, duplicatas ja importadas e pares.
@@ -14268,10 +14285,12 @@ function computeGenericImport(st) {
       // Cartao de credito: a fatura traz a compra como valor positivo, entao o sinal e invertido
       // (Nubank e Inter ja tem tratamento proprio no arquivo e nao sao invertidos de novo).
       const chosenAccount = r.existingAccountId ? (AppState.financeAccounts || []).find(a => a.id === r.existingAccountId) : null;
-      r.cardSignInverted = !!(chosenAccount && chosenAccount.type === 'credit_card' && !pf.f.invertSign && !pf.f.interCard);
-      if (r.cardSignInverted) r.amount = -r.amount;
-      r.invoiceMonth = chosenAccount && chosenAccount.type === 'credit_card' && pf.f.invoiceMeta
-        ? getInvoiceMonthForDueDate(chosenAccount, pf.f.invoiceMeta.due) : null;
+      const isCardAccount = !!(chosenAccount && chosenAccount.type === 'credit_card');
+      r.cardSignInverted = isCardAccount && !pf.f.invertSign && !pf.f.interCard;
+      if (r.cardSignInverted) r.amount = pf.f.plusCredit ? (r.plusSigned ? Math.abs(r.amount) : -Math.abs(r.amount)) : -r.amount;
+      // Fatura (ciclo) pelo vencimento: o do PDF, ou o da data no nome do arquivo (ex: Nubank_2026-12-22.csv).
+      r.invoiceDueDate = isCardAccount ? (pf.f.invoiceMeta?.due || guessInvoiceDueFromFileName(pf.f.fileName, chosenAccount)) : null;
+      r.invoiceMonth = r.invoiceDueDate ? getInvoiceMonthForDueDate(chosenAccount, r.invoiceDueDate) : null;
       const csvId = choice.mode === 'existing' && choice.existingId ? 'csv_' + choice.existingId + '_' + r.key : null;
       r.isDup = (csvId && existingIds.has(csvId)) || r.legacyIds.some(id => existingIds.has(id));
       r.dupTx = r.isDup ? existingTxById.get(csvId) || r.legacyIds.map(id => existingTxById.get(id)).find(Boolean) || null : null;
@@ -14501,11 +14520,16 @@ function pdfPagesToCsvText(pages) {
 
 // Fatura de cartao (Inter): vencimento e total estao na 1a pagina.
 function detectCardInvoiceMeta(pages) {
-  const text = (pages[0] || []).map(it => it.str.trim()).join(' ').replace(/\s+/g, ' ');
-  const due = text.match(/Data de Vencimento\s+(\d{2})\/(\d{2})\/(\d{4})/i);
-  const total = text.match(/Total da sua fatura\s+R\$\s*([\d.]+,\d{2})/i);
-  if (!due || !total) return null;
-  return { due: `${due[3]}-${due[2]}-${due[1]}`, total: parseFlexibleAmount(total[1]) };
+  const text = pages.slice(0, 2).map(p => p.map(it => it.str.trim()).join(' ')).join(' ').replace(/\s+/g, ' ');
+  let due = null;
+  let m = text.match(/vencimento\D{0,12}(\d{2})\/(\d{2})\/(\d{4})/i);
+  if (m) due = `${m[3]}-${m[2]}-${m[1]}`;
+  else if ((m = text.match(/vencimento\D{0,12}(\d{1,2})\s+(?:de\s+)?([a-zç]{3})[a-zç]*\.?\s+(?:de\s+)?(\d{4})/i)) && IMPORT_MONTHS[m[2].toLowerCase()]) {
+    due = `${m[3]}-${String(IMPORT_MONTHS[m[2].toLowerCase()]).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  }
+  if (!due || !parseFlexibleDate(due)) return null;
+  const total = text.match(/(?:total\s+da\s+(?:sua\s+)?fatura|valor\s+total\s+da\s+fatura|total\s+a\s+pagar|fatura\s+atual|total\s+desta\s+fatura)\D{0,15}R\$\s*([\d.]+,\d{2})/i);
+  return { due, total: total ? parseFlexibleAmount(total[1]) : null };
 }
 
 async function pdfBufferToCsvText(buffer, outMeta) {
@@ -15332,7 +15356,11 @@ function renderGenericFileCard(st, pf, idx) {
   const cardNote = pf.rows.some(r => r.cardSignInverted)
     ? `<div style="font-size:11.5px; color:var(--text-sub); margin-bottom:6px;">💳 Cartão de crédito: os sinais foram invertidos (valor positivo no arquivo = despesa; negativo = estorno/pagamento).</div>` : '';
   let reconNote = '';
-  if (f.invoiceMeta && pf.rows.some(r => r.invoiceMonth)) {
+  const dueNoteRow = pf.rows.find(r => r.invoiceDueDate);
+  if (dueNoteRow && !f.invoiceMeta) {
+    reconNote = `<div style="font-size:11.5px; color:var(--text-sub); margin-bottom:6px;">📅 Fatura com vencimento em ${NumFmt.date(dueNoteRow.invoiceDueDate)} (data do nome do arquivo): todas as linhas vão para essa fatura.</div>`;
+  }
+  if (f.invoiceMeta && f.invoiceMeta.total != null && pf.rows.some(r => r.invoiceMonth)) {
     const sum = -pf.rows.filter(r => !r.autoIgnore).reduce((acc, r) => acc + r.amount, 0);
     const diff = Math.round((sum - f.invoiceMeta.total) * 100) / 100;
     reconNote = diff === 0
