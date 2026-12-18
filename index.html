@@ -15740,14 +15740,27 @@ function renderGenericImportConfirmation() {
       `<li>“${importEsc(rule.keyword)}” → ${importEsc(st.categoryById.get(rule.categoryId)?.name || '')}</li>`).join('')}</ul>` : ''}
   `;
   const button = document.getElementById('generic-import-confirm-btn');
-  button.disabled = plan.invalid || (!plan.transactions.length && !st.rules.length && !plan.linkedUpdates.size);
+  button.disabled = plan.invalid || (!plan.transactions.length && !st.rules.length && !plan.linkedUpdates.size && !hasImportRealBalance(st));
+}
+function setImportRealBalance(accountId, value) {
+  const st = AppState.genericImportStaging;
+  st.realBalances = st.realBalances || {};
+  st.realBalances[accountId] = value;
+  const plan = st.confirmation, button = document.getElementById('generic-import-confirm-btn');
+  if (plan && button) button.disabled = plan.invalid || (!plan.transactions.length && !st.rules.length && !plan.linkedUpdates.size && !hasImportRealBalance(st));
+}
+function hasImportRealBalance(st) {
+  return Object.values(st.realBalances || {}).some(v => parseFinanceReconcileValue(v) !== null);
 }
 
 // Saldo real informado na confirmacao: vira o saldo da conta (balanceAnchor de hoje),
 // o mesmo mecanismo da Conciliacao. Opcional.
 function getImportRealBalanceAccounts(plan) {
-  const ids = [...new Set(plan.transactions.map(tx => tx.accountId).filter(Boolean))];
-  return plan.accounts.filter(a => ids.includes(a.id) && a.type !== 'credit_card');
+  const st = AppState.genericImportStaging;
+  const ids = new Set(plan.transactions.map(tx => tx.accountId).filter(Boolean));
+  ((st && st.review && st.review.rows) || []).forEach(r => { if (r.sourceAccountId) ids.add(r.sourceAccountId); });
+  return (AppState.financeAccounts || []).concat(plan.accounts.filter(a => !(AppState.financeAccounts || []).includes(a)))
+    .filter(a => ids.has(a.id) && a.type !== 'credit_card');
 }
 function renderImportRealBalanceInputs(st, plan) {
   const accs = getImportRealBalanceAccounts(plan);
@@ -15757,14 +15770,14 @@ function renderImportRealBalanceInputs(st, plan) {
     <p style="font-size:12px; margin:0 0 6px;"><strong>Saldo real hoje (opcional)</strong> · informe o saldo do banco: o app ajusta o saldo inicial da conta para que, somando todos os lançamentos, ela feche exatamente nesse valor.</p>
     ${accs.map(a => `<label style="display:flex; gap:8px; align-items:center; font-size:12px; margin-top:4px;">${importEsc(a.name)}
       <input type="text" inputmode="decimal" placeholder="ex.: 3.582,51" value="${importEsc(st.realBalances[a.id] || '')}"
-        oninput="AppState.genericImportStaging.realBalances['${a.id}']=this.value" style="width:140px;"></label>`).join('')}
+        oninput="setImportRealBalance('${a.id}', this.value)" style="width:140px;"></label>`).join('')}
   </div>`;
 }
 
 function handleConfirmGenericImport() {
   const st = AppState.genericImportStaging;
   const plan = st?.confirmation;
-  if (st?.step !== 'confirm' || !plan || plan.invalid || (!plan.transactions.length && !st.rules.length && !plan.linkedUpdates.size)) return;
+  if (st?.step !== 'confirm' || !plan || plan.invalid || (!plan.transactions.length && !st.rules.length && !plan.linkedUpdates.size && !hasImportRealBalance(st))) return;
   const storedTransactions = localStorage.getItem('b3_finance_transactions');
   if (st.snapshot.some(([key, value]) => localStorage.getItem(key) !== value)
       || (storedTransactions && storedTransactions !== JSON.stringify(AppState.financeTransactions))) {
