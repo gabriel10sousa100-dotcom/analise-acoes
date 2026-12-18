@@ -1203,7 +1203,7 @@
           <div class="stat-card">
             <span class="stat-label">Saldo Total em Contas</span>
             <div class="stat-val" id="finance-stat-accounts-balance">R$ 0,00</div>
-            <div class="stat-meta">Contas não-cartão</div>
+            <div class="stat-meta" id="finance-stat-accounts-meta">Contas não-cartão, exceto poupança</div>
           </div>
           <div class="stat-card">
             <span class="stat-label">Receitas do Mês</span>
@@ -9188,12 +9188,16 @@ function getNetWorthSnapshot() {
   // Mesmos valores das caixas de cada conta: saldo pras contas comuns e
   // fatura atual pros cartoes (sempre subtraida).
   const accountsBalance = (AppState.financeAccounts || [])
-    .filter(a => ['checking', 'savings', 'cash'].includes(a.type) && !a.archived)
+    .filter(a => ['checking', 'cash'].includes(a.type) && !a.archived)
+    .reduce((sum, a) => sum + getFinanceAccountBalance(a.id), 0);
+  // Poupanca fica separada de "Saldo Total em Contas" (e soma no patrimonio liquido).
+  const savingsBalance = (AppState.financeAccounts || [])
+    .filter(a => a.type === 'savings' && !a.archived)
     .reduce((sum, a) => sum + getFinanceAccountBalance(a.id), 0);
   const cardDebt = (AppState.financeAccounts || [])
     .filter(a => a.type === 'credit_card' && !a.archived)
     .reduce((sum, a) => sum + Math.abs(getCardAmountDue(a.id).total), 0);
-  return { investments, stockInvestments, fixedIncomeInvestments, accountsBalance, cardDebt, total: investments + accountsBalance - cardDebt };
+  return { investments, stockInvestments, fixedIncomeInvestments, accountsBalance, savingsBalance, cardDebt, total: investments + savingsBalance + accountsBalance - cardDebt };
 }
 
 function syncAutomatedDividends() {
@@ -11004,6 +11008,7 @@ function renderFinanceKpis() {
 
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
   set('finance-stat-accounts-balance', NumFmt.money(net.accountsBalance));
+  set('finance-stat-accounts-meta', `Sem poupança · Poupança: ${NumFmt.money(net.savingsBalance)}`);
   set('finance-stat-income', NumFmt.money(summary.income));
   set('finance-stat-expense', NumFmt.money(summary.expense));
   const balEl = document.getElementById('finance-stat-month-balance');
@@ -11012,7 +11017,7 @@ function renderFinanceKpis() {
     balEl.style.color = summary.balance >= 0 ? 'var(--green)' : 'var(--red)';
   }
   set('finance-stat-networth', NumFmt.money(net.total));
-  set('finance-networth-breakdown', `Minha Carteira: ${NumFmt.money(net.stockInvestments)}${net.fixedIncomeInvestments ? ` + Investimentos: ${NumFmt.money(net.fixedIncomeInvestments)}` : ''} + Saldo Total em Contas (inclui poupança): ${NumFmt.money(net.accountsBalance)} − Cartão: ${NumFmt.money(net.cardDebt)}`);
+  set('finance-networth-breakdown', `Minha Carteira: ${NumFmt.money(net.stockInvestments)}${net.fixedIncomeInvestments ? ` + Investimentos: ${NumFmt.money(net.fixedIncomeInvestments)}` : ''} + Poupança: ${NumFmt.money(net.savingsBalance)} + Saldo Total em Contas: ${NumFmt.money(net.accountsBalance)} − Cartão: ${NumFmt.money(net.cardDebt)}`);
 
   snapshotFinanceNetWorth(net);
   renderFinanceNetWorthChart();
@@ -11030,7 +11035,7 @@ function snapshotFinanceNetWorth(net) {
   const realMonth = new Date().toISOString().slice(0, 7);
   const history = AppState.financeNetWorthHistory || [];
   const idx = history.findIndex(h => h.month === realMonth);
-  const entry = { month: realMonth, total: net.total, stockInvestments: net.stockInvestments, fixedIncomeInvestments: net.fixedIncomeInvestments, accountsBalance: net.accountsBalance, cardDebt: net.cardDebt };
+  const entry = { month: realMonth, total: net.total, stockInvestments: net.stockInvestments, fixedIncomeInvestments: net.fixedIncomeInvestments, accountsBalance: net.accountsBalance, savingsBalance: net.savingsBalance, cardDebt: net.cardDebt };
   if (idx === -1) history.push(entry);
   else history[idx] = entry;
   AppState.financeNetWorthHistory = history;
