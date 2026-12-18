@@ -15636,19 +15636,19 @@ function getGenericImportPlan(st) {
 function renderGenericImportConfirmation() {
   const st = AppState.genericImportStaging;
   const plan = getGenericImportPlan(st);
-  const others = plan.transactions.filter(tx => importNorm(st.categoryById.get(tx.categoryId)?.name) === 'outros').length;
+  const others = plan.transactions.filter(tx => !tx.projectedInstallment && importNorm(st.categoryById.get(tx.categoryId)?.name) === 'outros').length;
   const transfers = plan.transactions.filter(tx => tx.type === 'transfer').length;
   const updates = plan.counterpartIds.size;
   const totals = { income: 0, expense: 0 };
   for (const tx of plan.transactions) {
-    if (!tx.ignored && !tx.pending && (tx.type === 'income' || tx.type === 'expense')) totals[tx.type] += tx.amount;
+    if (!tx.ignored && !tx.pending && !tx.projectedInstallment && (tx.type === 'income' || tx.type === 'expense')) totals[tx.type] += tx.amount;
   }
   st.confirmation = plan;
   document.getElementById('generic-import-confirm-summary').innerHTML = `
-    <p><strong>${plan.transactions.length}</strong> ${plan.transactions.length === 1 ? 'movimentação' : 'movimentações'} para importar · <strong>${others}</strong> em Outros
+    <p><strong>${plan.transactions.length - plan.projectedCount}</strong> ${plan.transactions.length - plan.projectedCount === 1 ? 'movimentação' : 'movimentações'} para importar · <strong>${others}</strong> em Outros
       ${transfers ? ` · ${transfers} ${transfers === 1 ? 'transferência' : 'transferências'}` : ''}</p>
     <p style="font-size:12px;">Entradas <strong>${NumFmt.money(totals.income)}</strong> · Saídas <strong>${NumFmt.money(totals.expense)}</strong></p>
-    ${plan.projectedCount ? `<p style="font-size:12px;">📅 ${plan.projectedCount} parcela(s) futura(s) prevista(s) nas próximas faturas (viram a parcela real quando você importar a fatura seguinte).</p>` : ''}
+    ${plan.projectedCount ? `<p style="font-size:12px;">📅 ${plan.projectedCount} parcela(s) futura(s) prevista(s) (${NumFmt.money(plan.transactions.filter(t => t.projectedInstallment).reduce((sum, t) => sum + t.amount, 0))}), fora dos totais acima, nas próximas faturas (viram a parcela real quando você importar a fatura seguinte).</p>` : ''}
     ${plan.duplicates || plan.matched.length ? `<p style="font-size:12px; color:var(--text-muted);">Já existentes: ${plan.duplicates + plan.matched.length}.</p>` : ''}
     ${plan.linkedUpdates.size ? `<p style="font-size:12px;">🔗 ${plan.linkedUpdates.size} item(ns) da Agenda serão baixados com os dados do extrato (sem criar lançamento novo).</p>` : ''}
     ${plan.fixedPaid.length ? `<p style="font-size:12px;">📌 ${plan.fixedPaid.length} custo(s) fixo(s) serão marcados como pagos.</p>` : ''}
