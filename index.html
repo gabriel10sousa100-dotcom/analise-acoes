@@ -2622,6 +2622,11 @@
           <label id="trade-date-label" style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Data da Compra</label>
           <input type="date" class="input-field" id="trade-date" required style="width: 100%;">
         </div>
+        <div id="trade-account-wrap">
+          <label id="trade-account-label" style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Conta que pagou (Controle Financeiro)</label>
+          <select class="select-field" id="trade-account" style="width: 100%;"></select>
+          <div style="font-size: 11.5px; color: var(--text-sub); margin-top: 4px;">Opcional: lança também a saída (compra) ou entrada (venda) do dinheiro nessa conta, para o saldo bater com o banco.</div>
+        </div>
         <div>
           <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Observações / Descrição (Opcional)</label>
           <input type="text" class="input-field" id="trade-notes" placeholder="ex: Aporte mensal, Reinvestimento de dividendos..." style="width: 100%;">
@@ -10444,7 +10449,7 @@ function renderFinanceReconcile() {
       <input type="text" inputmode="decimal" class="input-field" id="finance-reconcile-input-${importEsc(a.id)}" placeholder="Saldo real no banco" style="width:150px;" oninput="updateFinanceReconcileDiff('${importEsc(a.id)}')">
       <span id="finance-reconcile-diff-${importEsc(a.id)}" style="flex:1 1 150px; font-size:12px;"></span>
       <button type="button" class="btn btn-secondary btn-sm" id="finance-reconcile-btn-${importEsc(a.id)}" style="display:none;" onclick="handleFinanceReconcileAdjust('${importEsc(a.id)}')">Ajustar saldo</button>
-    </div>`).join('') + cardsHtml;
+    </div>`).join('') + cardsHtml + renderFinanceTradesPanel(accounts);
 }
 
 function getCardReconcileMonths(cardId) {
@@ -17314,6 +17319,7 @@ function openAddTradeModal(prefillTicker = '', prefillPrice = '', editTradeId = 
     if (btnDelete) btnDelete.style.display = 'none';
   }
 
+  populateTradeAccountSelect(editTradeId);
   // Ao editar, o tipo da operacao fica travado (compra continua compra).
   if (btnBuy) btnBuy.disabled = !!editTradeId;
   if (btnSell) btnSell.disabled = !!editTradeId;
@@ -17321,6 +17327,111 @@ function openAddTradeModal(prefillTicker = '', prefillPrice = '', editTradeId = 
 
   modal.classList.add('active');
   if (tickerInput && !prefillTicker && !editTradeId) tickerInput.focus();
+}
+
+// ---- Operacoes da carteira x contas do Controle Financeiro ----
+// Uma compra/venda de acao pode ter um lancamento "investimento" ligado (trade.financeTxId) que tira/poe o
+// dinheiro na conta (ex.: Genial), assim o saldo da conta bate com o banco.
+function getTradeFinanceTx(trade) {
+  return trade && trade.financeTxId ? (AppState.financeTransactions || []).find(t => t.id === trade.financeTxId) : null;
+}
+function tradeFinanceDescription(trade) {
+  return `${isSellTrade(trade) ? 'Venda' : 'Compra'} ${trade.quantity} ${trade.symbol} a ${NumFmt.money(trade.price)}`;
+}
+function createTradeFinanceTx(trade, accountId) {
+  const tx = {
+    id: 'ftx_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
+    type: 'investment', description: tradeFinanceDescription(trade),
+    amount: Math.round(trade.quantity * trade.price * 100) / 100, date: trade.date, accountId,
+    categoryId: null, notes: '', tags: [], source: 'trade', tradeId: trade.id, importId: null, originalAccountLabel: null,
+    transferAccountId: null, investmentDirection: isSellTrade(trade) ? 'redemption' : 'contribution', goalId: null, goalDirection: null,
+    isCardPurchase: false, installmentGroupId: null, installmentNumber: null, installmentTotal: null, invoiceMonth: null,
+    fixedCostId: null, ignored: false, pending: false, splitGroupId: null
+  };
+  AppState.financeTransactions = [tx, ...(AppState.financeTransactions || [])];
+  trade.financeTxId = tx.id;
+  return tx;
+}
+function persistTradesAndFinance() {
+  localStorage.setItem('b3_user_trades', JSON.stringify(AppState.trades));
+  localStorage.setItem('b3_finance_transactions', JSON.stringify(AppState.financeTransactions));
+}
+function syncTradeFinanceLink(trade, accountId) {
+  if (!trade) return;
+  const existing = getTradeFinanceTx(trade);
+  if (existing) {
+    if (!accountId) { removeTradeFinanceTx(trade); delete trade.financeTxId; }
+    else {
+      existing.accountId = accountId; existing.date = trade.date; existing.description = tradeFinanceDescription(trade);
+      existing.amount = Math.round(trade.quantity * trade.price * 100) / 100;
+    }
+  } else if (accountId) {
+    createTradeFinanceTx(trade, accountId);
+    try { localStorage.setItem('b3_trade_default_account', accountId); } catch (e) {}
+    logFinanceChange('create', 'transacao', `${tradeFinanceDescription(trade)} lançada na conta pela carteira`);
+  }
+  persistTradesAndFinance();
+  if (typeof renderFinanceView === 'function' && AppState.activeTab === 'financeiro') renderFinanceView();
+}
+function removeTradeFinanceTx(trade) {
+  if (!trade || !trade.financeTxId) return;
+  AppState.financeTransactions = (AppState.financeTransactions || []).filter(t => t.id !== trade.financeTxId);
+  localStorage.setItem('b3_finance_transactions', JSON.stringify(AppState.financeTransactions));
+}
+function populateTradeAccountSelect(editTradeId) {
+  const sel = document.getElementById('trade-account');
+  if (!sel) return;
+  const accounts = (AppState.financeAccounts || []).filter(a => !a.archived && a.type !== 'credit_card');
+  const wrap = document.getElementById('trade-account-wrap');
+  if (wrap) wrap.style.display = accounts.length ? '' : 'none';
+  const trade = editTradeId ? (AppState.trades || []).find(t => t.id === editTradeId) : null;
+  const linked = getTradeFinanceTx(trade);
+  const def = linked ? linked.accountId : (editTradeId ? '' : (localStorage.getItem('b3_trade_default_account') || ''));
+  sel.innerHTML = '<option value="">Não lançar em conta</option>' + accounts.map(a =>
+    `<option value="${importEsc(a.id)}" ${a.id === def ? 'selected' : ''}>${importEsc((a.icon || '🏦') + ' ' + a.name)}</option>`).join('');
+}
+
+function getTradesWithoutFinance() {
+  return (AppState.trades || []).filter(t => !t.financeSkip && !getTradeFinanceTx(t))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+}
+function renderFinanceTradesPanel(accounts) {
+  const trades = getTradesWithoutFinance();
+  if (!trades.length || !accounts.length) return '';
+  const def = localStorage.getItem('b3_trade_default_account') || '';
+  return `
+    <div style="font-size:12px; font-weight:700; color:var(--text-sub); margin:16px 0 2px;">📈 Compras e vendas da carteira que ainda não saíram de uma conta</div>
+    <div style="font-size:11.5px; color:var(--text-sub); margin-bottom:6px;">Marque as que ainda não foram descontadas do saldo (ex.: compra recente de ações). Compras antigas, de antes do saldo inicial da conta, já estão dentro dele: deixe desmarcadas ou use "Já refletida".</div>
+    <div style="max-height:220px; overflow:auto; border:1px solid rgba(0,0,0,0.08); border-radius:8px; padding:4px 8px;">
+    ${trades.map(t => `<label style="display:flex; gap:8px; align-items:center; padding:4px 0; font-size:12.5px;">
+        <input type="checkbox" class="finance-trade-pick" value="${importEsc(t.id)}">
+        <span style="width:84px;">${NumFmt.date(t.date)}</span>
+        <span style="flex:1;">${isSellTrade(t) ? '🔴 Venda' : '🟢 Compra'} ${importEsc(String(t.quantity))} ${importEsc(t.symbol)} a ${NumFmt.money(t.price)}</span>
+        <strong class="text-mono">${NumFmt.money(t.quantity * t.price)}</strong></label>`).join('')}
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px;">
+      <select class="select-field" id="finance-trade-account" style="width:200px; font-size:12px;">
+        ${accounts.map(a => `<option value="${importEsc(a.id)}" ${a.id === def ? 'selected' : ''}>${importEsc((a.icon || '🏦') + ' ' + a.name)}</option>`).join('')}
+      </select>
+      <button type="button" class="btn btn-primary btn-sm" onclick="applyFinanceTradePicks('link')">Lançar selecionadas na conta</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="applyFinanceTradePicks('skip')">Já refletida (ocultar)</button>
+    </div>`;
+}
+function applyFinanceTradePicks(mode) {
+  const ids = [...document.querySelectorAll('.finance-trade-pick:checked')].map(el => el.value);
+  if (!ids.length) { showToast('Marque ao menos uma operação.', 'info'); return; }
+  const accountId = document.getElementById('finance-trade-account')?.value || '';
+  if (mode === 'link' && !accountId) return;
+  const picked = (AppState.trades || []).filter(t => ids.includes(t.id));
+  picked.forEach(t => { if (mode === 'skip') t.financeSkip = true; else createTradeFinanceTx(t, accountId); });
+  if (mode === 'link') {
+    try { localStorage.setItem('b3_trade_default_account', accountId); } catch (e) {}
+    const acc = (AppState.financeAccounts || []).find(a => a.id === accountId);
+    logFinanceChange('create', 'transacao', `${picked.length} operação(ões) da carteira lançadas na conta "${acc ? acc.name : ''}"`);
+  }
+  persistTradesAndFinance();
+  renderFinanceView();
+  showToast(mode === 'link' ? `${picked.length} operação(ões) lançadas na conta.` : `${picked.length} operação(ões) marcadas como já refletidas.`, 'success');
 }
 
 function closeTradeModal() {
@@ -17359,6 +17470,7 @@ function handleSaveTrade(e) {
   }
 
   AppState.trades = candidate;
+  syncTradeFinanceLink(editId ? candidate.find(t => t.id === editId) : candidate[0], document.getElementById('trade-account')?.value || '');
   if (editId) {
     showToast(`${isSell ? 'Venda' : 'Compra'} de ${ticker} atualizada com sucesso!`, 'success');
   } else if (isSell) {
@@ -17395,6 +17507,7 @@ function deleteTrade(tradeId) {
   if (confirm(`Deseja realmente excluir ${opName} de ${trade.quantity} ${trade.symbol} de ${NumFmt.date(trade.date)}?`)) {
     AppState.trades = AppState.trades.filter(t => t.id !== tradeId);
     localStorage.setItem('b3_user_trades', JSON.stringify(AppState.trades));
+    removeTradeFinanceTx(trade);
     // Remove automated dividends tied to this trade
     AppState.portfolioDividends = AppState.portfolioDividends.filter(d => !d.id.startsWith(`auto_${tradeId}_`));
     localStorage.setItem('b3_portfolio_dividends', JSON.stringify(AppState.portfolioDividends));
@@ -17408,6 +17521,7 @@ function deleteTrade(tradeId) {
 function removePortfolioPosition(ticker) {
   const sym = ticker.toUpperCase();
   if (confirm(`Deseja realmente remover TODOS os aportes de ${sym} da sua carteira?`)) {
+    AppState.trades.filter(t => t.symbol.toUpperCase() === sym).forEach(removeTradeFinanceTx);
     AppState.trades = AppState.trades.filter(t => t.symbol.toUpperCase() !== sym);
     localStorage.setItem('b3_user_trades', JSON.stringify(AppState.trades));
     // Remove auto-dividends for this symbol
