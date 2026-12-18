@@ -15640,6 +15640,9 @@ function renderGenericImportConfirmation() {
   const transfers = plan.transactions.filter(tx => tx.type === 'transfer').length;
   const updates = plan.counterpartIds.size;
   const totals = { income: 0, expense: 0 };
+  const confirmedProjected = [...plan.linkedUpdates.values()].filter(p => p.projectedInstallment === false);
+  const confirmedProjectedTotal = confirmedProjected.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const agendaLinks = plan.linkedUpdates.size - confirmedProjected.length;
   for (const tx of plan.transactions) {
     if (!tx.ignored && !tx.pending && !tx.projectedInstallment && (tx.type === 'income' || tx.type === 'expense')) totals[tx.type] += tx.amount;
   }
@@ -15650,7 +15653,8 @@ function renderGenericImportConfirmation() {
     <p style="font-size:12px;">Entradas <strong>${NumFmt.money(totals.income)}</strong> · Saídas <strong>${NumFmt.money(totals.expense)}</strong></p>
     ${plan.projectedCount ? `<p style="font-size:12px;">📅 ${plan.projectedCount} parcela(s) futura(s) prevista(s) (${NumFmt.money(plan.transactions.filter(t => t.projectedInstallment).reduce((sum, t) => sum + t.amount, 0))}), fora dos totais acima, nas próximas faturas (viram a parcela real quando você importar a fatura seguinte).</p>` : ''}
     ${plan.duplicates || plan.matched.length ? `<p style="font-size:12px; color:var(--text-muted);">Já existentes: ${plan.duplicates + plan.matched.length}.</p>` : ''}
-    ${plan.linkedUpdates.size ? `<p style="font-size:12px;">🔗 ${plan.linkedUpdates.size} item(ns) da Agenda serão baixados com os dados do extrato (sem criar lançamento novo).</p>` : ''}
+    ${confirmedProjected.length ? `<p style="font-size:12px;">✔️ ${confirmedProjected.length} parcela(s) prevista(s) na importação anterior (${NumFmt.money(confirmedProjectedTotal)}) viram parcelas reais com os dados desta fatura. Elas já estavam lançadas e contam no total da fatura (Saídas acima + ${NumFmt.money(confirmedProjectedTotal)} − Entradas).</p>` : ''}
+    ${agendaLinks ? `<p style="font-size:12px;">🔗 ${agendaLinks} item(ns) da Agenda serão baixados com os dados do extrato (sem criar lançamento novo).</p>` : ''}
     ${plan.fixedPaid.length ? `<p style="font-size:12px;">📌 ${plan.fixedPaid.length} custo(s) fixo(s) serão marcados como pagos.</p>` : ''}
     ${updates ? `<p style="font-size:12px;">${updates} movimentações existentes serão marcadas como ignoradas para evitar duplicar transferências.</p>` : ''}
     ${plan.invalid ? '<p style="color:var(--red);">Confira a conta de origem e destino das movimentações antes de importar.</p>' : ''}
