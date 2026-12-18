@@ -14249,6 +14249,8 @@ function setCardInstallmentNumber(description, number) {
 function computeGenericImport(st) {
   const existingIds = new Set((AppState.financeTransactions || []).flatMap(tx =>
     [tx.importId, ...(tx.importRowIds || [])].filter(Boolean)));
+  const existingTxById = new Map();
+  (AppState.financeTransactions || []).forEach(tx => [tx.importId, ...(tx.importRowIds || [])].filter(Boolean).forEach(id => existingTxById.set(id, tx)));
   const perFile = st.files.map(f => {
     const { rows, skipped } = buildFileRows(f);
     const keys = [...new Set(rows.map(r => r.accKey))];
@@ -14272,6 +14274,7 @@ function computeGenericImport(st) {
         ? getInvoiceMonthForDueDate(chosenAccount, pf.f.invoiceMeta.due) : null;
       const csvId = choice.mode === 'existing' && choice.existingId ? 'csv_' + choice.existingId + '_' + r.key : null;
       r.isDup = (csvId && existingIds.has(csvId)) || r.legacyIds.some(id => existingIds.has(id));
+      r.dupTx = r.isDup ? existingTxById.get(csvId) || r.legacyIds.map(id => existingTxById.get(id)).find(Boolean) || null : null;
       all.push(r);
     });
   });
@@ -14964,7 +14967,9 @@ function refreshGenericImportReview(message = '') {
   const rows = comp.all.map(row => {
     const pair = outgoing.get(row.id);
     const investment = st.markInvestments && classifyInvestmentRow(row).isInvestment;
-    const locked = row.isDup ? 'Já importada' : incoming.has(row.id) ? 'Entrada da transferência vinculada' : '';
+    const dupAccount = row.dupTx ? (AppState.financeAccounts || []).find(a => a.id === row.dupTx.accountId) : null;
+    const locked = row.isDup ? (row.dupTx
+      ? `Já importada (no app: ${NumFmt.date(row.dupTx.date)} · ${dupAccount ? dupAccount.name : 'conta removida'}${row.dupTx.ignored ? ' · ignorado' : ''}${row.dupTx.projectedInstallment ? ' · parcela prevista' : ''})` : 'Já importada') : incoming.has(row.id) ? 'Entrada da transferência vinculada' : '';
     return {
       ...row, pair, locked, counterpart: counterparts.get(row.id),
       type: pair ? 'transfer' : investment ? 'investment' : row.amount < 0 ? 'expense' : 'income',
