@@ -14541,11 +14541,45 @@ function assignPdfCellToColumn(cell, cols) {
 }
 
 // Converte as paginas extraidas em texto CSV (delimitador ";").
+// Alguns extratos em PDF (Genial) mostram saidas em vermelho, mas o sinal "-" nao esta na camada de texto:
+// todos os valores chegam positivos. Se o extrato tem coluna de saldo corrente, o sinal vem da variacao do
+// saldo (valor = saldo atual - saldo anterior; o primeiro usa o "Saldo Inicial"). So mexe quando nenhum
+// valor traz sinal e a conta fecha com o saldo.
+function inferPdfSignsFromBalance(pages, headerCols, lines, dataRows, q) {
+  if (!headerCols) return;
+  const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const names = headerCols.map(c => norm(c.text));
+  const vi = names.findIndex(n => n === 'valor'), si = names.findIndex(n => n === 'saldo');
+  if (vi < 0 || si < 0) return;
+  const num0 = t => { const m = String(t || '').match(/(\d{1,3}(?:\.\d{3})*,\d{2})/); return m ? 1 : 0; };
+  dataRows = dataRows.filter(r => num0(r.cells[vi]) && num0(r.cells[si])); // ignora rodape/"Saldo Final"
+  if (dataRows.length < 2) return;
+  if (dataRows.some(r => /[-\u00AD\u2212\u2013(]/.test(r.cells[vi]) || /\bD\b/.test(r.cells[vi]))) return;
+  const num = t => { const m = String(t || '').match(/(\d{1,3}(?:\.\d{3})*,\d{2})/); return m ? parseFloat(m[1].replace(/\./g, '').replace(',', '.')) : null; };
+  const text = pages.map(p => p.map(it => it.str.trim()).join(' ')).join(' ');
+  const open = text.match(/saldo\s+inicial\D{0,12}(\d{1,3}(?:\.\d{3})*,\d{2})/i);
+  let prev = open ? num(open[1]) : null;
+  const signs = [];
+  for (const r of dataRows) {
+    const v = num(r.cells[vi]), sd = num(r.cells[si]);
+    if (v === null || sd === null) return;
+    if (prev === null) { prev = sd - v; }
+    const d = Math.round((sd - prev) * 100) / 100;
+    if (Math.abs(Math.abs(d) - v) > 0.011) return; // nao fecha: nao arrisca
+    signs.push(d < 0 ? -1 : 1);
+    prev = sd;
+  }
+  dataRows.forEach((r, i) => {
+    if (signs[i] < 0) { const cells = r.cells.slice(); cells[vi] = '-' + cells[vi]; lines[r.idx] = cells.map(c => q(c)).join(';'); }
+  });
+}
+
 function pdfPagesToCsvText(pages) {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const lines = [];
   let headerCols = null;
   const looseRows = [];
+  const dataRows = [];
 
   pages.forEach(items => {
     groupPdfRows(items).forEach(r => {
@@ -14558,9 +14592,11 @@ function pdfPagesToCsvText(pages) {
       const out = headerCols.map(() => []);
       cells.forEach(c => out[assignPdfCellToColumn(c, headerCols)].push(c.text));
       if (out.every(parts => !parts.length)) return;
+      dataRows.push({ idx: lines.length, cells: out.map(parts => parts.join(' ')) });
       lines.push(out.map(parts => q(parts.join(' '))).join(';'));
     });
   });
+  inferPdfSignsFromBalance(pages, headerCols, lines, dataRows, q);
 
   // Sem cabecalho reconhecido: uma linha por linha do PDF, celulas separadas por vao.
   if (!headerCols) looseRows.forEach(cells => lines.push(cells.map(c => q(c.text)).join(';')));
