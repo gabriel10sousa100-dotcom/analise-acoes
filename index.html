@@ -11602,6 +11602,7 @@ function renderFinanceCardsSection() {
           <div style="display:flex; align-items:center; gap:10px;">
             <span style="font-size:11px; color:var(--text-sub);">Fecha dia ${card.closingDay} · Vence dia ${card.dueDay}</span>
             <button class="btn btn-secondary btn-sm" onclick="openFinanceInvoiceModal('${card.id}')">👁️ Ver Fatura</button>
+            <button class="btn btn-secondary btn-sm" style="color:var(--red);" title="Exclui todos os lançamentos deste cartão (para importar as faturas de novo)" onclick="clearCardTransactions('${card.id}')">🗑️ Limpar lançamentos</button>
           </div>
         </div>
         <div class="grid grid-4">
@@ -12960,6 +12961,23 @@ function handleDeleteFinanceTransaction(id) {
   logFinanceChange('delete', 'transacao', `Lançamento "${tx.description}" (${NumFmt.money(tx.amount)}) excluído`);
   renderFinanceView();
   showToast('Lançamento excluído.', 'info');
+}
+
+// Exclui TODOS os lancamentos de um cartao (ex: para reimportar as faturas).
+// Pagamentos de fatura feitos pela conta corrente (transferencias) nao sao tocados.
+function clearCardTransactions(cardId) {
+  const card = (AppState.financeAccounts || []).find(a => a.id === cardId);
+  if (!card) return;
+  const txs = (AppState.financeTransactions || []).filter(t => t.accountId === cardId);
+  if (!txs.length) { showToast('Este cartão não tem lançamentos.', 'info'); return; }
+  const total = txs.reduce((sum, t) => sum + (t.type === 'income' ? -1 : 1) * (Number(t.amount) || 0), 0);
+  const months = [...new Set(txs.map(t => t.invoiceMonth).filter(Boolean))].sort();
+  if (!confirm(`Excluir TODOS os ${txs.length} lançamentos do cartão "${card.name}" (soma R$ ${total.toFixed(2).replace('.', ',')}, faturas ${months[0] || '—'} a ${months[months.length - 1] || '—'})?\n\nIsso não pode ser desfeito. Os pagamentos de fatura feitos pela conta corrente não são apagados.`)) return;
+  AppState.financeTransactions = AppState.financeTransactions.filter(t => t.accountId !== cardId);
+  localStorage.setItem('b3_finance_transactions', JSON.stringify(AppState.financeTransactions));
+  logFinanceChange('delete', 'transacao', `${txs.length} lançamentos do cartão "${card.name}" excluídos de uma vez`);
+  renderFinanceView();
+  showToast(`${txs.length} lançamentos do cartão excluídos.`, 'info');
 }
 
 function handleDeleteFinanceInstallmentGroup(groupId) {
