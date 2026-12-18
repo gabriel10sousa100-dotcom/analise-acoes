@@ -15754,7 +15754,7 @@ function renderImportRealBalanceInputs(st, plan) {
   if (!accs.length) return '';
   st.realBalances = st.realBalances || {};
   return `<div style="margin-top:12px; padding:10px; border:1px solid var(--border); border-radius:8px;">
-    <p style="font-size:12px; margin:0 0 6px;"><strong>Saldo real hoje (opcional)</strong> · informe o saldo que aparece no banco para a conta ficar igual a ele depois de importar.</p>
+    <p style="font-size:12px; margin:0 0 6px;"><strong>Saldo real hoje (opcional)</strong> · informe o saldo do banco: o app ajusta o saldo inicial da conta para que, somando todos os lançamentos, ela feche exatamente nesse valor.</p>
     ${accs.map(a => `<label style="display:flex; gap:8px; align-items:center; font-size:12px; margin-top:4px;">${importEsc(a.name)}
       <input type="text" inputmode="decimal" placeholder="ex.: 3.582,51" value="${importEsc(st.realBalances[a.id] || '')}"
         oninput="AppState.genericImportStaging.realBalances['${a.id}']=this.value" style="width:140px;"></label>`).join('')}
@@ -15772,10 +15772,7 @@ function handleConfirmGenericImport() {
     return;
   }
   const values = {
-    b3_finance_accounts: plan.accounts.map(a => {
-      const real = parseFinanceReconcileValue((st.realBalances || {})[a.id] || '');
-      return real === null || a.type === 'credit_card' ? a : { ...a, balanceAnchor: { date: getLocalTodayStr(), amount: real, at: Date.now() } };
-    }),
+    b3_finance_accounts: plan.accounts,
     b3_finance_categories: plan.categories,
     b3_finance_transactions: [...plan.transactions, ...AppState.financeTransactions.map(tx =>
       plan.linkedUpdates.has(tx.id) ? { ...tx, ...plan.linkedUpdates.get(tx.id) }
@@ -15808,6 +15805,18 @@ function handleConfirmGenericImport() {
   AppState.financeTransactions = values.b3_finance_transactions;
   AppState.financeFixedCosts = values.b3_finance_fixed_costs;
   AppState.financeCategoryRules = values.b3_finance_category_rules;
+  // Saldo real informado: acerta o saldo inicial da conta para que (saldo inicial + todos os
+  // lancamentos, ja com os importados) feche exatamente no valor do banco. Sem ancora.
+  getImportRealBalanceAccounts(plan).forEach(a => {
+    const real = parseFinanceReconcileValue((st.realBalances || {})[a.id] || '');
+    const acc = AppState.financeAccounts.find(x => x.id === a.id);
+    if (real === null || !acc) return;
+    delete acc.balanceAnchor;
+    acc.initialBalance = 0;
+    acc.initialBalance = Math.round((real - getFinanceAccountBalance(acc.id)) * 100) / 100;
+    logFinanceChange('update', 'conta', `Importação: saldo inicial de "${acc.name}" ajustado para ${NumFmt.money(acc.initialBalance)} para fechar em ${NumFmt.money(real)}.`);
+  });
+  if (Object.keys(st.realBalances || {}).length) localStorage.setItem('b3_finance_accounts', JSON.stringify(AppState.financeAccounts));
   const total = plan.transactions.length;
   if (plan.linkedUpdates.size) logFinanceChange('import', 'transacao', `${plan.linkedUpdates.size} item(ns) da Agenda baixados pelo extrato.`);
   if (plan.fixedPaid.length) logFinanceChange('import', 'custo_fixo', `${plan.fixedPaid.length} custo(s) fixo(s) marcados como pagos pelo extrato.`);
