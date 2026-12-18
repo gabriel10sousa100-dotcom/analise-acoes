@@ -3527,6 +3527,9 @@
           <label style="font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase;">Sobre qual carteira
             <select class="select-field" id="target-pct-base" style="width: 100%; margin-top: 5px; height: 38px;" onchange="runTargetPctCalc()"></select>
           </label>
+          <label style="font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase;">Aporte total previsto (R$)
+            <input type="number" class="input-field" id="target-pct-planned" min="0" step="10" placeholder="opcional: ex. 1000" style="width: 100%; margin-top: 5px;" oninput="runTargetPctCalc()">
+          </label>
           <label style="font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase;">Preço de compra (R$)
             <input type="number" class="input-field" id="target-pct-price" min="0" step="0.01" placeholder="vazio = cotação atual" style="width: 100%; margin-top: 5px;" oninput="runTargetPctCalc()">
           </label>
@@ -9177,7 +9180,7 @@ function getPortfolioMarketValue() {
 // lancamentos tipo Investimento - definido direto no codigo a pedido do
 // usuario (sem UI de edicao, sem lancamento fake so pra bater o numero).
 // Pra mudar, e so trocar esse valor quando o usuario pedir um novo numero.
-const FINANCE_INVESTMENT_MANUAL_VALUE = 2500;
+const FINANCE_INVESTMENT_MANUAL_VALUE = 0; // era 2500 digitado no codigo; a poupanca ja entra em Saldo Total em Contas (evita contar duas vezes)
 function getNetWorthSnapshot() {
   const stockInvestments = getPortfolioMarketValue();
   const fixedIncomeInvestments = FINANCE_INVESTMENT_MANUAL_VALUE;
@@ -10410,7 +10413,26 @@ function renderFinanceReconcile() {
   const box = document.getElementById('finance-reconcile-container');
   if (!box) return;
   const accounts = (AppState.financeAccounts || []).filter(a => !a.archived && a.type !== 'credit_card');
-  if (!accounts.length) { box.innerHTML = `<div class="state-box"><div class="state-title">Nenhuma conta para conciliar</div></div>`; return; }
+  const cards = (AppState.financeAccounts || []).filter(a => !a.archived && a.type === 'credit_card');
+  if (!accounts.length && !cards.length) { box.innerHTML = `<div class="state-box"><div class="state-title">Nenhuma conta para conciliar</div></div>`; return; }
+  const cardsHtml = cards.length ? `
+    <div style="font-size:12px; font-weight:700; color:var(--text-sub); margin:14px 0 2px;">💳 Faturas dos cartões (compare com o valor da fatura no app do banco)</div>` + cards.map(card => {
+    const months = getCardReconcileMonths(card.id);
+    const current = getCardCurrentOpenCycle(card.id);
+    const defaultMonth = months.includes(addMonthsToYYYYMM(current, -1)) ? addMonthsToYYYYMM(current, -1) : current;
+    const id = importEsc(card.id);
+    return `
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 0; border-top:1px solid rgba(0,0,0,0.06); font-size:12.5px;">
+      <span style="flex:1 1 130px;">${importEsc((card.icon || '💳') + ' ' + card.name)}</span>
+      <select class="select-field" id="finance-reconcile-card-month-${id}" style="width:150px; font-size:12px;" onchange="updateFinanceReconcileCardDiff('${id}')">
+        ${months.map(m => `<option value="${m}" ${m === defaultMonth ? 'selected' : ''}>Fatura ${m}${m === current ? ' (aberta)' : ''}</option>`).join('')}
+      </select>
+      <span style="flex:1 1 130px;">No app: <strong class="text-mono" id="finance-reconcile-card-app-${id}">${NumFmt.money(getCardInvoiceForCycle(card.id, defaultMonth).total)}</strong></span>
+      <input type="text" inputmode="decimal" class="input-field" id="finance-reconcile-card-input-${id}" placeholder="Valor da fatura no banco" style="width:170px;" oninput="updateFinanceReconcileCardDiff('${id}')">
+      <span id="finance-reconcile-card-diff-${id}" style="flex:1 1 150px; font-size:12px;"></span>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="openFinanceInvoiceModal('${id}', document.getElementById('finance-reconcile-card-month-${id}').value)">👁️ Ver fatura</button>
+    </div>`;
+  }).join('') : '';
   box.innerHTML = accounts.map(a => `
     <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 0; border-top:1px solid rgba(0,0,0,0.06); font-size:12.5px;">
       <span style="flex:1 1 150px;">${importEsc((a.icon || '🏦') + ' ' + a.name)}</span>
@@ -10418,7 +10440,29 @@ function renderFinanceReconcile() {
       <input type="text" inputmode="decimal" class="input-field" id="finance-reconcile-input-${importEsc(a.id)}" placeholder="Saldo real no banco" style="width:150px;" oninput="updateFinanceReconcileDiff('${importEsc(a.id)}')">
       <span id="finance-reconcile-diff-${importEsc(a.id)}" style="flex:1 1 150px; font-size:12px;"></span>
       <button type="button" class="btn btn-secondary btn-sm" id="finance-reconcile-btn-${importEsc(a.id)}" style="display:none;" onclick="handleFinanceReconcileAdjust('${importEsc(a.id)}')">Ajustar saldo</button>
-    </div>`).join('');
+    </div>`).join('') + cardsHtml;
+}
+
+function getCardReconcileMonths(cardId) {
+  const months = new Set((AppState.financeTransactions || []).filter(t => t.accountId === cardId && t.invoiceMonth).map(t => t.invoiceMonth));
+  const current = getCardCurrentOpenCycle(cardId);
+  if (current) { months.add(current); months.add(addMonthsToYYYYMM(current, -1)); }
+  return [...months].sort().reverse();
+}
+
+function updateFinanceReconcileCardDiff(cardId) {
+  const sel = document.getElementById('finance-reconcile-card-month-' + cardId);
+  const appEl = document.getElementById('finance-reconcile-card-app-' + cardId);
+  const input = document.getElementById('finance-reconcile-card-input-' + cardId);
+  const out = document.getElementById('finance-reconcile-card-diff-' + cardId);
+  if (!sel || !appEl || !input || !out) return;
+  const app = getCardInvoiceForCycle(cardId, sel.value).total;
+  appEl.textContent = NumFmt.money(app);
+  const real = parseFinanceReconcileValue(input.value);
+  if (real === null) { out.textContent = ''; return; }
+  const diff = real - app;
+  if (Math.abs(diff) < 0.005) { out.innerHTML = '<span style="color:var(--green);">✅ Confere com a fatura do banco</span>'; return; }
+  out.innerHTML = `<span style="color:var(--red);">Diferença: ${diff > 0 ? '+' : ''}${NumFmt.money(diff)}</span> <span style="color:var(--text-sub);">(${diff > 0 ? 'falta lançar compra no app' : 'sobra lançamento no app ou falta lançar um crédito'})</span>`;
 }
 
 function parseFinanceReconcileValue(raw) {
@@ -10968,7 +11012,7 @@ function renderFinanceKpis() {
     balEl.style.color = summary.balance >= 0 ? 'var(--green)' : 'var(--red)';
   }
   set('finance-stat-networth', NumFmt.money(net.total));
-  set('finance-networth-breakdown', `Minha Carteira: ${NumFmt.money(net.stockInvestments)} + Investimentos: ${NumFmt.money(net.fixedIncomeInvestments)} + Saldo Total em Contas: ${NumFmt.money(net.accountsBalance)} − Cartão: ${NumFmt.money(net.cardDebt)}`);
+  set('finance-networth-breakdown', `Minha Carteira: ${NumFmt.money(net.stockInvestments)}${net.fixedIncomeInvestments ? ` + Investimentos: ${NumFmt.money(net.fixedIncomeInvestments)}` : ''} + Saldo Total em Contas (inclui poupança): ${NumFmt.money(net.accountsBalance)} − Cartão: ${NumFmt.money(net.cardDebt)}`);
 
   snapshotFinanceNetWorth(net);
   renderFinanceNetWorthChart();
@@ -15827,7 +15871,7 @@ function initTargetPctCalc() {
 // Quanto comprar de um ativo para ele chegar a t% de uma carteira (base).
 // B = t * V_outros / (1 - t) - P, onde V_outros = valor da base sem o ativo
 // e P = valor atual do ativo (a compra tambem aumenta a carteira).
-function computeTargetPct(symbol, targetPct, baseKey, buyPrice) {
+function computeTargetPct(symbol, targetPct, baseKey, buyPrice, plannedAporte) {
   const t = targetPct / 100;
   const positions = getConsolidatedPortfolio();
   const inBase = pos => {
@@ -15849,7 +15893,19 @@ function computeTargetPct(symbol, targetPct, baseKey, buyPrice) {
   const cost = shares * price;
   const finalValue = currentValue + cost;
   const finalTotal = othersValue + finalValue;
-  return { price, usedQuote: !(buyPrice > 0), othersValue, currentValue, currentPct, needed, shares, cost, finalPct: finalTotal > 0 ? finalValue / finalTotal * 100 : 0, finalTotal, ownQty: own ? own.quantity : 0, basePositions: base.length };
+  // Forma 2: a carteira vai chegar a (carteira atual + aporte total previsto); o ativo deve ter t% desse total.
+  const planned = Number(plannedAporte) > 0 ? Number(plannedAporte) : 0;
+  let plan = null;
+  if (planned > 0) {
+    const baseTotal = othersValue + currentValue;
+    const totalAfter = baseTotal + planned;
+    const need = t * totalAfter - currentValue;
+    const sh = need > 0 && price > 0 ? Math.ceil(need / price - 1e-9) : 0;
+    const planCost = sh * price;
+    plan = { planned, baseTotal, totalAfter, need, shares: sh, cost: planCost, leftover: planned - planCost,
+      exceeds: planCost > planned + 1e-6, finalPct: totalAfter > 0 ? (currentValue + planCost) / totalAfter * 100 : 0 };
+  }
+  return { plan, price, usedQuote: !(buyPrice > 0), othersValue, currentValue, currentPct, needed, shares, cost, finalPct: finalTotal > 0 ? finalValue / finalTotal * 100 : 0, finalTotal, ownQty: own ? own.quantity : 0, basePositions: base.length };
 }
 
 function runTargetPctCalc() {
@@ -15862,7 +15918,8 @@ function runTargetPctCalc() {
   const msg = text => { box.innerHTML = `<div style="font-size:12.5px; color:var(--text-sub);">${text}</div>`; };
   if (!symbol) return msg('Informe o ativo e o percentual desejado.');
   if (!(pct > 0 && pct < 100)) return msg('O percentual deve estar entre 0 e 100.');
-  const r = computeTargetPct(symbol, pct, baseKey, buyPrice);
+  const plannedAporte = parseFloat(document.getElementById('target-pct-planned')?.value);
+  const r = computeTargetPct(symbol, pct, baseKey, buyPrice, plannedAporte);
   if (!(r.price > 0)) return msg(`Sem cotação para ${importEsc(symbol)}. Informe o preço de compra.`);
   if (r.basePositions === 0 && r.currentValue === 0) return msg('A carteira escolhida não tem posições para calcular.');
   const row = (label, val, strong) => `<div style="display:flex; justify-content:space-between; gap:12px; padding:3px 0;"><span style="color:var(--text-sub);">${label}</span><span class="text-mono" ${strong ? 'style="font-weight:800; color:var(--green);"' : ''}>${val}</span></div>`;
@@ -15874,7 +15931,24 @@ function runTargetPctCalc() {
     head = `<div style="font-weight:800; font-size:14px; color:var(--green); margin-bottom:6px;">Comprar ${r.shares} ${r.shares === 1 ? 'unidade' : 'unidades'} de ${importEsc(symbol)} (${NumFmt.money(r.cost)})</div>`;
   }
   const action = r.shares > 0 ? `<button class="btn btn-success btn-sm" style="margin-top:8px;" onclick="applyRebalanceTrade('${importEsc(symbol)}', ${r.price}, ${r.shares})">➕ Lançar Compra</button>` : '';
+  let planHtml = '';
+  if (r.plan) {
+    const p = r.plan;
+    const planHead = p.need <= 0
+      ? `<div style="font-weight:700; color:var(--yellow); margin-bottom:6px;">${importEsc(symbol)} já passa de ${NumFmt.num(pct, 1)}% da carteira de ${NumFmt.money(p.totalAfter)}. Nada a comprar.</div>`
+      : `<div style="font-weight:800; font-size:14px; color:${p.exceeds ? 'var(--red)' : 'var(--green)'}; margin-bottom:6px;">Comprar ${p.shares} ${p.shares === 1 ? 'unidade' : 'unidades'} de ${importEsc(symbol)} (${NumFmt.money(p.cost)})</div>`;
+    planHtml = `<div style="background:rgba(0,0,0,0.035); border:1px solid var(--border); border-radius:var(--radius-md); padding:12px 16px; font-size:12.5px; margin-top:10px;">
+      <div style="font-weight:700; margin-bottom:6px;">Forma 2 · sobre a carteira com o aporte total (${NumFmt.money(p.baseTotal)} + ${NumFmt.money(p.planned)} = ${NumFmt.money(p.totalAfter)})</div>
+      ${planHead}
+      ${row(`Meta: ${NumFmt.num(pct, 1)}% de ${NumFmt.money(p.totalAfter)}`, NumFmt.money(pct / 100 * p.totalAfter))}
+      ${p.shares > 0 ? row(`${importEsc(symbol)} depois da compra`, `${NumFmt.num(p.finalPct, 2)}% de ${NumFmt.money(p.totalAfter)}`, true) : ''}
+      ${p.shares > 0 ? row('Sobra do aporte para os outros ativos', NumFmt.money(p.leftover)) : ''}
+      ${p.exceeds ? '<div style="color:var(--red); font-size:11.5px;">⚠️ Esta compra é maior que o aporte previsto: aumente o aporte ou reduza o percentual.</div>' : ''}
+      ${p.shares > 0 ? `<button class="btn btn-success btn-sm" style="margin-top:8px;" onclick="applyRebalanceTrade('${importEsc(symbol)}', ${r.price}, ${p.shares})">➕ Lançar Compra (forma 2)</button>` : ''}
+    </div>`;
+  }
   box.innerHTML = `<div style="background:rgba(0,0,0,0.035); border:1px solid var(--border); border-radius:var(--radius-md); padding:12px 16px; font-size:12.5px;">
+    ${r.plan ? '<div style="font-weight:700; margin-bottom:6px;">Forma 1 · sobre a carteira atual (só esta compra aumenta a carteira)</div>' : ''}
     ${head}
     ${row(`O que você já tem de ${importEsc(symbol)} (${NumFmt.num(r.ownQty, 0)} un. × cotação)`, `${NumFmt.money(r.currentValue)} (${NumFmt.num(r.currentPct, 1)}% da carteira escolhida)`)}
     ${row('Resto da carteira escolhida (sem ' + importEsc(symbol) + ')', NumFmt.money(r.othersValue))}
@@ -15884,7 +15958,7 @@ function runTargetPctCalc() {
     ${r.shares > 0 ? row(`${importEsc(symbol)} depois da compra`, `${NumFmt.num(r.finalPct, 2)}%`, true) : ''}
     <div style="font-size:11px; color:var(--text-dim); margin-top:6px;">A compra também aumenta a carteira, por isso o cálculo considera o novo total. As cotas são arredondadas para cima, para atingir ao menos a meta. As posições atuais usam a cotação de mercado; as novas cotas usam o preço de compra.</div>
     ${action}
-  </div>`;
+  </div>${planHtml}`;
 }
 
 function closeSmartRebalanceModal() {
