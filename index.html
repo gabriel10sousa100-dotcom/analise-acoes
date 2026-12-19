@@ -2611,16 +2611,22 @@
         <div style="grid-template-columns: 1fr 1fr; display: grid; gap: 12px;">
           <div>
             <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Quantidade (Ações / Cotas)</label>
-            <input type="number" class="input-field" id="trade-qty" placeholder="ex: 100" min="1" step="1" required style="width: 100%;">
+            <input type="number" class="input-field" id="trade-qty" placeholder="ex: 100" min="1" step="1" required style="width: 100%;" oninput="updateTradeTotalHint()">
           </div>
           <div>
             <label id="trade-price-label" style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Preço Pago por Unidade (R$)</label>
-            <input type="number" class="input-field" id="trade-price" placeholder="ex: 17.95" min="0.01" step="0.01" required style="width: 100%;">
+            <input type="number" class="input-field" id="trade-price" placeholder="ex: 17.95" min="0.01" step="0.01" required style="width: 100%;" oninput="updateTradeTotalHint()">
           </div>
         </div>
         <div>
           <label id="trade-date-label" style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Data da Compra</label>
           <input type="date" class="input-field" id="trade-date" required style="width: 100%;">
+        </div>
+        <div>
+          <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Taxas / corretagem (R$) (Opcional)</label>
+          <input type="number" class="input-field" id="trade-fees" placeholder="ex: 2.75" min="0" step="0.01" style="width: 100%;" oninput="updateTradeTotalHint()">
+          <div id="trade-total-hint" style="font-size: 12px; color: var(--text); margin-top: 6px;"></div>
+          <div style="font-size: 11.5px; color: var(--text-sub); margin-top: 3px;">Corretagem + emolumentos da B3. Entram no valor debitado da conta (compra) ou descontam do valor recebido (venda). Não mudam o preço médio da carteira.</div>
         </div>
         <div id="trade-account-wrap">
           <label id="trade-account-label" style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Conta que pagou (Controle Financeiro)</label>
@@ -17386,6 +17392,7 @@ function setTradeType(type) {
     submitBtn.classList.toggle('btn-danger', isSell);
   }
   updateTradeSellHint();
+  updateTradeTotalHint();
 }
 
 function openAddTradeModal(prefillTicker = '', prefillPrice = '', editTradeId = '', prefillType = 'buy') {
@@ -17395,6 +17402,7 @@ function openAddTradeModal(prefillTicker = '', prefillPrice = '', editTradeId = 
   const priceInput = document.getElementById('trade-price');
   const qtyInput = document.getElementById('trade-qty');
   const dateInput = document.getElementById('trade-date');
+  const feesInput = document.getElementById('trade-fees');
   const btnDelete = document.getElementById('trade-delete-btn');
   const btnBuy = document.getElementById('trade-type-buy');
   const btnSell = document.getElementById('trade-type-sell');
@@ -17412,6 +17420,7 @@ function openAddTradeModal(prefillTicker = '', prefillPrice = '', editTradeId = 
       if (priceInput) priceInput.value = existing.price;
       if (qtyInput) qtyInput.value = existing.quantity;
       if (dateInput) dateInput.value = existing.date || new Date().toISOString().split('T')[0];
+      if (feesInput) feesInput.value = getTradeFees(existing) || '';
       if (btnDelete) btnDelete.style.display = 'block';
     }
   } else {
@@ -17420,6 +17429,7 @@ function openAddTradeModal(prefillTicker = '', prefillPrice = '', editTradeId = 
     if (priceInput) priceInput.value = prefillPrice || '';
     if (qtyInput) qtyInput.value = '100';
     if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
+    if (feesInput) feesInput.value = '';
     if (btnDelete) btnDelete.style.display = 'none';
   }
 
@@ -17439,6 +17449,43 @@ function openAddTradeModal(prefillTicker = '', prefillPrice = '', editTradeId = 
 function getTradeFinanceTx(trade) {
   return trade && trade.financeTxId ? (AppState.financeTransactions || []).find(t => t.id === trade.financeTxId) : null;
 }
+// Taxas (corretagem + B3) da operacao. Ficam separadas do preco: o preco medio da carteira nao muda, mas o
+// dinheiro que sai (compra) ou entra (venda) na conta considera as taxas.
+function getTradeFees(trade) {
+  const f = Number(trade && trade.fees);
+  return f > 0 ? Math.round(f * 100) / 100 : 0;
+}
+function withTradeFees(trade, fees) {
+  if (fees > 0) trade.fees = fees; else delete trade.fees;
+  return trade;
+}
+// Valor que realmente sai/entra na conta: compra = cotas x preco + taxas; venda = cotas x preco - taxas.
+function getTradeCashAmount(trade) {
+  const gross = Math.round(trade.quantity * trade.price * 100) / 100;
+  const fees = getTradeFees(trade);
+  return Math.max(0, Math.round((isSellTrade(trade) ? gross - fees : gross + fees) * 100) / 100);
+}
+function tradeFinanceNotes(trade, previous) {
+  const fees = getTradeFees(trade);
+  const prev = String(previous || '');
+  if (prev && !/^(Inclui|Já descontadas) .*taxas/.test(prev)) return prev; // nota escrita pelo usuario: preserva
+  if (!fees) return '';
+  return isSellTrade(trade) ? `Já descontadas ${NumFmt.money(fees)} de taxas.` : `Inclui ${NumFmt.money(fees)} de taxas (corretagem/B3).`;
+}
+function updateTradeTotalHint() {
+  const el = document.getElementById('trade-total-hint');
+  if (!el) return;
+  const qty = parseInt(document.getElementById('trade-qty')?.value);
+  const price = parseFloat(document.getElementById('trade-price')?.value);
+  if (!(qty > 0) || !(price > 0)) { el.textContent = ''; return; }
+  const feesRaw = parseFloat(document.getElementById('trade-fees')?.value);
+  const fees = feesRaw > 0 ? Math.round(feesRaw * 100) / 100 : 0;
+  const gross = Math.round(qty * price * 100) / 100;
+  const isSell = document.getElementById('trade-type')?.value === 'sell';
+  const total = Math.max(0, isSell ? gross - fees : gross + fees);
+  el.innerHTML = `${isSell ? 'Valor a receber' : 'Total a pagar'}: <strong>${NumFmt.money(total)}</strong>` +
+    (fees ? ` <span style="color: var(--text-sub);">(${NumFmt.money(gross)} ${isSell ? '−' : '+'} ${NumFmt.money(fees)} de taxas)</span>` : '');
+}
 function tradeFinanceDescription(trade) {
   return `${isSellTrade(trade) ? 'Venda' : 'Compra'} ${trade.quantity} ${trade.symbol} a ${NumFmt.money(trade.price)}`;
 }
@@ -17446,8 +17493,8 @@ function createTradeFinanceTx(trade, accountId, goalId) {
   const tx = {
     id: 'ftx_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
     type: 'investment', description: tradeFinanceDescription(trade),
-    amount: Math.round(trade.quantity * trade.price * 100) / 100, date: trade.date, accountId,
-    categoryId: null, notes: '', tags: [], source: 'trade', tradeId: trade.id, importId: null, originalAccountLabel: null,
+    amount: getTradeCashAmount(trade), date: trade.date, accountId,
+    categoryId: null, notes: tradeFinanceNotes(trade, ''), tags: [], source: 'trade', tradeId: trade.id, importId: null, originalAccountLabel: null,
     transferAccountId: null, investmentDirection: isSellTrade(trade) ? 'redemption' : 'contribution', goalId: null, goalDirection: null,
     isCardPurchase: false, installmentGroupId: null, installmentNumber: null, installmentTotal: null, invoiceMonth: null,
     fixedCostId: null, ignored: false, pending: false, splitGroupId: null
@@ -17468,7 +17515,8 @@ function syncTradeFinanceLink(trade, accountId, goalId) {
     if (!accountId) { removeTradeFinanceTx(trade); delete trade.financeTxId; }
     else {
       existing.accountId = accountId; existing.date = trade.date; existing.description = tradeFinanceDescription(trade);
-      existing.amount = Math.round(trade.quantity * trade.price * 100) / 100;
+      existing.amount = getTradeCashAmount(trade);
+      existing.notes = tradeFinanceNotes(trade, existing.notes);
       existing.goalId = goalId || null;
       existing.goalDirection = goalId ? (isSellTrade(trade) ? 'subtract' : 'add') : null;
     }
@@ -17526,9 +17574,16 @@ function handleSaveTrade(e) {
 
   // Monta a lista resultante e valida que nenhuma venda deixa a posicao
   // negativa em ordem cronologica (nao da pra vender o que nao tinha na data).
+  const feesRaw = document.getElementById('trade-fees')?.value;
+  let fees = 0;
+  if (feesRaw !== undefined && feesRaw !== '') {
+    fees = parseFloat(feesRaw);
+    if (isNaN(fees) || fees < 0) { showToast('Confira o valor das taxas.', 'error'); return; }
+    fees = Math.round(fees * 100) / 100;
+  }
   const candidate = editId
-    ? (AppState.trades || []).map(t => t.id === editId ? { ...t, quantity: qty, price: price, date: date } : t)
-    : [{ id: 'tr_' + Date.now() + '_' + Math.floor(Math.random() * 1000), symbol: ticker, type: type, quantity: qty, price: price, date: date }, ...(AppState.trades || [])];
+    ? (AppState.trades || []).map(t => t.id === editId ? withTradeFees({ ...t, quantity: qty, price: price, date: date }, fees) : t)
+    : [withTradeFees({ id: 'tr_' + Date.now() + '_' + Math.floor(Math.random() * 1000), symbol: ticker, type: type, quantity: qty, price: price, date: date }, fees), ...(AppState.trades || [])];
 
   const ledger = buildPortfolioLedger(candidate);
   if (ledger[ticker]?.oversold) {
