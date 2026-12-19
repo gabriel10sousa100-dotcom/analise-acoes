@@ -10451,7 +10451,59 @@ function renderFinanceReconcile() {
       <input type="text" inputmode="decimal" class="input-field" id="finance-reconcile-input-${importEsc(a.id)}" placeholder="Saldo real no banco" style="width:150px;" oninput="updateFinanceReconcileDiff('${importEsc(a.id)}')">
       <span id="finance-reconcile-diff-${importEsc(a.id)}" style="flex:1 1 150px; font-size:12px;"></span>
       <button type="button" class="btn btn-secondary btn-sm" id="finance-reconcile-btn-${importEsc(a.id)}" style="display:none;" onclick="handleFinanceReconcileAdjust('${importEsc(a.id)}')">Ajustar saldo</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="toggleFinanceBalanceBreakdown('${importEsc(a.id)}')">🔍 Ver o cálculo</button>
+      <div id="finance-reconcile-detail-${importEsc(a.id)}" style="flex:1 1 100%; display:none;"></div>
     </div>`).join('') + cardsHtml;
+}
+
+// Mostra de onde vem o saldo de uma conta: base (saldo inicial ou saldo informado), o que entra e sai por tipo,
+// o que fica de fora do calculo e possiveis lancamentos duplicados.
+function toggleFinanceBalanceBreakdown(accountId) {
+  const box = document.getElementById('finance-reconcile-detail-' + accountId);
+  if (!box) return;
+  if (box.style.display !== 'none') { box.style.display = 'none'; return; }
+  const acc = (AppState.financeAccounts || []).find(a => a.id === accountId);
+  if (!acc) return;
+  const anchor = acc.balanceAnchor, today = getLocalTodayStr();
+  const base = anchor ? Number(anchor.amount) : (Number(acc.initialBalance) || 0);
+  const sum = { income: 0, expense: 0, transferOut: 0, transferIn: 0, invIn: 0, invOut: 0 };
+  const cnt = { used: 0, pending: 0, beforeAnchor: 0, future: 0, ignoredUsed: 0 };
+  const byMonth = {}, seen = new Map();
+  (AppState.financeTransactions || []).forEach(tx => {
+    const mine = tx.accountId === accountId || (tx.type === 'transfer' && tx.transferAccountId === accountId);
+    if (!mine) return;
+    if (tx.pending) { cnt.pending++; return; }
+    if (anchor && (tx.date || '') <= anchor.date) { cnt.beforeAnchor++; return; }
+    if (anchor && (tx.date || '') > today) { cnt.future++; return; }
+    const amt = Number(tx.amount) || 0; let delta = 0;
+    if (tx.accountId === accountId) {
+      if (tx.type === 'expense') { sum.expense += amt; delta -= amt; }
+      else if (tx.type === 'transfer') { sum.transferOut += amt; delta -= amt; }
+      else if (tx.type === 'income') { sum.income += amt; delta += amt; }
+      else if (tx.type === 'investment') { if (tx.investmentDirection === 'redemption') { sum.invIn += amt; delta += amt; } else if (tx.investmentDirection === 'contribution') { sum.invOut += amt; delta -= amt; } }
+    }
+    if (tx.type === 'transfer' && tx.transferAccountId === accountId) { sum.transferIn += amt; delta += amt; }
+    cnt.used++; if (tx.ignored) cnt.ignoredUsed++;
+    const m = (tx.date || '').slice(0, 7); byMonth[m] = (byMonth[m] || 0) + delta;
+    const key = [tx.date, tx.type, amt.toFixed(2), tx.accountId, tx.transferAccountId || ''].join('|');
+    seen.set(key, (seen.get(key) || []).concat(tx.description));
+  });
+  const total = base + sum.income - sum.expense + sum.transferIn - sum.transferOut + sum.invIn - sum.invOut;
+  const dups = [...seen.entries()].filter(([, v]) => v.length > 1);
+  const row = (l, v, sign) => `<tr><td>${l}</td><td style="text-align:right;" class="text-mono">${sign || ''}${NumFmt.money(v)}</td></tr>`;
+  box.innerHTML = `<div style="font-size:12px; border:1px solid rgba(0,0,0,0.1); border-radius:8px; padding:8px 10px; margin-top:6px;">
+    <table style="width:100%; border-collapse:collapse;">
+      ${row(anchor ? `Saldo informado em ${NumFmt.date(anchor.date)} (só vale o que veio depois)` : 'Saldo inicial da conta', base)}
+      ${row('+ Entradas (' + 'receitas' + ')', sum.income)}${row('+ Transferências recebidas', sum.transferIn)}${row('+ Resgates de investimento', sum.invIn)}
+      ${row('− Despesas', sum.expense)}${row('− Transferências enviadas', sum.transferOut)}${row('− Aportes em investimento', sum.invOut)}
+      <tr style="border-top:1px solid rgba(0,0,0,0.15);"><td><strong>Saldo calculado</strong></td><td style="text-align:right;" class="text-mono"><strong>${NumFmt.money(total)}</strong></td></tr>
+    </table>
+    <div style="color:var(--text-sub); margin-top:6px;">${cnt.used} lançamentos entram na conta (${cnt.ignoredUsed} marcados como ignorados também contam no saldo).
+      ${cnt.pending ? `<br>Fora do cálculo: ${cnt.pending} pendente(s).` : ''}${cnt.beforeAnchor ? `<br>Fora do cálculo: ${cnt.beforeAnchor} com data até o saldo informado (já estão dentro dele).` : ''}${cnt.future ? `<br>Fora do cálculo: ${cnt.future} com data futura.` : ''}</div>
+    <div style="margin-top:6px;"><strong>Variação por mês:</strong> ${Object.keys(byMonth).sort().map(m => `${m}: ${NumFmt.money(byMonth[m])}`).join(' · ') || '—'}</div>
+    ${dups.length ? `<div style="margin-top:6px; color:var(--red);"><strong>Possíveis duplicados (mesma data, valor e tipo):</strong><br>${dups.slice(0, 12).map(([k, v]) => importEsc(k.split('|').slice(0, 3).join(' · ') + ' × ' + v.length + ' — ' + v.map(d => String(d).slice(0, 40)).join(' / '))).join('<br>')}</div>` : ''}
+  </div>`;
+  box.style.display = 'block';
 }
 
 function getCardReconcileMonths(cardId) {
