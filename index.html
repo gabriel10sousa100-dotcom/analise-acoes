@@ -15805,15 +15805,64 @@ function getImportRealBalanceAccounts(plan) {
   return (AppState.financeAccounts || []).concat(plan.accounts.filter(a => !(AppState.financeAccounts || []).includes(a)))
     .filter(a => ids.has(a.id) && a.type !== 'credit_card');
 }
+// Roda fn com o estado financeiro como ficaria depois da importacao (sem gravar nada).
+function withImportApplied(plan, fn) {
+  const origTx = AppState.financeTransactions, origAcc = AppState.financeAccounts;
+  try {
+    AppState.financeTransactions = [...plan.transactions, ...origTx.map(tx =>
+      plan.linkedUpdates.has(tx.id) ? { ...tx, ...plan.linkedUpdates.get(tx.id) }
+        : plan.counterpartIds.has(tx.id) ? { ...tx, ignored: true } : tx)];
+    AppState.financeAccounts = plan.accounts;
+    return fn();
+  } finally { AppState.financeTransactions = origTx; AppState.financeAccounts = origAcc; }
+}
+function getImportCardAccounts(plan) {
+  const ids = new Set(plan.transactions.map(tx => tx.accountId).filter(Boolean));
+  return plan.accounts.filter(a => a.type === 'credit_card' && ids.has(a.id));
+}
+function updateImportBalanceAfter(accountId) {
+  const st = AppState.genericImportStaging;
+  const el = document.getElementById('import-bal-after-' + accountId);
+  if (!st || !el) return;
+  const real = parseFinanceReconcileValue((st.realBalances || {})[accountId] || '');
+  const base = el.dataset.after;
+  el.innerHTML = real !== null
+    ? `ficará <strong>${NumFmt.money(real)}</strong> (saldo informado)`
+    : `ficará <strong>${NumFmt.money(Number(base))}</strong>`;
+}
 function renderImportRealBalanceInputs(st, plan) {
   const accs = getImportRealBalanceAccounts(plan);
-  if (!accs.length) return '';
+  const cards = getImportCardAccounts(plan);
+  if (!accs.length && !cards.length) return '';
   st.realBalances = st.realBalances || {};
+  const state = withImportApplied(plan, () => ({
+    after: Object.fromEntries(accs.map(a => [a.id, Math.round(getFinanceAccountBalance(a.id) * 100) / 100 + 0])),
+    cards: cards.map(card => {
+      const months = [...new Set(plan.transactions.filter(t => t.accountId === card.id && t.invoiceMonth && !t.projectedInstallment).map(t => t.invoiceMonth))].sort();
+      return { card, rows: months.map(m => ({ month: m, due: getInvoiceDueDate(card, m), total: getCardInvoiceForCycle(card.id, m).total })) };
+    })
+  }));
+  const before = Object.fromEntries(accs.map(a => [a.id, (AppState.financeAccounts || []).some(x => x.id === a.id) ? getFinanceAccountBalance(a.id) : 0]));
+  const metas = (st.files || []).map(f => f.invoiceMeta).filter(m => m && m.due && m.total != null);
+  const accHtml = accs.map(a => `<div style="font-size:12px; margin-top:8px; padding-top:6px; border-top:1px solid rgba(0,0,0,0.06);">
+      <div><strong>${importEsc(a.name)}</strong> · hoje no app <span class="text-mono">${NumFmt.money(before[a.id])}</span> → <span id="import-bal-after-${importEsc(a.id)}" data-after="${state.after[a.id]}"></span></div>
+      <label style="display:flex; gap:8px; align-items:center; margin-top:4px; color:var(--text-sub);">Saldo real no banco (opcional)
+        <input type="text" inputmode="decimal" placeholder="ex.: 3.582,51" value="${importEsc(st.realBalances[a.id] || '')}"
+          oninput="setImportRealBalance('${a.id}', this.value); updateImportBalanceAfter('${a.id}')" style="width:140px;"></label></div>`).join('');
+  const cardHtml = state.cards.map(({ card, rows }) => `<div style="font-size:12px; margin-top:8px; padding-top:6px; border-top:1px solid rgba(0,0,0,0.06);">
+      <div><strong>${importEsc((card.icon || '💳') + ' ' + card.name)}</strong> · valor total da fatura depois de importar</div>
+      ${rows.map(r => {
+        const meta = metas.find(m => getInvoiceMonthForDueDate(card, m.due) === r.month);
+        const check = meta ? (Math.abs(meta.total - r.total) < 0.015
+          ? ` · <span style="color:var(--green);">✅ confere com a fatura (PDF: ${NumFmt.money(meta.total)})</span>`
+          : ` · <span style="color:var(--red);">⚠️ fatura (PDF): ${NumFmt.money(meta.total)}, diferença ${NumFmt.money(r.total - meta.total)}</span>`) : '';
+        return `<div style="margin-left:12px;">Fatura ${r.month}${r.due ? ' (vence ' + NumFmt.date(r.due) + ')' : ''}: <strong class="text-mono">${NumFmt.money(r.total)}</strong>${check}</div>`;
+      }).join('')}</div>`).join('');
+  setTimeout(() => accs.forEach(a => updateImportBalanceAfter(a.id)), 0);
   return `<div style="margin-top:12px; padding:10px; border:1px solid var(--border); border-radius:8px;">
-    <p style="font-size:12px; margin:0 0 6px;"><strong>Saldo real hoje (opcional)</strong> · informe o saldo do banco: o app ajusta o saldo inicial da conta para que, somando todos os lançamentos, ela feche exatamente nesse valor.</p>
-    ${accs.map(a => `<label style="display:flex; gap:8px; align-items:center; font-size:12px; margin-top:4px;">${importEsc(a.name)}
-      <input type="text" inputmode="decimal" placeholder="ex.: 3.582,51" value="${importEsc(st.realBalances[a.id] || '')}"
-        oninput="setImportRealBalance('${a.id}', this.value)" style="width:140px;"></label>`).join('')}
+    <p style="font-size:12px; margin:0 0 2px;"><strong>Como ficam as contas depois de importar</strong></p>
+    <p style="font-size:11.5px; margin:0; color:var(--text-sub);">Se informar o saldo real do banco, o app ajusta o saldo inicial da conta para ela fechar exatamente nesse valor.</p>
+    ${accHtml}${cardHtml}
   </div>`;
 }
 
