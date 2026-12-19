@@ -2625,7 +2625,9 @@
         <div id="trade-account-wrap">
           <label id="trade-account-label" style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Conta que pagou (Controle Financeiro)</label>
           <select class="select-field" id="trade-account" style="width: 100%;"></select>
-          <div style="font-size: 11.5px; color: var(--text-sub); margin-top: 4px;">Opcional: lança também a saída (compra) ou entrada (venda) do dinheiro nessa conta, para o saldo bater com o banco.</div>
+          <div style="font-size: 11.5px; color: var(--text-sub); margin-top: 4px;">Opcional: lança também como movimentação de <strong>aporte / resgate de investimento</strong> (saída na compra, entrada na venda), para o saldo bater com o banco.</div>
+          <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin: 10px 0 5px;">🎯 Objetivo (Opcional)</label>
+          <select class="select-field" id="trade-goal" style="width: 100%;"></select>
         </div>
         <div>
           <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Observações / Descrição (Opcional)</label>
@@ -10449,7 +10451,7 @@ function renderFinanceReconcile() {
       <input type="text" inputmode="decimal" class="input-field" id="finance-reconcile-input-${importEsc(a.id)}" placeholder="Saldo real no banco" style="width:150px;" oninput="updateFinanceReconcileDiff('${importEsc(a.id)}')">
       <span id="finance-reconcile-diff-${importEsc(a.id)}" style="flex:1 1 150px; font-size:12px;"></span>
       <button type="button" class="btn btn-secondary btn-sm" id="finance-reconcile-btn-${importEsc(a.id)}" style="display:none;" onclick="handleFinanceReconcileAdjust('${importEsc(a.id)}')">Ajustar saldo</button>
-    </div>`).join('') + cardsHtml + renderFinanceTradesPanel(accounts);
+    </div>`).join('') + cardsHtml;
 }
 
 function getCardReconcileMonths(cardId) {
@@ -17338,7 +17340,7 @@ function getTradeFinanceTx(trade) {
 function tradeFinanceDescription(trade) {
   return `${isSellTrade(trade) ? 'Venda' : 'Compra'} ${trade.quantity} ${trade.symbol} a ${NumFmt.money(trade.price)}`;
 }
-function createTradeFinanceTx(trade, accountId) {
+function createTradeFinanceTx(trade, accountId, goalId) {
   const tx = {
     id: 'ftx_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
     type: 'investment', description: tradeFinanceDescription(trade),
@@ -17348,6 +17350,7 @@ function createTradeFinanceTx(trade, accountId) {
     isCardPurchase: false, installmentGroupId: null, installmentNumber: null, installmentTotal: null, invoiceMonth: null,
     fixedCostId: null, ignored: false, pending: false, splitGroupId: null
   };
+  if (goalId) { tx.goalId = goalId; tx.goalDirection = isSellTrade(trade) ? 'subtract' : 'add'; }
   AppState.financeTransactions = [tx, ...(AppState.financeTransactions || [])];
   trade.financeTxId = tx.id;
   return tx;
@@ -17356,7 +17359,7 @@ function persistTradesAndFinance() {
   localStorage.setItem('b3_user_trades', JSON.stringify(AppState.trades));
   localStorage.setItem('b3_finance_transactions', JSON.stringify(AppState.financeTransactions));
 }
-function syncTradeFinanceLink(trade, accountId) {
+function syncTradeFinanceLink(trade, accountId, goalId) {
   if (!trade) return;
   const existing = getTradeFinanceTx(trade);
   if (existing) {
@@ -17364,9 +17367,11 @@ function syncTradeFinanceLink(trade, accountId) {
     else {
       existing.accountId = accountId; existing.date = trade.date; existing.description = tradeFinanceDescription(trade);
       existing.amount = Math.round(trade.quantity * trade.price * 100) / 100;
+      existing.goalId = goalId || null;
+      existing.goalDirection = goalId ? (isSellTrade(trade) ? 'subtract' : 'add') : null;
     }
   } else if (accountId) {
-    createTradeFinanceTx(trade, accountId);
+    createTradeFinanceTx(trade, accountId, goalId);
     try { localStorage.setItem('b3_trade_default_account', accountId); } catch (e) {}
     logFinanceChange('create', 'transacao', `${tradeFinanceDescription(trade)} lançada na conta pela carteira`);
   }
@@ -17387,51 +17392,14 @@ function populateTradeAccountSelect(editTradeId) {
   const trade = editTradeId ? (AppState.trades || []).find(t => t.id === editTradeId) : null;
   const linked = getTradeFinanceTx(trade);
   const def = linked ? linked.accountId : (editTradeId ? '' : (localStorage.getItem('b3_trade_default_account') || ''));
+  const goalSel = document.getElementById('trade-goal');
+  if (goalSel) {
+    const goalId = linked ? linked.goalId : '';
+    goalSel.innerHTML = '<option value="">Sem objetivo</option>' + (AppState.financeGoals || []).filter(g => !g.archived).map(g =>
+      `<option value="${importEsc(g.id)}" ${g.id === goalId ? 'selected' : ''}>${importEsc((g.icon || '🎯') + ' ' + g.name)}</option>`).join('');
+  }
   sel.innerHTML = '<option value="">Não lançar em conta</option>' + accounts.map(a =>
     `<option value="${importEsc(a.id)}" ${a.id === def ? 'selected' : ''}>${importEsc((a.icon || '🏦') + ' ' + a.name)}</option>`).join('');
-}
-
-function getTradesWithoutFinance() {
-  return (AppState.trades || []).filter(t => !t.financeSkip && !getTradeFinanceTx(t))
-    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-}
-function renderFinanceTradesPanel(accounts) {
-  const trades = getTradesWithoutFinance();
-  if (!trades.length || !accounts.length) return '';
-  const def = localStorage.getItem('b3_trade_default_account') || '';
-  return `
-    <div style="font-size:12px; font-weight:700; color:var(--text-sub); margin:16px 0 2px;">📈 Compras e vendas da carteira que ainda não saíram de uma conta</div>
-    <div style="font-size:11.5px; color:var(--text-sub); margin-bottom:6px;">Marque as que ainda não foram descontadas do saldo (ex.: compra recente de ações). Compras antigas, de antes do saldo inicial da conta, já estão dentro dele: deixe desmarcadas ou use "Já refletida".</div>
-    <div style="max-height:220px; overflow:auto; border:1px solid rgba(0,0,0,0.08); border-radius:8px; padding:4px 8px;">
-    ${trades.map(t => `<label style="display:flex; gap:8px; align-items:center; padding:4px 0; font-size:12.5px;">
-        <input type="checkbox" class="finance-trade-pick" value="${importEsc(t.id)}">
-        <span style="width:84px;">${NumFmt.date(t.date)}</span>
-        <span style="flex:1;">${isSellTrade(t) ? '🔴 Venda' : '🟢 Compra'} ${importEsc(String(t.quantity))} ${importEsc(t.symbol)} a ${NumFmt.money(t.price)}</span>
-        <strong class="text-mono">${NumFmt.money(t.quantity * t.price)}</strong></label>`).join('')}
-    </div>
-    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px;">
-      <select class="select-field" id="finance-trade-account" style="width:200px; font-size:12px;">
-        ${accounts.map(a => `<option value="${importEsc(a.id)}" ${a.id === def ? 'selected' : ''}>${importEsc((a.icon || '🏦') + ' ' + a.name)}</option>`).join('')}
-      </select>
-      <button type="button" class="btn btn-primary btn-sm" onclick="applyFinanceTradePicks('link')">Lançar selecionadas na conta</button>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="applyFinanceTradePicks('skip')">Já refletida (ocultar)</button>
-    </div>`;
-}
-function applyFinanceTradePicks(mode) {
-  const ids = [...document.querySelectorAll('.finance-trade-pick:checked')].map(el => el.value);
-  if (!ids.length) { showToast('Marque ao menos uma operação.', 'info'); return; }
-  const accountId = document.getElementById('finance-trade-account')?.value || '';
-  if (mode === 'link' && !accountId) return;
-  const picked = (AppState.trades || []).filter(t => ids.includes(t.id));
-  picked.forEach(t => { if (mode === 'skip') t.financeSkip = true; else createTradeFinanceTx(t, accountId); });
-  if (mode === 'link') {
-    try { localStorage.setItem('b3_trade_default_account', accountId); } catch (e) {}
-    const acc = (AppState.financeAccounts || []).find(a => a.id === accountId);
-    logFinanceChange('create', 'transacao', `${picked.length} operação(ões) da carteira lançadas na conta "${acc ? acc.name : ''}"`);
-  }
-  persistTradesAndFinance();
-  renderFinanceView();
-  showToast(mode === 'link' ? `${picked.length} operação(ões) lançadas na conta.` : `${picked.length} operação(ões) marcadas como já refletidas.`, 'success');
 }
 
 function closeTradeModal() {
@@ -17470,7 +17438,7 @@ function handleSaveTrade(e) {
   }
 
   AppState.trades = candidate;
-  syncTradeFinanceLink(editId ? candidate.find(t => t.id === editId) : candidate[0], document.getElementById('trade-account')?.value || '');
+  syncTradeFinanceLink(editId ? candidate.find(t => t.id === editId) : candidate[0], document.getElementById('trade-account')?.value || '', document.getElementById('trade-goal')?.value || '');
   if (editId) {
     showToast(`${isSell ? 'Venda' : 'Compra'} de ${ticker} atualizada com sucesso!`, 'success');
   } else if (isSell) {
