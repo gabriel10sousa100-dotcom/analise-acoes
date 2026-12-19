@@ -12621,7 +12621,8 @@ function openFinanceTransactionModal(editId = '', draft = null) {
     ? parseFloat(group.reduce((s, t) => s + (Number(t.amount) || 0), 0).toFixed(2))
     : (tx ? tx.amount : '');
   document.getElementById('finance-tx-date').value = first ? first.date : new Date().toISOString().slice(0, 10);
-  accSel.value = first ? first.accountId : accounts[0].id;
+  if (first) accSel.value = first.accountId;
+  else { accSel.insertAdjacentHTML('afterbegin', '<option value="">Selecione a conta…</option>'); accSel.value = ''; } // novo lançamento: sem conta pré-selecionada
   if (tx && tx.transferAccountId) transferSel.value = tx.transferAccountId;
   if (tx && tx.investmentDirection) document.getElementById('finance-tx-investment-direction').value = tx.investmentDirection;
 
@@ -12854,7 +12855,7 @@ function handleSaveFinanceTransaction(e) {
   const ignored = document.getElementById('finance-tx-ignored').checked;
 
   if (!description || isNaN(amount) || amount <= 0 || !date || !accountId) {
-    showToast('Preencha os campos corretamente.', 'error');
+    showToast(!accountId ? 'Selecione a conta do lançamento.' : 'Preencha os campos corretamente.', 'error');
     return;
   }
   if (type === 'transfer' && (!transferAccountId || transferAccountId === accountId)) {
