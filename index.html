@@ -13524,8 +13524,13 @@ function handleSaveFinanceAccount(e) {
       if (cycleChange && cycleChange.all) {
         delete updated.cycleHistory;
       } else if (cycleChange) {
-        updated.cycleHistory = [...(Array.isArray(existing.cycleHistory) ? existing.cycleHistory : []),
-          { untilMonth: addMonthsToYYYYMM(cycleChange.from, -1), closingDay: existing.closingDay, dueDay: existing.dueDay }];
+        const priorHistory = Array.isArray(existing.cycleHistory) ? existing.cycleHistory : [];
+        const untilMonth = addMonthsToYYYYMM(cycleChange.from, -1);
+        // Se a mudanca comeca logo depois do ultimo corte, os dias "atuais" antigos
+        // nao valeram em nenhum periodo proprio (so estavam errados): nao cria periodo repetido.
+        updated.cycleHistory = untilMonth > getFinanceAccountCycleBoundary(existing)
+          ? [...priorHistory, { untilMonth, closingDay: existing.closingDay, dueDay: existing.dueDay }]
+          : [...priorHistory];
       }
       if (convertingToCard) {
         updated.initialBalance = 0;
