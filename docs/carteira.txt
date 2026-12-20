@@ -1,0 +1,6 @@
+# Empresas da carteira (fonte: backup de 19/12/2026). Tem prioridade na rotina de dossies.
+BBDC4
+CMIG4
+TAEE4
+TIMS3
+VALE3
