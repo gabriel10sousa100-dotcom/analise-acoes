@@ -134,8 +134,8 @@ function targetsFor(data, ceilingTargets = {}) {
     direction: target.direction,
     triggered: !target.active && target.triggeredAt
   })).filter(target => SYMBOL.test(target.symbol) && target.price > 0 && ['above', 'below'].includes(target.direction));
-  const watched = new Set([...(data.favorites || []), ...(data.trades || []).map(tx => tx.symbol)]
-    .map(symbol => String(symbol).toUpperCase()));
+  // Preço teto só das ações favoritas.
+  const watched = new Set((data.favorites || []).map(symbol => String(symbol).toUpperCase()));
   const ceilings = [...watched].filter(symbol => SYMBOL.test(symbol) && Number(ceilingTargets[symbol]) > 0)
     .map(symbol => ({ symbol, price: Number(ceilingTargets[symbol]), direction: 'below' }));
   return [...priceTargets, ...ceilings];
