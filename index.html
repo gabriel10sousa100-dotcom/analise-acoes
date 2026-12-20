@@ -20803,10 +20803,10 @@ function pushMarketSnapshot() {
 
 async function syncBackgroundPushOptions(user, subscription) {
   const days = Math.min(30, Math.max(1, Number(AppState.dividendAlertDays) || 3));
-  const reminders = await getBackgroundPushReminders();
+  const rules = await getBackgroundPushRules();
   if (firebaseAuthRef?.currentUser?.uid !== user.uid) throw new Error('Entre na conta para concluir a ativação.');
   await backgroundPushRequest('POST', {
-    action: 'register', days, subscription: subscription.toJSON(), reminders
+    action: 'register', days, subscription: subscription.toJSON(), reminders: [], rules
   }, user);
 }
 
@@ -20829,6 +20829,102 @@ async function getBackgroundPushReminders() {
   }));
 }
 
+// Regras que o servico executa com o app fechado, calculadas com o mesmo motor da Central de Lembretes:
+//  - timed: avisos com hora marcada (vencimentos, proventos, lembretes por data/hora e resumo), simulando os proximos 8 dias
+//  - conds: limites de cotacao/variacao por acao (preco teto, preco-alvo, queda/alta do dia, ganho/perda, DY, P/VP, P/L)
+// Orcamento e saldos nao precisam do servico: so mudam quando voce mexe no app, que ja avisa na hora.
+async function pushRuleId(text) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  return btoa(String.fromCharCode(...hash.slice(0, 16))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function getBackgroundPushRules() {
+  ensureReminderData();
+  const settings = AppState.reminderSettings, st = AppState.reminderState || { fired: {}, active: {} };
+  const nowMs = Date.now();
+  if (!settings.enabled) return { timed: [], conds: [] };
+  const active = (AppState.reminderRules || []).filter(r => r.enabled && !(r.snoozeUntil && Date.parse(r.snoozeUntil) > nowMs));
+  const timedRules = active.filter(r => ['finance_due', 'dividend', 'custom', 'digest'].includes(r.type));
+  const rawTimed = [];
+  const seen = new Set();
+  const base = new Date();
+  for (let day = 0; day < 8; day++) {
+    for (let hour = 8; hour <= 20; hour++) {
+      const at = new Date(base.getFullYear(), base.getMonth(), base.getDate() + day, hour, 0, 0);
+      if (at.getTime() <= nowMs) continue;
+      const ctx = buildReminderContext(at, { marketOpen: false });
+      const quiet = reminderInQuiet(settings, ctx);
+      for (const rule of timedRules) {
+        if (rule.snoozeUntil && Date.parse(rule.snoozeUntil) > at.getTime()) continue;
+        if (!reminderInWindow(rule, ctx) || (quiet && rule.priority !== 'high')) continue;
+        const period = reminderPeriodKey(rule, at);
+        for (const ev of reminderEvaluateRule(rule, ctx)) {
+          if (ev.silent) continue;
+          const full = `${rule.id}|${ev.key}|${period}`;
+          if (st.fired[full] || seen.has(full)) continue;
+          if (reminderUsesFreq(rule) && rule.freq && rule.freq.mode === 'onchange' && (st.active[rule.id] || []).includes(ev.key)) continue;
+          seen.add(full);
+          rawTimed.push({ full, at: at.getTime(), title: String(ev.title || ''), body: String(ev.body || ''), tab: ev.tab });
+        }
+      }
+    }
+  }
+  const timed = await Promise.all(rawTimed.slice(0, 300).map(async t => ({ id: await pushRuleId('t|' + t.full), at: t.at, title: t.title, body: t.body, tab: t.tab })));
+
+  const conds = [];
+  const ctxNow = buildReminderContext(new Date(), {});
+  const add = async (rule, sym, m, op, v, title, body) => {
+    if (!/^[A-Z0-9]{4,12}$/.test(sym) || !Number.isFinite(v) || v === 0 && m === 'price') return;
+    conds.push({ id: await pushRuleId(`c|${rule.id}|${sym}|${m}|${op}|${v.toFixed(4)}`), sym, m, op, v: Number(v.toFixed(4)), title, body });
+  };
+  for (const rule of active.filter(r => r.type === 'asset_price')) {
+    const p = rule.params || {};
+    if (p.cond === 'price_le' || p.cond === 'price_ge') {
+      for (const t of p.targets || []) {
+        const sym = reminderNormSym(t.ticker), target = Number(t.price);
+        if (!(target > 0)) continue;
+        const le = p.cond === 'price_le';
+        await add(rule, sym, 'price', le ? 'le' : 'ge', target, `🎯 ${sym} ${le ? 'abaixo' : 'acima'} de ${NumFmt.money(target)}`, 'Cotação atual {p}.');
+      }
+      continue;
+    }
+    for (const sym of reminderScopeTickers(rule.scope, ctxNow)) {
+      const q = reminderQuote(sym);
+      if (p.cond === 'below_ceiling') {
+        const slack = Number(p.slackPct) || 0;
+        const entries = Object.entries(reminderCeilings(sym, q.price)).filter(([, v]) => v > 0);
+        const src = p.source || 'any';
+        let chosen = entries;
+        if (['sheet', 'barsi', 'projected'].includes(src)) chosen = entries.filter(([k]) => k === src);
+        else if (src === 'lowest' && entries.length) chosen = [entries.reduce((a, b) => (b[1] < a[1] ? b : a))];
+        else if (src === 'highest' && entries.length) chosen = [entries.reduce((a, b) => (b[1] > a[1] ? b : a))];
+        if (!chosen.length) continue;
+        const limit = Math.max(...chosen.map(([, v]) => v * (1 + slack / 100)));
+        await add(rule, sym, 'price', 'le', limit, `🎯 ${sym} abaixo do teto`, `Cotação {p} — teto de referência ${NumFmt.money(Math.max(...chosen.map(([, v]) => v)))}.`);
+      } else if (p.cond === 'day_change') {
+        const pctv = Math.abs(Number(p.pct)) || 5, dir = p.dir || 'down';
+        if (dir !== 'up') await add(rule, sym, 'change', 'le', -pctv, `📉 ${sym} caiu ${NumFmt.num(pctv, 0)}% ou mais hoje`, 'Cotação {p} ({c} no dia).');
+        if (dir !== 'down') await add(rule, sym, 'change', 'ge', pctv, `📈 ${sym} subiu ${NumFmt.num(pctv, 0)}% ou mais hoje`, 'Cotação {p} ({c} no dia).');
+      } else if (p.cond === 'vs_avg_cost') {
+        const pos = ctxNow.portfolio.get(sym);
+        if (!pos || !(pos.avgPrice > 0)) continue;
+        const pctv = Math.abs(Number(p.pct)) || 10, gain = (p.lossGain || 'gain') === 'gain';
+        await add(rule, sym, 'price', gain ? 'ge' : 'le', pos.avgPrice * (1 + (gain ? pctv : -pctv) / 100), `${gain ? '💼' : '🛑'} ${sym} ${gain ? '+' : '-'}${NumFmt.num(pctv, 0)}% sobre seu preço médio`, `Cotação {p} contra preço médio ${NumFmt.money(pos.avgPrice)}.`);
+      } else if (p.cond === 'dy_ge') {
+        const dpa = Number((B3_FUNDAMENTAL_DB[sym] || {})[p.dyBasis || 'dpaProj']);
+        if (dpa > 0) await add(rule, sym, 'price', 'le', dpa / ((Number(p.dy) || 8) / 100), `💰 ${sym} com dividend yield de ${NumFmt.num(Number(p.dy) || 8, 1)}% ou mais`, 'Cotação {p}.');
+      } else if (p.cond === 'pvp_le') {
+        const vpa = Number((B3_FUNDAMENTAL_DB[sym] || {}).vpa);
+        if (vpa > 0) await add(rule, sym, 'price', 'le', vpa * (Number(p.pvp) || 1), `🏷️ ${sym} com P/VP de ${NumFmt.num(Number(p.pvp) || 1, 2)} ou menos`, 'Cotação {p}.');
+      } else if (p.cond === 'pl_le') {
+        const lpa = Number((B3_FUNDAMENTAL_DB[sym] || {}).lpa);
+        if (lpa > 0) await add(rule, sym, 'price', 'le', lpa * (Number(p.pl) || 10), `🏷️ ${sym} com P/L de ${NumFmt.num(Number(p.pl) || 10, 1)} ou menos`, 'Cotação {p}.');
+      }
+    }
+  }
+  return { timed, conds: conds.slice(0, 150) };
+}
+
 function refreshAccountPushSchedule(user) {
   if (!user || AppState.firebaseConfig?.projectId !== DEFAULT_FIREBASE_CONFIG.projectId) return;
   backgroundPushSync = backgroundPushSync.then(async () => {
@@ -20837,9 +20933,9 @@ function refreshAccountPushSchedule(user) {
       const { enabled } = await backgroundPushRequest('POST', { action: 'status' }, user);
       if (!enabled) return;
     }
-    const reminders = await getBackgroundPushReminders();
+    const rules = await getBackgroundPushRules();
     if (firebaseAuthRef?.currentUser?.uid !== user.uid) return;
-    await backgroundPushRequest('POST', { action: 'schedule', reminders }, user);
+    await backgroundPushRequest('POST', { action: 'schedule', reminders: [], rules }, user);
   }).catch(() => {
     backgroundPushMessage = 'A agenda de avisos será reenviada na próxima sincronização.';
     renderBackgroundPushSettings();
@@ -21174,8 +21270,14 @@ function reminderNormalizeRule(r) {
   return out;
 }
 
-function reminderSaveRules() { localStorage.setItem(REMINDER_RULES_KEY, JSON.stringify(AppState.reminderRules || [])); }
-function reminderSaveSettings() { localStorage.setItem(REMINDER_SETTINGS_KEY, JSON.stringify(AppState.reminderSettings)); }
+function reminderSaveRules() { localStorage.setItem(REMINDER_RULES_KEY, JSON.stringify(AppState.reminderRules || [])); scheduleBackgroundPushRefresh(); }
+function reminderSaveSettings() { localStorage.setItem(REMINDER_SETTINGS_KEY, JSON.stringify(AppState.reminderSettings)); scheduleBackgroundPushRefresh(); }
+let backgroundPushRefreshTimer = null;
+function scheduleBackgroundPushRefresh(delay = 4000) {
+  clearTimeout(backgroundPushRefreshTimer);
+  backgroundPushRefreshTimer = setTimeout(() => { try { refreshAccountPushSchedule(firebaseAuthRef?.currentUser); } catch (e) {} }, delay);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') scheduleBackgroundPushRefresh(300); });
 function reminderSaveLog() { localStorage.setItem(REMINDER_LOG_KEY, JSON.stringify((AppState.reminderLog || []).slice(0, REMINDER_LOG_MAX))); }
 function reminderSaveState() {
   const st = AppState.reminderState;
