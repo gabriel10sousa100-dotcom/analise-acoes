@@ -3411,16 +3411,29 @@
       <input type="hidden" id="finance-confirm-payment-tx-id" value="">
       <input type="hidden" id="finance-confirm-payment-kind" value="pending">
       <div id="finance-confirm-payment-desc" style="font-size: 13px; color: var(--text-sub);"></div>
+      <div id="finance-confirm-payment-mode-box" style="display: none;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 6px;">Esse pagamento já está em Lançamentos?</label>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin-bottom: 6px;">
+          <input type="radio" name="finance-confirm-payment-mode" value="create" checked onchange="refreshFixedCostPaymentMode()"> Não, criar o lançamento agora
+        </label>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer;">
+          <input type="radio" name="finance-confirm-payment-mode" value="existing" onchange="refreshFixedCostPaymentMode()"> Sim, já tenho o lançamento (não criar outro)
+        </label>
+        <div id="finance-confirm-payment-existing-box" style="display: none; margin-top: 8px;">
+          <select class="select-field" id="finance-confirm-payment-existing" style="width: 100%;" onchange="refreshFixedCostPaymentMode()"></select>
+          <div id="finance-confirm-payment-existing-hint" style="font-size: 11px; color: var(--text-sub); margin-top: 4px;"></div>
+        </div>
+      </div>
       <div id="finance-confirm-payment-amount-box" style="display: none;">
         <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Valor real desta conta (R$)</label>
         <input type="number" class="input-field" id="finance-confirm-payment-amount" min="0.01" step="0.01" style="width: 100%;" oninput="updateFixedCostAmountHint()">
         <div id="finance-confirm-payment-amount-hint" style="font-size: 11px; color: var(--text-sub); margin-top: 4px;"></div>
       </div>
-      <div>
+      <div id="finance-confirm-payment-account-box">
         <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;" id="finance-confirm-payment-account-label">Pago com qual conta?</label>
         <select class="select-field" id="finance-confirm-payment-account" style="width: 100%;"></select>
       </div>
-      <div>
+      <div id="finance-confirm-payment-date-box">
         <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;" id="finance-confirm-payment-date-label">Data do pagamento</label>
         <input type="date" class="input-field" id="finance-confirm-payment-date" style="width: 100%;">
       </div>
@@ -11713,6 +11726,11 @@ function setConfirmPaymentModalMode(income) {
   set('finance-confirm-payment-ok', income ? 'Confirmar Recebimento' : 'Confirmar Pagamento');
   const amountBox = document.getElementById('finance-confirm-payment-amount-box');
   if (amountBox) amountBox.style.display = 'none'; // so o custo fixo mostra o valor editavel
+  // a escolha "criar lancamento x ja tenho o lancamento" e so do custo fixo (ver setupFixedCostPaymentChoices)
+  const hide = id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; };
+  const showBlock = id => { const el = document.getElementById(id); if (el) el.style.display = 'block'; };
+  hide('finance-confirm-payment-mode-box'); hide('finance-confirm-payment-existing-box');
+  showBlock('finance-confirm-payment-account-box'); showBlock('finance-confirm-payment-date-box');
 }
 
 function openConfirmPendingPaymentModal(id) {
@@ -12797,12 +12815,14 @@ function openConfirmFixedCostPaymentModal(fc) {
   const [y, m] = month.split('-').map(Number);
   const dueDateInMonth = `${month}-${String(Math.min(fc.dueDay, daysInMonth(y, m))).padStart(2, '0')}`;
   document.getElementById('finance-confirm-payment-date').value = todayStr.slice(0, 7) === month ? todayStr : dueDateInMonth;
+  setupFixedCostPaymentChoices(fc, month);
 
   document.getElementById('finance-confirm-payment-modal').classList.add('active');
 }
 
 function handleConfirmFixedCostPayment() {
   const fcId = document.getElementById('finance-confirm-payment-tx-id').value;
+  if (document.querySelector('input[name="finance-confirm-payment-mode"]:checked')?.value === 'existing') { confirmFixedCostPaidWithoutLaunch(fcId); return; }
   const accountId = document.getElementById('finance-confirm-payment-account').value;
   const paymentDate = document.getElementById('finance-confirm-payment-date').value;
   const fc = (AppState.financeFixedCosts || []).find(f => f.id === fcId);
@@ -12838,17 +12858,104 @@ function unmarkFinanceFixedCostPaid(id) {
   if (!fc) return;
   const month = AppState.financeActiveMonth;
   const linked = (AppState.financeTransactions || []).filter(t => t.fixedCostId === fc.id && t.fixedCostMonth === month);
-  if (linked.length > 0 && !confirm(`Desfazer o pagamento de "${fc.description}" em ${month}? O lançamento criado ao confirmar também será excluído.`)) return;
+  // Lancamento que o app criou ao confirmar sai junto. O que ja existia (vinculado a este custo fixo, ou importado do
+  // extrato) continua em Lancamentos: desfazer so solta o vinculo.
+  const created = linked.filter(t => !t.fixedCostLinked && t.source !== 'import');
+  const kept = linked.filter(t => !created.includes(t));
+  if (linked.length > 0) {
+    const notes = [];
+    if (created.length) notes.push('O lançamento criado ao confirmar também será excluído.');
+    if (kept.length) notes.push('O lançamento que já existia continua em Lançamentos (só o vínculo é removido).');
+    if (!confirm(`Desfazer o pagamento de "${fc.description}" em ${month}? ${notes.join(' ')}`)) return;
+  }
 
   fc.paidMonths = (fc.paidMonths || []).filter(m => m !== month);
-  if (linked.length > 0) {
-    AppState.financeTransactions = AppState.financeTransactions.filter(t => !linked.includes(t));
+  kept.forEach(t => { t.fixedCostId = null; delete t.fixedCostMonth; delete t.fixedCostLinked; });
+  if (created.length) AppState.financeTransactions = AppState.financeTransactions.filter(t => !created.includes(t));
+  if (linked.length) localStorage.setItem('b3_finance_transactions', JSON.stringify(AppState.financeTransactions));
+  localStorage.setItem('b3_finance_fixed_costs', JSON.stringify(AppState.financeFixedCosts));
+  logFinanceChange('update', 'custo_fixo', `Pagamento de "${fc.description}" desfeito em ${month}${created.length ? ' (lançamento excluído)' : kept.length ? ' (vínculo removido, lançamento mantido)' : ''}`);
+  renderFinanceView();
+  showToast(created.length ? 'Pagamento desfeito e lançamento excluído.' : kept.length ? 'Pagamento desfeito. O lançamento continua em Lançamentos.' : 'Pagamento desfeito.', 'info');
+}
+
+// ---------- Custo fixo: pagamento que JA esta em Lancamentos ----------
+// "Marcar como pago" cria um lancamento novo, o que duplica quando o pagamento ja foi lancado ou importado do extrato.
+// No pop-up ha a opcao "Sim, ja tenho o lancamento": nao cria nada, so marca como pago e, se o lancamento estiver na
+// lista, vincula a ele - assim o valor real aparece no custo fixo e entra na media dos meses.
+function findFixedCostPaymentCandidates(fc, month) {
+  const keys = [fc.statementName, fc.description].map(importNorm).filter(k => k.length >= 3);
+  const expected = getFixedCostExpectedAmount(fc) || Number(fc.amount) || 0;
+  const [y, m] = month.split('-').map(Number);
+  const dueDate = `${month}-${String(Math.min(Number(fc.dueDay) || 1, daysInMonth(y, m))).padStart(2, '0')}`;
+  const dayMs = 86400000;
+  const at = d => new Date(d + 'T12:00:00').getTime();
+  return (AppState.financeTransactions || [])
+    .filter(t => t.type === 'expense' && t.date && !t.pending && !t.ignored && !t.fixedCostId && !t.cardInvoicePayment && !t.projectedInstallment)
+    .map(t => {
+      const text = ' ' + importNorm(`${t.description || ''} ${(t.tags || []).join(' ')}`) + ' ';
+      const days = Math.abs(at(t.date) - at(dueDate)) / dayMs;
+      return {
+        t, days, gap: Math.abs(Number(t.amount) - expected),
+        nameMatch: keys.some(k => text.includes(' ' + k + ' ')),
+        inWindow: t.date.slice(0, 7) === month || getEffectiveMonth(t) === month || days <= 10,
+        amountClose: expected > 0 && Math.abs(Number(t.amount) - expected) <= expected * 0.25
+      };
+    })
+    // pelo nome basta estar no mes; so pelo valor, precisa ser perto do vencimento (senao entra gasto qualquer)
+    .filter(c => c.inWindow && (c.nameMatch || (c.amountClose && c.days <= 10)))
+    .sort((a, b) => (b.nameMatch - a.nameMatch) || (a.gap - b.gap) || (a.days - b.days))
+    .slice(0, 8);
+}
+
+function setupFixedCostPaymentChoices(fc, month) {
+  const select = document.getElementById('finance-confirm-payment-existing');
+  const candidates = findFixedCostPaymentCandidates(fc, month);
+  const accountName = id => (AppState.financeAccounts || []).find(a => a.id === id)?.name || '';
+  select.innerHTML = `<option value="">Só marcar como pago (sem ligar a nenhum lançamento)</option>` + candidates.map(({ t }) =>
+    `<option value="${importEsc(t.id)}">${NumFmt.date(t.date)} · ${NumFmt.money(t.amount)} · ${importEsc((t.description || '').slice(0, 46))}${accountName(t.accountId) ? ' · ' + importEsc(accountName(t.accountId)) : ''}</option>`).join('');
+  const likely = candidates.find(c => c.nameMatch);
+  document.querySelector('input[name="finance-confirm-payment-mode"][value="create"]').checked = !likely;
+  document.querySelector('input[name="finance-confirm-payment-mode"][value="existing"]').checked = !!likely;
+  select.value = likely ? likely.t.id : '';
+  document.getElementById('finance-confirm-payment-mode-box').style.display = 'block';
+  refreshFixedCostPaymentMode();
+}
+
+function refreshFixedCostPaymentMode() {
+  const existing = document.querySelector('input[name="finance-confirm-payment-mode"]:checked')?.value === 'existing';
+  const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? 'block' : 'none'; };
+  show('finance-confirm-payment-existing-box', existing);
+  show('finance-confirm-payment-amount-box', !existing);
+  show('finance-confirm-payment-account-box', !existing);
+  show('finance-confirm-payment-date-box', !existing);
+  document.getElementById('finance-confirm-payment-ok').textContent = existing ? 'Marcar como pago' : 'Confirmar Pagamento';
+  document.getElementById('finance-confirm-payment-existing-hint').textContent = document.getElementById('finance-confirm-payment-existing').value
+    ? 'Nada novo é criado: o lançamento escolhido passa a ser o pagamento deste custo fixo (o valor real dele aparece na lista).'
+    : 'Nada é criado: só marca este custo fixo como pago neste mês.';
+}
+
+function confirmFixedCostPaidWithoutLaunch(fcId) {
+  const fc = (AppState.financeFixedCosts || []).find(f => f.id === fcId);
+  if (!fc) return;
+  const month = AppState.financeActiveMonth;
+  const txId = document.getElementById('finance-confirm-payment-existing').value;
+  const tx = txId ? (AppState.financeTransactions || []).find(t => t.id === txId) : null;
+  fc.paidMonths = fc.paidMonths || [];
+  if (!fc.paidMonths.includes(month)) fc.paidMonths.push(month);
+  if (tx) {
+    tx.fixedCostId = fc.id;
+    tx.fixedCostMonth = month;
+    tx.fixedCostLinked = true; // o lancamento ja existia: "Desfazer" so solta o vinculo, nao exclui
     localStorage.setItem('b3_finance_transactions', JSON.stringify(AppState.financeTransactions));
   }
   localStorage.setItem('b3_finance_fixed_costs', JSON.stringify(AppState.financeFixedCosts));
-  logFinanceChange('update', 'custo_fixo', `Pagamento de "${fc.description}" desfeito em ${month}${linked.length ? ' (lançamento excluído)' : ''}`);
+  logFinanceChange('update', 'custo_fixo', tx
+    ? `Custo fixo "${fc.description}" de ${month} marcado como pago, vinculado ao lançamento "${importEsc(tx.description)}" de ${NumFmt.date(tx.date)} (${NumFmt.money(tx.amount)})`
+    : `Custo fixo "${fc.description}" de ${month} marcado como pago sem criar lançamento`);
+  closeConfirmPendingPaymentModal();
   renderFinanceView();
-  showToast(linked.length ? 'Pagamento desfeito e lançamento excluído.' : 'Pagamento desfeito.', 'info');
+  showToast(tx ? `${fc.description} marcado como pago e vinculado ao lançamento de ${NumFmt.money(tx.amount)}.` : `${fc.description} marcado como pago (nenhum lançamento foi criado).`, 'success');
 }
 
 // Custo fixo "variavel": a previsao e a media dos ultimos pagamentos reais
