@@ -623,13 +623,41 @@
     .rem-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 16px; }
     .rem-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; }
     .rem-count { font-size: 12px; color: var(--text-sub); margin-left: auto; }
+    .rem-list { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); overflow: hidden; }
+    .rem-row { border-top: 1px solid var(--border); }
+    .rem-row:first-child { border-top: none; }
+    .rem-row.off .rem-row-grid { opacity: 0.55; }
+    .rem-row-head { display: block; list-style: none; cursor: pointer; padding: 11px 14px; user-select: none; }
+    .rem-row-head::-webkit-details-marker { display: none; }
+    .rem-row-head::marker { content: ''; }
+    .rem-row-head:hover { background: rgba(0, 0, 0, 0.025); }
+    .rem-row-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .rem-row[open] > .rem-row-head { background: rgba(0, 0, 0, 0.03); }
+    .rem-row-grid { display: grid; grid-template-columns: 14px 24px minmax(150px, 1.1fr) minmax(0, 2.2fr) 158px auto; gap: 10px; align-items: center; }
+    .rem-chev { font-size: 11px; color: var(--text-sub); transition: transform 0.15s; display: inline-block; }
+    .rem-row[open] > .rem-row-head .rem-chev { transform: rotate(90deg); }
+    .rem-row-ico { font-size: 17px; text-align: center; }
+    .rem-row-name { font-weight: 700; font-size: 13.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rem-row-sum { font-size: 12px; color: var(--text-sub); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rem-row-state { font-size: 11.5px; color: var(--text-sub); white-space: nowrap; text-align: right; overflow: hidden; text-overflow: ellipsis; }
+    .rem-row-body { padding: 6px 16px 16px 62px; display: grid; gap: 10px; }
+    .rem-dl { display: grid; gap: 6px; margin: 0; }
+    .rem-dl > div { display: grid; grid-template-columns: 150px 1fr; gap: 10px; font-size: 12.5px; }
+    .rem-dl dt { color: var(--text-sub); font-weight: 600; }
+    .rem-dl dd { margin: 0; overflow-wrap: anywhere; }
+    @media (max-width: 760px) {
+      .rem-row-grid { grid-template-columns: 14px 24px minmax(0, 1fr) auto; grid-template-areas: "chev ico name switch" ". . sum sum" ". . state state"; row-gap: 4px; }
+      .rem-row-grid .rem-chev { grid-area: chev; }
+      .rem-row-grid .rem-row-ico { grid-area: ico; }
+      .rem-row-grid .rem-row-name { grid-area: name; }
+      .rem-row-grid .rem-row-sum { grid-area: sum; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+      .rem-row-grid .rem-row-state { grid-area: state; text-align: left; }
+      .rem-row-grid .rem-switch { grid-area: switch; }
+      .rem-row-body { padding: 6px 14px 14px 14px; }
+      .rem-dl > div { grid-template-columns: 1fr; gap: 1px; }
+    }
     .rem-banner { background: var(--accent-glow); border: 1px solid rgba(15, 107, 76, 0.25); border-radius: var(--radius-md); padding: 10px 14px; font-size: 12.5px; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
     .rem-banner.warn { background: var(--yellow-glow); border-color: rgba(146, 97, 13, 0.3); }
-    .rem-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
-    .rem-card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-    .rem-card.off { opacity: 0.6; }
-    .rem-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-    .rem-card-title { font-weight: 700; font-size: 14px; display: flex; gap: 8px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
     .rem-ico { font-size: 18px; }
     .rem-chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .rem-chip { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 100px; border: 1px solid var(--border); background: rgba(0, 0, 0, 0.04); color: var(--text-sub); }
@@ -686,7 +714,6 @@
     @media (max-width: 640px) {
       .rem-log-row { grid-template-columns: 1fr auto; }
       .rem-log-when { grid-column: 1 / -1; }
-      .rem-grid { grid-template-columns: 1fr; }
     }
     .import-dialog-steps { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border); }
     .import-dialog-steps [aria-current="step"] { border-color:var(--accent); color:var(--accent); }
@@ -21580,7 +21607,7 @@ function toggleReminderRule(id) {
   if (!r) return;
   r.enabled = !r.enabled;
   reminderSaveRules();
-  renderRemindersView();
+  reminderRefreshRow(id);
 }
 
 function deleteReminderRule(id) {
@@ -21744,82 +21771,155 @@ function reminderScopeLabel(scope) {
   return s;
 }
 
-function reminderRuleSummary(r) {
+// Partes legiveis da regra (usadas no resumo de uma linha e nos detalhes da linha expandida).
+function reminderRuleParts(r) {
   const p = r.params || {};
   const leads = l => { const a = reminderLeads(l); return a.length ? a.map(n => n === 0 ? 'no dia' : `${n} dia${n > 1 ? 's' : ''} antes`).join(', ') : 'sem antecedência'; };
   const freq = () => {
     const m = r.freq && r.freq.mode;
     return ({ once: 'uma vez só', onchange: 'só quando passar a valer de novo', daily: 'no máximo 1x por dia', weekly: 'no máximo 1x por semana', monthly: 'no máximo 1x por mês', each: `a cada verificação (mín. ${Math.max(5, Number(r.freq.everyMinutes) || 60)} min)` })[m] || '';
   };
-  let s = '';
+  let what = '', scope = '', fq = '';
   if (r.type === 'asset_price') {
     const c = p.cond;
-    const what = c === 'below_ceiling' ? `preço abaixo do teto (${({ any: 'qualquer teto', sheet: 'planilha', barsi: 'Barsi', projected: 'projetivo', lowest: 'o menor', highest: 'o maior' })[p.source || 'any']}${Number(p.slackPct) ? `, folga ${NumFmt.num(p.slackPct, 0)}%` : ''})`
+    what = c === 'below_ceiling' ? `preço abaixo do teto (${({ any: 'qualquer teto', sheet: 'planilha', barsi: 'Barsi', projected: 'projetivo', lowest: 'o menor', highest: 'o maior' })[p.source || 'any']}${Number(p.slackPct) ? `, folga ${NumFmt.num(p.slackPct, 0)}%` : ''})`
       : c === 'price_le' ? `preço ≤ valor definido em ${(p.targets || []).length} ativo(s)` : c === 'price_ge' ? `preço ≥ valor definido em ${(p.targets || []).length} ativo(s)`
       : c === 'day_change' ? `variação no dia ${p.dir === 'up' ? '≥ +' : p.dir === 'abs' ? '≥ ±' : '≤ −'}${NumFmt.num(p.pct, 1)}%`
       : c === 'vs_avg_cost' ? `${p.lossGain === 'loss' ? 'perda' : 'ganho'} de ${NumFmt.num(p.pct, 0)}% sobre o preço médio`
       : c === 'dy_ge' ? `DY ≥ ${NumFmt.num(p.dy, 1)}%` : c === 'pvp_le' ? `P/VP ≤ ${NumFmt.num(p.pvp, 2)}` : `P/L ≤ ${NumFmt.num(p.pl, 1)}`;
-    s = `${what}${c === 'price_le' || c === 'price_ge' ? '' : ' · ' + reminderScopeLabel(r.scope)} · ${freq()}`;
+    scope = c === 'price_le' || c === 'price_ge' ? ((p.targets || []).map(t => `${t.ticker} ${NumFmt.money(t.price)}`).join(', ')) : reminderScopeLabel(r.scope);
+    fq = freq();
+    if (c === 'price_le' || c === 'price_ge') scope = scope ? `Ativos e preços: ${scope}` : '';
   } else if (r.type === 'dividend') {
-    s = `${(p.kinds || []).map(k => k === 'pay' ? 'pagamento' : 'data-com').join(' e ')} · ${leads(p.leadDays)} · ${reminderScopeLabel(r.scope)}${p.onlyHeld ? ' · só o que eu tenho' : ''}`;
+    what = `${(p.kinds || []).map(k => k === 'pay' ? 'pagamento' : 'data-com').join(' e ')} · ${leads(p.leadDays)}${p.onlyHeld ? ' · só o que eu tenho' : ''}`;
+    scope = reminderScopeLabel(r.scope);
   } else if (r.type === 'finance_due') {
     const names = { invoice: 'faturas', fixed: 'custos fixos', pending: 'pagamentos programados' };
-    s = `${(p.items || []).map(i => names[i]).join(', ')} · ${leads(p.leadDays)}${p.overdue !== false ? ' · avisa atrasados' : ''}`;
+    what = `${(p.items || []).map(i => names[i]).join(', ')} · ${leads(p.leadDays)}${p.overdue !== false ? ' · avisa atrasados' : ''}`;
   } else if (r.type === 'budget') {
     const parts = [];
     if ((p.thresholds || []).length) parts.push(`limites em ${p.thresholds.join('%, ')}%`);
     if (p.unusual && p.unusual.enabled) parts.push(`gasto ×${NumFmt.num(p.unusual.multiplier, 1)} acima da média`);
     if (p.monthTotal && p.monthTotal.enabled) parts.push(`total do mês ≥ ${NumFmt.money(p.monthTotal.amount)}`);
-    s = parts.join(' · ');
+    what = parts.join(' · ');
   } else if (r.type === 'account') {
     const c = p.cond;
-    s = (c === 'balance_le' ? `saldo ≤ ${NumFmt.money(p.value)}` : c === 'card_usage_ge' ? `uso do limite ≥ ${NumFmt.num(p.pct, 0)}%` : c === 'invoice_ge' ? `fatura ${p.which === 'closed' ? 'fechada' : 'aberta'} ≥ ${NumFmt.money(p.value)}` : `meta de aporte atrasada a partir do dia ${p.fromDay}`) + ` · ${freq()}`;
+    what = c === 'balance_le' ? `saldo ≤ ${NumFmt.money(p.value)}` : c === 'card_usage_ge' ? `uso do limite ≥ ${NumFmt.num(p.pct, 0)}%` : c === 'invoice_ge' ? `fatura ${p.which === 'closed' ? 'fechada' : 'aberta'} ≥ ${NumFmt.money(p.value)}` : `meta de aporte atrasada a partir do dia ${p.fromDay}`;
+    fq = freq();
   } else if (r.type === 'custom') {
     const rep = { none: `em ${p.date ? NumFmt.date(p.date) : '—'}`, daily: 'todo dia', weekdays: 'dias úteis', weekly: 'toda semana', monthly: `todo mês, dia ${p.monthDay || (p.date ? Number(p.date.slice(8, 10)) : '')}`, yearly: 'todo ano', everyN: `a cada ${p.everyDays} dias` }[p.repeat] || '';
-    s = `${rep} às ${p.time || '—'}${Number(p.leadMinutes) ? ` (avisa ${p.leadMinutes} min antes)` : ''}${p.message ? ` — “${String(p.message).slice(0, 60)}”` : ''}`;
+    what = `${rep} às ${p.time || '—'}${Number(p.leadMinutes) ? ` (avisa ${p.leadMinutes} min antes)` : ''}${p.message ? ` — “${String(p.message).slice(0, 60)}”` : ''}`;
   } else if (r.type === 'digest') {
     const dn = (p.days || []).length === 7 ? 'todos os dias' : (p.days || []).map(d => REMINDER_WEEKDAYS[d][1]).join(', ');
-    s = `${dn} às ${p.time} · próximos ${p.horizonDays} dias · ${(p.sections || []).map(x => ({ due: 'vencimentos', ceiling: 'abaixo do teto', dividend: 'proventos', budget: 'orçamento' })[x]).join(', ')}`;
+    what = `${dn} às ${p.time} · próximos ${p.horizonDays} dias · ${(p.sections || []).map(x => ({ due: 'vencimentos', ceiling: 'abaixo do teto', dividend: 'proventos', budget: 'orçamento' })[x]).join(', ')}`;
+    scope = (p.sections || []).some(x => x === 'ceiling' || x === 'dividend') ? reminderScopeLabel(r.scope) : '';
   }
   const w = r.window || {};
+  const bits = [];
   if (REMINDER_TYPES[r.type].usesWindow) {
-    if (Array.isArray(w.days) && w.days.length && w.days.length < 7) s += ` · só ${w.days.map(d => REMINDER_WEEKDAYS[d][1]).join('/')}`;
-    if (w.from && w.to) s += ` · das ${w.from} às ${w.to}`;
-    if (w.marketOnly) s += ' · só com a B3 aberta';
+    if (Array.isArray(w.days) && w.days.length && w.days.length < 7) bits.push(`só ${w.days.map(d => REMINDER_WEEKDAYS[d][1]).join('/')}`);
+    if (w.from && w.to) bits.push(`das ${w.from} às ${w.to}`);
+    if (w.marketOnly) bits.push('só com a B3 aberta');
   }
-  return s;
+  return { what, scope, freq: fq, win: bits.join(' · ') };
 }
 
-function reminderRuleCardHtml(r) {
+// Resumo de uma linha (linha fechada, resumo ao vivo do editor e teste).
+function reminderRuleSummary(r) {
+  const x = reminderRuleParts(r);
+  return [x.what, x.scope && !/^Ativos e preços:/.test(x.scope) ? x.scope : '', x.freq, x.win].filter(Boolean).join(' · ');
+}
+
+// Detalhes (rotulo, texto) mostrados quando a linha e expandida.
+function reminderRuleDetails(r) {
+  const x = reminderRuleParts(r);
+  const ch = r.channels || {};
+  const how = [ch.toast ? 'balão no site' : '', ch.system ? 'notificação do celular/computador' : ''].filter(Boolean).join(' + ') || 'só no Histórico';
+  const rows = [['O que avisa', x.what]];
+  if (x.scope) rows.push([/^Ativos e preços:/.test(x.scope) ? 'Ativos e preços' : 'Para', x.scope.replace(/^Ativos e preços: /, '')]);
+  if (x.freq) rows.push(['Repetição', x.freq]);
+  if (REMINDER_TYPES[r.type].usesWindow) rows.push(['Quando pode avisar', x.win || 'qualquer dia e horário']);
+  rows.push(['Como avisa', `${how}${r.priority === 'high' ? ' · prioridade alta' : ''} · ${({ auto: 'agrupa automaticamente', always: 'sempre em 1 aviso', never: 'sem agrupar' })[r.group] || 'agrupa automaticamente'}`]);
+  if (r.note) rows.push(['Anotação', r.note]);
+  return rows;
+}
+
+// ---------- lista de lembretes: uma linha por lembrete, expansivel ----------
+const reminderExpanded = new Set();
+
+function reminderShortWhen(iso) {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+function reminderRowStateText(r) {
+  const stat = AppState.reminderState.stats[r.id];
+  if (!r.enabled) return 'Desligado';
+  if (r.snoozeUntil && Date.parse(r.snoozeUntil) > Date.now()) return `⏸ Adiado até ${reminderShortWhen(r.snoozeUntil)}`;
+  return stat && stat.last ? `Último aviso ${reminderShortWhen(stat.last)}` : 'Ainda não avisou';
+}
+
+function reminderRuleRowHtml(r) {
   const t = REMINDER_TYPES[r.type];
   const stat = AppState.reminderState.stats[r.id];
-  const snoozed = r.snoozeUntil && Date.parse(r.snoozeUntil) > Date.now();
-  const when = iso => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  const id = importEsc(r.id);
+  const sum = reminderRuleSummary(r);
   const chips = [`<span class="rem-chip">${importEsc(t.label)}</span>`];
   if (r.priority === 'high') chips.push('<span class="rem-chip warn">Prioridade alta</span>');
-  if (r.group === 'always') chips.push('<span class="rem-chip">Agrupa em 1 aviso</span>');
-  if (r.group === 'never') chips.push('<span class="rem-chip">Sem agrupar</span>');
   if (!r.channels.toast && !r.channels.system) chips.push('<span class="rem-chip warn">Só no histórico</span>');
-  const id = importEsc(r.id);
-  return `<div class="rem-card ${r.enabled ? '' : 'off'}">
-    <div class="rem-card-head">
-      <div class="rem-card-title"><span class="rem-ico">${t.icon}</span><span>${importEsc(r.name)}</span></div>
-      <label class="rem-switch" title="${r.enabled ? 'Ligado' : 'Desligado'}"><input type="checkbox" ${r.enabled ? 'checked' : ''} onchange="toggleReminderRule('${id}')" aria-label="Ligar ou desligar"><span></span></label>
+  const snoozed = r.snoozeUntil && Date.parse(r.snoozeUntil) > Date.now();
+  return `<details class="rem-row ${r.enabled ? '' : 'off'}" data-rid="${id}" ${reminderExpanded.has(r.id) ? 'open' : ''} ontoggle="reminderRowToggled(this)">
+    <summary class="rem-row-head"><div class="rem-row-grid">
+      <span class="rem-chev" aria-hidden="true">▸</span>
+      <span class="rem-row-ico">${t.icon}</span>
+      <span class="rem-row-name" title="${importEsc(r.name)}">${importEsc(r.name)}</span>
+      <span class="rem-row-sum" title="${importEsc(sum)}">${importEsc(sum)}</span>
+      <span class="rem-row-state">${importEsc(reminderRowStateText(r))}</span>
+      <label class="rem-switch" title="${r.enabled ? 'Ligado' : 'Desligado'}"><input type="checkbox" ${r.enabled ? 'checked' : ''} onchange="toggleReminderRule('${id}')" aria-label="Ligar ou desligar ${importEsc(r.name)}"><span></span></label>
+    </div></summary>
+    <div class="rem-row-body">
+      <div class="rem-chips">${chips.join('')}</div>
+      <dl class="rem-dl">${reminderRuleDetails(r).map(([k, v]) => `<div><dt>${importEsc(k)}</dt><dd>${importEsc(v)}</dd></div>`).join('')}</dl>
+      <div class="rem-meta">${stat && stat.last ? `Último aviso: ${new Date(stat.last).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · ${stat.count} no total` : 'Ainda não avisou'}${snoozed ? ` · ⏸ adiado até ${new Date(r.snoozeUntil).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}</div>
+      <div class="rem-actions">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openReminderEditor('${id}')">✏️ Editar</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="testReminderRule('${id}')">🧪 Testar</button>
+        <select class="select-field rem-snooze" aria-label="Adiar" onchange="if (this.value) snoozeReminderRule('${id}', this.value); this.value = ''">
+          <option value="">⏸ Adiar…</option><option value="1h">1 hora</option><option value="tomorrow">Até amanhã 8h</option><option value="week">1 semana</option><option value="off">Voltar a avisar</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="duplicateReminderRule('${id}')" title="Duplicar">⧉ Duplicar</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="rearmReminderRule('${id}')" title="Rearmar: voltar a avisar o que já avisou">↺ Rearmar</button>
+        <button type="button" class="btn btn-secondary btn-sm" style="color:var(--red);" onclick="deleteReminderRule('${id}')" title="Excluir">🗑 Excluir</button>
+      </div>
     </div>
-    <div class="rem-chips">${chips.join('')}</div>
-    <div class="rem-sum">${importEsc(reminderRuleSummary(r))}</div>
-    <div class="rem-meta">${stat && stat.last ? `Último aviso: ${when(stat.last)} · ${stat.count} no total` : 'Ainda não avisou'}${snoozed ? ` · ⏸ adiado até ${when(r.snoozeUntil)}` : ''}</div>
-    <div class="rem-actions">
-      <button type="button" class="btn btn-secondary btn-sm" onclick="openReminderEditor('${id}')">✏️ Editar</button>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="testReminderRule('${id}')">🧪 Testar</button>
-      <select class="select-field rem-snooze" aria-label="Adiar" onchange="if (this.value) snoozeReminderRule('${id}', this.value); this.value = ''">
-        <option value="">⏸ Adiar…</option><option value="1h">1 hora</option><option value="tomorrow">Até amanhã 8h</option><option value="week">1 semana</option><option value="off">Voltar a avisar</option>
-      </select>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="duplicateReminderRule('${id}')" title="Duplicar">⧉</button>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="rearmReminderRule('${id}')" title="Rearmar: voltar a avisar o que já avisou">↺</button>
-      <button type="button" class="btn btn-secondary btn-sm" style="color:var(--red);" onclick="deleteReminderRule('${id}')" title="Excluir">🗑</button>
-    </div>
-  </div>`;
+  </details>`;
+}
+
+function reminderRowToggled(el) {
+  const id = el && el.dataset && el.dataset.rid;
+  if (!id) return;
+  if (el.open) reminderExpanded.add(id); else reminderExpanded.delete(id);
+}
+
+function reminderExpandAll(open) {
+  (AppState.reminderRules || []).forEach(r => { if (open) reminderExpanded.add(r.id); else reminderExpanded.delete(r.id); });
+  document.querySelectorAll('#rem-view-rules details.rem-row').forEach(d => { d.open = !!open; });
+}
+
+function reminderCountText() {
+  const rules = AppState.reminderRules || [];
+  const on = rules.filter(r => r.enabled).length;
+  return `${rules.length} lembrete${rules.length === 1 ? '' : 's'} · ${on} ligado${on === 1 ? '' : 's'}`;
+}
+
+// Atualiza so a linha (sem recolher as outras nem pular a tela).
+function reminderRefreshRow(id) {
+  const r = reminderFindRule(id);
+  const old = document.querySelector(`#rem-view-rules details.rem-row[data-rid="${id}"]`);
+  if (!r || !old) { renderRemindersView(); return; }
+  old.outerHTML = reminderRuleRowHtml(r);
+  const c = document.getElementById('rem-count');
+  if (c) c.textContent = reminderCountText();
 }
 
 function renderReminderRules() {
@@ -21827,12 +21927,13 @@ function renderReminderRules() {
   if (!box) return;
   const rules = AppState.reminderRules;
   const settings = AppState.reminderSettings;
-  const on = rules.filter(r => r.enabled).length;
   let html = `<div class="rem-toolbar">
     <button type="button" class="btn btn-success" onclick="openReminderEditor()">➕ Novo lembrete</button>
     <button type="button" class="btn btn-secondary" onclick="openReminderTemplates()">📚 Modelos prontos</button>
     <button type="button" class="btn btn-secondary" onclick="reminderRunNow()">▶️ Verificar agora</button>
-    <span class="rem-count">${rules.length} lembrete${rules.length === 1 ? '' : 's'} · ${on} ligado${on === 1 ? '' : 's'}</span>
+    <button type="button" class="btn btn-secondary btn-sm" onclick="reminderExpandAll(true)" title="Abrir os detalhes de todos">⤢ Expandir todos</button>
+    <button type="button" class="btn btn-secondary btn-sm" onclick="reminderExpandAll(false)" title="Fechar os detalhes de todos">⤡ Recolher todos</button>
+    <span class="rem-count" id="rem-count">${reminderCountText()}</span>
   </div>`;
   if (!settings.enabled) {
     html += `<div class="rem-banner warn">⏸ Todos os lembretes estão pausados. <button type="button" class="btn btn-secondary btn-sm" onclick="reminderSetMaster(true)">Ligar de novo</button></div>`;
@@ -21840,7 +21941,7 @@ function renderReminderRules() {
     html += `<div class="rem-banner">📲 As notificações do sistema (celular/computador) ainda não estão ativas — os avisos aparecem só dentro do site. <button type="button" class="btn btn-secondary btn-sm" onclick="setReminderSubtab('settings')">Ativar</button></div>`;
   }
   html += rules.length
-    ? `<div class="rem-grid">${rules.map(reminderRuleCardHtml).join('')}</div>`
+    ? `<div class="rem-list">${rules.map(reminderRuleRowHtml).join('')}</div>`
     : `<div class="state-box"><div class="state-icon">🔔</div><div class="state-title">Nenhum lembrete criado</div><div class="state-desc">Clique em “Novo lembrete” ou escolha um modelo pronto.</div></div>`;
   box.innerHTML = html;
 }
