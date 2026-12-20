@@ -119,7 +119,8 @@ async function sendPush(device, alert, env, send = fetch) {
   const sub = subscription(JSON.parse(device.subscription));
   if (!sub) return 410;
   const payload = await buildPushPayload({ data: alert, options: { ttl: 3600 } }, sub, getVapid(env));
-  const response = await send(sub.endpoint, { ...payload, redirect: 'error', signal: AbortSignal.timeout(6000) });
+  // redirect 'manual': o Workers nao aceita 'error' sem a flag fetch_redirect_error; o 3xx volta sem ser seguido e conta como falha (status >= 300)
+  const response = await send(sub.endpoint, { ...payload, redirect: 'manual', signal: AbortSignal.timeout(6000) });
   await response.body?.cancel();
   return response.status;
 }
