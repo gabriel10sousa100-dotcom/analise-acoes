@@ -2628,6 +2628,7 @@
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="btn btn-success btn-sm bgpush-enable" id="background-push-enable" onclick="toggleBackgroundPush()" disabled>Ativar com o app fechado</button>
                 <button type="button" class="btn btn-secondary btn-sm bgpush-test" id="background-push-test" onclick="testBackgroundPush()" style="display:none;">Testar envio direto</button>
+                <button type="button" class="btn btn-secondary btn-sm bgpush-test" onclick="testBackgroundPush(20)" style="display:none;" title="O aviso sai cerca de 20 segundos depois: feche o app e veja se ele chega">Testar com o app fechado</button>
               </div>
               <p id="background-push-status" class="card-subtitle bgpush-status" role="status" style="margin-top:4px;"></p>
             </div>
@@ -20901,7 +20902,7 @@ async function toggleBackgroundPush() {
   }
 }
 
-async function testBackgroundPush() {
+async function testBackgroundPush(delay = 0) {
   const user = firebaseAuthRef?.currentUser;
   const device = backgroundPushDevice(user);
   if (!device || backgroundPushBusy) return;
@@ -20909,8 +20910,15 @@ async function testBackgroundPush() {
   backgroundPushMessage = '';
   renderBackgroundPushSettings();
   try {
-    await backgroundPushRequest('POST', { endpoint: device.endpoint, action: 'test' }, user);
-    showToast('Notificação de teste enviada.', 'success');
+    await backgroundPushRequest('POST', { endpoint: device.endpoint, action: 'test', ...(delay ? { delay } : {}) }, user);
+    if (delay) {
+      const text = `Feche o app agora: o aviso de teste chega em cerca de ${delay} segundos, mesmo com o app fechado.`;
+      backgroundPushMessage = text;
+      showToast(text, 'success');
+      setTimeout(() => { if (backgroundPushMessage === text) { backgroundPushMessage = ''; renderBackgroundPushSettings(); } }, 40000);
+    } else {
+      showToast('Notificação de teste enviada.', 'success');
+    }
   } catch (error) {
     if (error.status === 410) {
       const registration = await navigator.serviceWorker.getRegistration().catch(() => null);
@@ -22404,7 +22412,8 @@ function renderReminderSettings() {
       <p class="rem-hint" style="margin-top:10px;"><strong>Com o app fechado</strong> — o serviço de envio avisa vencimentos de faturas, custos fixos e pagamentos programados e a data-com dos proventos, mesmo com o app fechado. Entre na sua conta e ative em cada aparelho (celular e computador).</p>
       <div class="rem-toolbar">
         <button type="button" class="btn btn-success btn-sm bgpush-enable" onclick="toggleBackgroundPush()" disabled>Ativar com o app fechado</button>
-        <button type="button" class="btn btn-secondary btn-sm bgpush-test" onclick="testBackgroundPush()" style="display:none;">Testar envio direto</button></div>
+        <button type="button" class="btn btn-secondary btn-sm bgpush-test" onclick="testBackgroundPush()" style="display:none;">Testar envio direto</button>
+        <button type="button" class="btn btn-secondary btn-sm bgpush-test" onclick="testBackgroundPush(20)" style="display:none;" title="O aviso sai cerca de 20 segundos depois: feche o app e veja se ele chega">Testar com o app fechado</button></div>
       <p class="rem-hint bgpush-status" role="status"></p>
       <p class="rem-hint" style="margin-top:12px;"><strong>Com o app aberto</strong> — avisos de preço, lembretes por data e hora, resumo programado, orçamento e saldos chegam quando o app (ou o site) estiver aberto; os que ficaram para trás são avisados assim que você abrir.</p>
       <div class="rem-toolbar">

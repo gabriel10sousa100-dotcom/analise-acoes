@@ -15,6 +15,9 @@ const kinds = new Map([
 const localDay = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit'
 });
+const localHour = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' });
+const SEND_FROM_HOUR = 8;
+const SEND_UNTIL_HOUR = 21;
 const googleKeys = createRemoteJWKSet(new URL(
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
 ));
@@ -62,6 +65,12 @@ function subscription(raw) {
 async function deviceId(url) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(url));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+// Avisos de vencimento so saem de dia (hora de Brasilia); de madrugada esperam a janela abrir.
+export function inSendWindow(now) {
+  const hour = Number(localHour.format(now));
+  return hour >= SEND_FROM_HOUR && hour < SEND_UNTIL_HOUR;
 }
 
 export function isDate(value) {
@@ -118,7 +127,7 @@ function getVapid(env) {
 async function sendPush(device, alert, env, send = fetch) {
   const sub = subscription(JSON.parse(device.subscription));
   if (!sub) return 410;
-  const payload = await buildPushPayload({ data: alert, options: { ttl: 3600 } }, sub, getVapid(env));
+  const payload = await buildPushPayload({ data: alert, options: { ttl: 3600, urgency: 'high' } }, sub, getVapid(env));
   // redirect 'manual': o Workers nao aceita 'error' sem a flag fetch_redirect_error; o 3xx volta sem ser seguido e conta como falha (status >= 300)
   const response = await send(sub.endpoint, { ...payload, redirect: 'manual', signal: AbortSignal.timeout(6000) });
   await response.body?.cancel();
@@ -145,7 +154,7 @@ async function removeDevice(db, id, uid) {
 
 export function createWorker({ authenticate = firebaseUid, send = fetch } = {}) {
   return {
-    async fetch(request, env) {
+    async fetch(request, env, ctx) {
       const origin = request.headers.get('Origin');
       const headers = { 'Cache-Control': 'no-store', 'Vary': 'Origin' };
       if (ORIGINS.has(origin)) {
@@ -190,9 +199,22 @@ export function createWorker({ authenticate = firebaseUid, send = fetch } = {}) 
           const device = await db.prepare(`UPDATE push_devices SET tested_at = ?
             WHERE id = ? AND uid = ? AND tested_at < ? RETURNING subscription`).bind(now, id, uid, now - 30000).first();
           if (!device) return fail('Ative neste aparelho ou aguarde antes de testar novamente.', 409);
-          const status = await sendPush(device, {
-            title: '🔔 Teste do B3 Ações', body: 'Ativação confirmada neste aparelho.', tag: 'b3-teste', tab: 'cfg'
-          }, env, send);
+          // delay: o aviso sai depois de alguns segundos, dando tempo de fechar o app para testar o envio em segundo plano
+          const delay = Number.isInteger(body.delay) && body.delay >= 5 && body.delay <= 20 ? body.delay : 0;
+          const alert = {
+            title: '🔔 Teste do B3 Ações', tag: 'b3-teste', tab: 'cfg',
+            body: delay ? 'Chegou com o app fechado: o envio em segundo plano está funcionando.' : 'Ativação confirmada neste aparelho.'
+          };
+          if (delay) {
+            const later = (async () => {
+              await new Promise(resolve => setTimeout(resolve, delay * 1000));
+              const result = await sendPush(device, alert, env, send);
+              if ([404, 410].includes(result)) await removeDevice(db, id, uid);
+            })().catch(error => console.warn('push: teste adiado falhou', error?.name, error?.message));
+            ctx?.waitUntil?.(later);
+            return json({ ok: true, delay });
+          }
+          const status = await sendPush(device, alert, env, send);
           if ([404, 410].includes(status)) {
             await removeDevice(db, id, uid);
             return fail('A inscrição expirou. Ative novamente.', 410);
@@ -230,6 +252,7 @@ export function createWorker({ authenticate = firebaseUid, send = fetch } = {}) 
         const claim = await db.prepare('UPDATE push_devices SET next_check = ? WHERE id = ? AND uid = ? AND next_check <= ?')
           .bind(retryAt, id, uid, timestamp).run();
         if (!claim.meta.changes) continue;
+        if (!inSendWindow(now)) continue;
         try {
           const seen = JSON.parse(device.sent);
           const due = dueReminders(JSON.parse(device.reminders), seen, device.days, now);
