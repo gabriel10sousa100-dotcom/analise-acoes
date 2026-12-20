@@ -2002,6 +2002,7 @@
           <summary>Como funciona o Preço Teto Projetivo</summary>
           <div class="didactic-body">
             <p>O lucro por ação multiplicado pela parte distribuída (payout) dá o dividendo esperado por ação. Divida esse dividendo pelo rendimento anual que você deseja para obter o preço teto.</p>
+            <p>Esse rendimento anual (DY exigido) abre, em cada ação, com o "DY exig." dela na sua planilha de preço teto (ou 6%, se ela não estiver na planilha). O que você trocar no pop-up fica salvo só para aquela ação.</p>
             <p>A margem mostra a diferença entre teto e cotação como porcentagem do teto. As maiores margens aparecem primeiro no ranking.</p>
           </div>
         </details>
@@ -6505,12 +6506,21 @@ async function renderTetoPlanilhaView() {
 
 const TETO_PROJETIVO_FIELDS = [
   { key: 'profit', label: 'Lucro projetado', unit: 'R$ milhões' },
-  { key: 'shares', label: 'Nº de papéis', min: 'positive' },
+  { key: 'shares', label: 'Nº de papéis', unit: 'unidades', min: 'positive' },
   { key: 'lpa', label: 'Lucro por ação', unit: 'R$' },
   { key: 'payout', label: 'Payout', unit: '%', min: 'nonnegative' }
 ];
 const TETO_PROJETIVO_UNIT_FACTORS = { ALUP11: 3, BPAC11: 3, KLBN11: 5, SANB11: 2, SAPR11: 5, TAEE11: 3 };
 const TETO_PROJETIVO_DEFAULT_DY = 6;
+
+// DY exigido com que a acao abre no pop-up enquanto voce nao trocou: o "DY exig." dela na sua planilha de preco teto
+// (se ela estiver la) ou 6%. O que voce trocar fica salvo so para aquela acao (precoTetoProjetivo[simbolo].dy).
+function tetoProjetivoDefaultDy(symbol) {
+  const sheet = AppState.precoTetoSheet || {};
+  const dy = Number(sheet[symbol]?.dyExig);
+  if (dy > 0) return { value: dy, source: 'sheet' };
+  return { value: TETO_PROJETIVO_DEFAULT_DY, source: Object.keys(sheet).length ? 'missing' : 'nosheet' };
+}
 
 function tetoProjetivoYears() {
   const year = Number(new Date().toLocaleString('en-US', { year: 'numeric', timeZone: 'America/Sao_Paulo' }));
@@ -6694,9 +6704,12 @@ function tetoProjetivoInputText(value) {
   return Number.isFinite(value) ? value.toLocaleString('pt-BR', { useGrouping: false, maximumSignificantDigits: 21 }) : '';
 }
 
-function renderTetoProjetivoMatrix(years, saved) {
+function renderTetoProjetivoMatrix(years, saved, symbol) {
   const table = document.getElementById('teto-projetivo-matrix');
   const columns = ['base', ...years];
+  const dyDefault = tetoProjetivoDefaultDy(symbol);
+  const dyHint = dyDefault.source === 'sheet' ? `Padrão da planilha: ${tetoProjetivoInputText(dyDefault.value)}%`
+    : `Padrão ${TETO_PROJETIVO_DEFAULT_DY}% · ${dyDefault.source === 'missing' ? 'fora da planilha' : 'planilha não carregada'}`;
   const resultCell = (key, column) => `<td data-result="${key}" data-column="${column}">—</td>`;
   const resultRow = (key, label, rowClass = '') => `<tr class="${rowClass}"><th scope="row">${label}</th>${columns.map(column => resultCell(key, column)).join('')}</tr>`;
   table.tHead.innerHTML = `<tr><th scope="col">Dado</th><th scope="col">Base do app<small>Últimos 12 meses</small></th>
@@ -6715,8 +6728,8 @@ function renderTetoProjetivoMatrix(years, saved) {
   table.tBodies[0].innerHTML = `${fields}
     ${resultRow('dpa', 'Dividendos por ação')}
     ${resultRow('yieldAtPrice', 'DY à cotação')}
-    <tr><th scope="row">DY exigido <small>% ao ano</small></th><td colspan="${columns.length}">
-      <input class="input-field" name="dy" inputmode="decimal" data-min="positive" required aria-label="Rendimento anual desejado (DY %)" value="${tetoProjetivoInputText(saved?.dy ?? TETO_PROJETIVO_DEFAULT_DY)}">
+    <tr><th scope="row">DY exigido <small>% ao ano</small><small data-dy-hint>${dyHint}</small></th><td colspan="${columns.length}">
+      <input class="input-field" name="dy" inputmode="decimal" data-min="positive" required aria-label="Rendimento anual desejado (DY %)" value="${tetoProjetivoInputText(saved?.dy ?? dyDefault.value)}">
     </td></tr>
     ${resultRow('teto', 'Preço teto', 'teto-projetivo-total')}
     ${resultRow('margin', 'Margem de segurança')}`;
@@ -6888,7 +6901,7 @@ function persistTetoProjetivoForm(form) {
     const bad = form.querySelector(':invalid');
     return { status: 'invalid', field: bad ? (bad.getAttribute('aria-label') || bad.closest('label')?.textContent.trim() || '') : '' };
   }
-  const hasSavedValues = Object.keys(years).length > 0 || dy !== TETO_PROJETIVO_DEFAULT_DY || price != null;
+  const hasSavedValues = Object.keys(years).length > 0 || dy !== tetoProjetivoDefaultDy(symbol).value || price != null;
   const core = hasSavedValues ? { dy, price, years } : null;
   const unchanged = core ? !!previous && JSON.stringify({ dy: previous.dy, price: previous.price == null ? null : previous.price, years: previous.years }) === JSON.stringify(core) : !previous;
   if (unchanged) return { status: 'unchanged' };
@@ -6936,7 +6949,7 @@ function fillTetoProjetivoForm(form, symbol) {
   const years = [...new Set([...referenceYears, selectedYear])].sort((a, b) => a - b);
   form.elements.price.value = tetoProjetivoInputText(saved?.price);
   document.getElementById('teto-projetivo-manual-price').open = saved?.price != null;
-  renderTetoProjetivoMatrix(years, saved);
+  renderTetoProjetivoMatrix(years, saved, symbol);
   updateTetoProjetivoResults(form);
 }
 
@@ -6944,7 +6957,7 @@ function clearTetoProjetivoDraft(form) {
   if (AppState.precoTetoProjetivo[form.dataset.symbol] &&
       !confirm('Limpar todos os campos? Como o app salva sozinho, isso apaga a simulação salva desta ação. Enquanto o pop-up estiver aberto, dá para voltar com "Desfazer alterações".')) return;
   form.querySelectorAll('input').forEach(input => { input.value = ''; });
-  form.elements.dy.value = TETO_PROJETIVO_DEFAULT_DY;
+  form.elements.dy.value = tetoProjetivoInputText(tetoProjetivoDefaultDy(form.dataset.symbol).value);
   document.getElementById('teto-projetivo-manual-price').open = false;
   updateTetoProjetivoResults(form);
   tetoProjetivoAutosaveForm = form;
