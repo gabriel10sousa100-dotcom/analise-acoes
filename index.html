@@ -591,6 +591,17 @@
     .teto-projetivo-autosave[data-state="saved"] .teto-projetivo-autosave-msg { color: var(--green); font-weight: 700; }
     .teto-projetivo-autosave[data-state="invalid"], .teto-projetivo-autosave[data-state="error"], .teto-projetivo-autosave[data-state="notfavorite"] { background-image: linear-gradient(var(--yellow-glow), var(--yellow-glow)); border-color: rgba(146, 97, 13, 0.4); }
     .teto-projetivo-autosave[data-state="invalid"] .teto-projetivo-autosave-msg, .teto-projetivo-autosave[data-state="error"] .teto-projetivo-autosave-msg, .teto-projetivo-autosave[data-state="notfavorite"] .teto-projetivo-autosave-msg { color: var(--text); font-weight: 600; }
+    .teto-projetivo-history { margin: 0 0 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card-elevated); }
+    .teto-projetivo-history > summary { cursor: pointer; padding: 8px 12px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+    .teto-projetivo-history[open] > summary { border-bottom: 1px solid var(--border); }
+    .teto-projetivo-history-body { max-height: 260px; overflow: auto; padding: 10px 12px; font-size: 12.5px; }
+    .teto-projetivo-history-body ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+    .teto-projetivo-history-body ul { list-style: none; margin: 4px 0 0; padding: 0 0 0 10px; border-left: 2px solid var(--border-active); display: grid; gap: 3px; color: var(--text-muted); }
+    .teto-projetivo-history-when { font-size: 12px; font-weight: 700; color: var(--text); }
+    .teto-projetivo-history-what { color: var(--text-sub); }
+    .teto-projetivo-history-body strong { color: var(--text); font-variant-numeric: tabular-nums; }
+    .teto-projetivo-history-note { margin: 0; color: var(--text-sub); font-style: italic; }
+    .teto-projetivo-empty { color: var(--text-sub); }
     .teto-projetivo-quote small { color: var(--text-sub); }
     .teto-projetivo-manual-price { margin: 8px 0 12px; font-size: 12px; color: var(--text-sub); }
     .teto-projetivo-manual-price summary { cursor: pointer; width: fit-content; }
@@ -2965,6 +2976,10 @@
   <form id="teto-projetivo-form" oninput="updateTetoProjetivoResults(this); scheduleTetoProjetivoAutosave(this)" onsubmit="event.preventDefault()"
         onkeydown="if (event.key === 'Enter' && event.target.matches('input')) { event.preventDefault(); confirmTetoProjetivo(this); }">
     <p class="teto-projetivo-autosave" id="teto-projetivo-autosave" role="status" aria-live="polite"></p>
+    <details class="teto-projetivo-history" id="teto-projetivo-history">
+      <summary>🕘 Histórico de alterações <span id="teto-projetivo-history-count"></span></summary>
+      <div class="teto-projetivo-history-body" id="teto-projetivo-history-list"></div>
+    </details>
     <div class="teto-projetivo-quote">
       <p>Preço atual <strong id="teto-projetivo-quote">—</strong> <small id="teto-projetivo-quote-time-modal"></small></p>
       <a class="btn btn-secondary btn-sm" id="teto-projetivo-market-link" target="_blank" rel="noopener noreferrer">MarketScreener</a>
@@ -3860,7 +3875,7 @@ const AUTO_CLOUD_SYNC_KEYS = new Set([
   'b3_finance_accounts', 'b3_finance_categories', 'b3_finance_transactions',
   'b3_finance_goals', 'b3_finance_fixed_costs', 'b3_finance_changelog',
   'b3_finance_category_rules', 'b3_finance_networth_history', 'b3_finance_budgets', 'b3_finance_investment_goal',
-  'b3_finance_layout', 'b3_preco_teto_projetivo',
+  'b3_finance_layout', 'b3_preco_teto_projetivo', 'b3_preco_teto_projetivo_log',
   'b3_reminder_rules', 'b3_reminder_settings'
 ]);
 const AUTO_CLOUD_SYNC_DEBOUNCE_MS = 8000;
@@ -5243,6 +5258,15 @@ const AppState = {
   precoTetoProjetivo: (() => {
     try {
       return JSON.parse(localStorage.getItem('b3_preco_teto_projetivo') || '{}') || {};
+    } catch {
+      return {};
+    }
+  })(),
+  // historico do que foi alterado em cada simulacao: { SIMBOLO: [ { at, kind, changes: [ { f, y?, from, to } ] } ] } (mais novo primeiro)
+  precoTetoProjetivoLog: (() => {
+    try {
+      const log = JSON.parse(localStorage.getItem('b3_preco_teto_projetivo_log') || '{}');
+      return log && typeof log === 'object' && !Array.isArray(log) ? log : {};
     } catch {
       return {};
     }
@@ -6758,9 +6782,11 @@ function openTetoProjetivo(symbol) {
   form.dataset.symbol = symbol;
   form.dataset.selectedYear = selectedYear;
   fillTetoProjetivoForm(form, symbol);
-  tetoProjetivoSnapshot = { symbol, record: saved ? JSON.parse(JSON.stringify(saved)) : null };
+  tetoProjetivoSnapshot = { symbol, record: saved ? JSON.parse(JSON.stringify(saved)) : null, log: JSON.parse(JSON.stringify(AppState.precoTetoProjetivoLog[symbol] || [])) };
   tetoProjetivoDirty = false;
   setTetoProjetivoStatus('idle');
+  document.getElementById('teto-projetivo-history').open = false;
+  renderTetoProjetivoHistory();
   dialog.showModal();
   dialog.scrollTop = 0;
   dialog.querySelector('.teto-projetivo-matrix').scrollLeft = 0;
@@ -6914,6 +6940,7 @@ function persistTetoProjetivoForm(form) {
     return { status: 'error' };
   }
   AppState.precoTetoProjetivo = all;
+  logTetoProjetivoChange(symbol, tetoProjetivoDiff(symbol, previous, all[symbol] || null), core ? 'edit' : 'clear', updatedAt);
   return { status: core ? 'saved' : 'cleared', updatedAt };
 }
 
@@ -6923,7 +6950,7 @@ function runTetoProjetivoAutosave() {
   const form = tetoProjetivoAutosaveForm;
   if (!form) return null;
   const res = persistTetoProjetivoForm(form);
-  if (res.status === 'saved' || res.status === 'cleared') tetoProjetivoDirty = true;
+  if (res.status === 'saved' || res.status === 'cleared') { tetoProjetivoDirty = true; renderTetoProjetivoHistory(); }
   setTetoProjetivoStatus(res.status === 'unchanged' ? 'idle' : res.status, res.field);
   return res;
 }
@@ -6979,9 +7006,11 @@ function undoTetoProjetivoChanges() {
     return;
   }
   AppState.precoTetoProjetivo = all;
+  restoreTetoProjetivoLog(snap.symbol, snap.log);
   tetoProjetivoDirty = true;
   fillTetoProjetivoForm(form, snap.symbol);
   setTetoProjetivoStatus('idle');
+  renderTetoProjetivoHistory();
   showToast('Alterações desfeitas: voltou ao que estava salvo quando você abriu a simulação.', 'info');
 }
 
@@ -7000,6 +7029,94 @@ function onTetoProjetivoDialogClose() {
   if (tetoProjetivoDirty) { tetoProjetivoDirty = false; renderTetoProjetivoView(); }
   const button = symbol && document.querySelector(`#teto-projetivo-rows [data-symbol="${symbol}"]`);
   (button || document.getElementById('teto-projetivo-search')).focus();
+}
+
+// ---------- historico de alteracoes da simulacao (aba expansivel no pop-up) ----------
+const TETO_PROJETIVO_LOG_KEY = 'b3_preco_teto_projetivo_log';
+const TETO_PROJETIVO_LOG_MAX = 60;           // entradas guardadas por acao
+const TETO_PROJETIVO_LOG_MERGE_MS = 120000;  // ajustes seguidos (ate 2 min) entram na mesma linha do historico
+const TETO_PROJETIVO_FIELD_LABEL = { dy: 'DY exigido', price: 'Cotação manual', profit: 'Lucro projetado', shares: 'Nº de papéis', lpa: 'Lucro por ação', payout: 'Payout' };
+
+// O que mudou entre duas versoes da simulacao (null = vazio / nao existe).
+function tetoProjetivoDiff(symbol, before, after) {
+  const defaultDy = tetoProjetivoDefaultDy(symbol).value;
+  const changes = [];
+  const add = (f, y, from, to) => { if (from !== to) changes.push(y ? { f, y, from, to } : { f, from, to }); };
+  add('dy', null, before?.dy ?? defaultDy, after?.dy ?? defaultDy);
+  add('price', null, before?.price ?? null, after?.price ?? null);
+  const years = [...new Set([...Object.keys(before?.years || {}), ...Object.keys(after?.years || {})])].sort();
+  for (const y of years) {
+    for (const { key } of TETO_PROJETIVO_FIELDS) add(key, y, before?.years?.[y]?.[key] ?? null, after?.years?.[y]?.[key] ?? null);
+  }
+  return changes;
+}
+
+function saveTetoProjetivoLog(all) {
+  AppState.precoTetoProjetivoLog = all;
+  try {
+    localStorage.setItem(TETO_PROJETIVO_LOG_KEY, JSON.stringify(all));
+  } catch { /* o historico e so informativo: se nao couber, a simulacao ja foi salva */ }
+}
+
+// Registra o que mudou. Ajustes seguidos (ate 2 min) viram uma linha so: fica o "de" mais antigo e o "para" mais novo,
+// e se o valor voltou ao que era antes a mudanca some. Limpar a simulacao ('clear') sempre abre uma linha propria.
+function logTetoProjetivoChange(symbol, changes, kind, at) {
+  if (!changes.length) return;
+  const all = { ...AppState.precoTetoProjetivoLog };
+  const list = [...(all[symbol] || [])];
+  const last = list[0];
+  if (kind === 'edit' && last && last.kind === 'edit' && Array.isArray(last.changes) && new Date(at) - new Date(last.at) < TETO_PROJETIVO_LOG_MERGE_MS) {
+    const merged = last.changes.map(c => ({ ...c }));
+    for (const c of changes) {
+      const i = merged.findIndex(m => m.f === c.f && m.y === c.y);
+      if (i < 0) merged.push({ ...c });
+      else if (merged[i].from === c.to) merged.splice(i, 1);
+      else merged[i].to = c.to;
+    }
+    if (merged.length) list[0] = { at, kind, changes: merged }; else list.shift();
+  } else {
+    list.unshift({ at, kind, changes });
+  }
+  list.length = Math.min(list.length, TETO_PROJETIVO_LOG_MAX);
+  if (list.length) all[symbol] = list; else delete all[symbol];
+  saveTetoProjetivoLog(all);
+}
+
+// "Desfazer alteracoes" tambem volta o historico ao que era quando o pop-up abriu.
+function restoreTetoProjetivoLog(symbol, list) {
+  const all = { ...AppState.precoTetoProjetivoLog };
+  if (list && list.length) all[symbol] = JSON.parse(JSON.stringify(list)); else delete all[symbol];
+  saveTetoProjetivoLog(all);
+}
+
+function tetoProjetivoFormatValue(field, value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '<em class="teto-projetivo-empty">vazio</em>';
+  const money = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  const text = field === 'dy' || field === 'payout' ? `${tetoProjetivoInputText(value)}%`
+    : field === 'price' || field === 'lpa' ? money(value)
+    : field === 'profit' ? `R$ ${NumFmt.num(value, Number.isInteger(value) ? 0 : 2)} mi`
+    : NumFmt.num(Number((value * 1e6).toPrecision(15)), 0); // papeis: guardados em milhoes, mostrados em unidades
+  return importEsc(text);
+}
+
+function renderTetoProjetivoHistory() {
+  const form = document.getElementById('teto-projetivo-form');
+  const body = document.getElementById('teto-projetivo-history-list');
+  if (!form || !body) return;
+  const symbol = form.dataset.symbol;
+  const list = (AppState.precoTetoProjetivoLog[symbol] || []).filter(entry => entry && Array.isArray(entry.changes));
+  document.getElementById('teto-projetivo-history-count').textContent = list.length ? `(${list.length})` : '';
+  if (!list.length) {
+    body.innerHTML = `<p class="teto-projetivo-history-note">${AppState.precoTetoProjetivo[symbol]
+      ? 'Esta simulação foi salva antes do histórico existir. As próximas alterações aparecem aqui.'
+      : 'Nenhuma alteração registrada ainda. As próximas aparecem aqui.'}</p>`;
+    return;
+  }
+  body.innerHTML = `<ol>${list.map(entry => `
+    <li><div class="teto-projetivo-history-when">${importEsc(tetoProjetivoWhen(entry.at))}${entry.kind === 'clear' ? ' <span class="badge badge-flat">Simulação limpa</span>' : ''}</div>
+      <ul>${entry.changes.map(c => `<li><span class="teto-projetivo-history-what">${importEsc(TETO_PROJETIVO_FIELD_LABEL[c.f] || c.f)}${c.y ? ` de ${importEsc(c.y)}` : ''}:</span>
+        ${tetoProjetivoFormatValue(c.f, c.from)} → <strong>${tetoProjetivoFormatValue(c.f, c.to)}</strong></li>`).join('')}</ul>
+    </li>`).join('')}</ol>`;
 }
 
 function updateTetoPlanilhaStats(rows) {
@@ -22933,6 +23050,7 @@ function buildBackupPayload() {
     portfolioDividends: AppState.portfolioDividends || [],
     portfolioGroups: AppState.portfolioGroups,
     precoTetoProjetivo: AppState.precoTetoProjetivo,
+    precoTetoProjetivoLog: AppState.precoTetoProjetivoLog || {},
     comparatorStocks: AppState.comparatorStocks || [],
     priceAlerts: AppState.priceAlerts || [],
     aiDiagnosisHistory: AppState.aiDiagnosisHistory || [],
@@ -22969,6 +23087,10 @@ function applyBackupPayload(data) {
   if (data.precoTetoProjetivo && typeof data.precoTetoProjetivo === 'object' && !Array.isArray(data.precoTetoProjetivo)) {
     localStorage.setItem('b3_preco_teto_projetivo', JSON.stringify(data.precoTetoProjetivo));
     AppState.precoTetoProjetivo = data.precoTetoProjetivo;
+  }
+  if (data.precoTetoProjetivoLog && typeof data.precoTetoProjetivoLog === 'object' && !Array.isArray(data.precoTetoProjetivoLog)) {
+    localStorage.setItem('b3_preco_teto_projetivo_log', JSON.stringify(data.precoTetoProjetivoLog));
+    AppState.precoTetoProjetivoLog = data.precoTetoProjetivoLog;
   }
   if (data.comparatorStocks) { AppState.comparatorStocks = data.comparatorStocks; localStorage.setItem('b3_comparator', JSON.stringify(data.comparatorStocks)); }
   if (data.priceAlerts) { AppState.priceAlerts = data.priceAlerts; localStorage.setItem('b3_price_alerts', JSON.stringify(data.priceAlerts)); }
