@@ -585,6 +585,12 @@
     #teto-projetivo-title { font-size: 22px; }
     .teto-projetivo-quote, .teto-projetivo-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
     .teto-projetivo-quote strong { font-variant-numeric: tabular-nums; }
+    #teto-projetivo-dialog { scroll-padding-top: 76px; }
+    .teto-projetivo-autosave { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0 0 10px; padding: 7px 10px; font-size: 12px; line-height: 1.45; color: var(--text-sub); background-color: var(--card-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); }
+    .teto-projetivo-autosave strong { color: var(--text); }
+    .teto-projetivo-autosave[data-state="saved"] .teto-projetivo-autosave-msg { color: var(--green); font-weight: 700; }
+    .teto-projetivo-autosave[data-state="invalid"], .teto-projetivo-autosave[data-state="error"], .teto-projetivo-autosave[data-state="notfavorite"] { background-image: linear-gradient(var(--yellow-glow), var(--yellow-glow)); border-color: rgba(146, 97, 13, 0.4); }
+    .teto-projetivo-autosave[data-state="invalid"] .teto-projetivo-autosave-msg, .teto-projetivo-autosave[data-state="error"] .teto-projetivo-autosave-msg, .teto-projetivo-autosave[data-state="notfavorite"] .teto-projetivo-autosave-msg { color: var(--text); font-weight: 600; }
     .teto-projetivo-quote small { color: var(--text-sub); }
     .teto-projetivo-manual-price { margin: 8px 0 12px; font-size: 12px; color: var(--text-sub); }
     .teto-projetivo-manual-price summary { cursor: pointer; width: fit-content; }
@@ -2950,12 +2956,14 @@
 </dialog>
 
 <dialog class="modal-box finance-dialog" id="teto-projetivo-dialog" aria-labelledby="teto-projetivo-title"
-        onkeydown="if (event.key === 'Escape') event.stopPropagation()">
+        onkeydown="if (event.key === 'Escape') event.stopPropagation()" onclose="onTetoProjetivoDialogClose()">
   <div class="modal-header">
     <h2 class="modal-title" id="teto-projetivo-title">Preço Teto Projetivo</h2>
     <button type="button" class="modal-close" aria-label="Fechar simulação" onclick="this.closest('dialog').close()" autofocus>✕</button>
   </div>
-  <form id="teto-projetivo-form" oninput="updateTetoProjetivoResults(this)" onsubmit="saveTetoProjetivo(event)">
+  <form id="teto-projetivo-form" oninput="updateTetoProjetivoResults(this); scheduleTetoProjetivoAutosave(this)" onsubmit="event.preventDefault()"
+        onkeydown="if (event.key === 'Enter' && event.target.matches('input')) { event.preventDefault(); confirmTetoProjetivo(this); }">
+    <p class="teto-projetivo-autosave" id="teto-projetivo-autosave" role="status" aria-live="polite"></p>
     <div class="teto-projetivo-quote">
       <p>Preço atual <strong id="teto-projetivo-quote">—</strong> <small id="teto-projetivo-quote-time-modal"></small></p>
       <a class="btn btn-secondary btn-sm" id="teto-projetivo-market-link" target="_blank" rel="noopener noreferrer">MarketScreener</a>
@@ -2983,11 +2991,11 @@
       <p class="card-subtitle" style="margin-top:4px;">Dividendo por ação = LPA × payout. DY = dividendo por ação ÷ cotação usada. Preço teto = dividendo por ação ÷ DY exigido. Margem = diferença entre teto e cotação ÷ teto.</p>
     </details>
     <div class="teto-projetivo-footer">
-      <p class="card-subtitle"><a id="teto-projetivo-base-link" target="_blank" rel="noopener noreferrer">Base de 12 meses no Investidor10</a><br>Os campos vazios usam os dados da base quando disponíveis.</p>
+      <p class="card-subtitle"><a id="teto-projetivo-base-link" target="_blank" rel="noopener noreferrer">Base de 12 meses no Investidor10</a><br>Os campos vazios usam os dados da base quando disponíveis. As alterações são salvas automaticamente.</p>
       <div style="display:flex; flex-wrap:wrap; gap:8px;">
         <button type="button" class="btn btn-secondary" onclick="clearTetoProjetivoDraft(this.form)">Limpar campos</button>
-        <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancelar</button>
-        <button type="submit" class="btn btn-primary">Salvar simulação</button>
+        <button type="button" class="btn btn-secondary" id="teto-projetivo-undo" onclick="undoTetoProjetivoChanges()" title="Volta ao que estava salvo quando você abriu este pop-up" disabled>↩ Desfazer alterações</button>
+        <button type="button" class="btn btn-primary" onclick="this.closest('dialog').close()">Fechar</button>
       </div>
     </div>
   </form>
@@ -6736,10 +6744,10 @@ function openTetoProjetivo(symbol) {
 
   form.dataset.symbol = symbol;
   form.dataset.selectedYear = selectedYear;
-  form.elements.price.value = tetoProjetivoInputText(saved?.price);
-  document.getElementById('teto-projetivo-manual-price').open = saved?.price != null;
-  renderTetoProjetivoMatrix(years, saved);
-  updateTetoProjetivoResults(form);
+  fillTetoProjetivoForm(form, symbol);
+  tetoProjetivoSnapshot = { symbol, record: saved ? JSON.parse(JSON.stringify(saved)) : null };
+  tetoProjetivoDirty = false;
+  setTetoProjetivoStatus('idle');
   dialog.showModal();
   dialog.scrollTop = 0;
   dialog.querySelector('.teto-projetivo-matrix').scrollLeft = 0;
@@ -6830,47 +6838,155 @@ function updateTetoProjetivoResults(form) {
   });
 }
 
-function clearTetoProjetivoDraft(form) {
-  form.querySelectorAll('input').forEach(input => { input.value = ''; });
-  form.elements.dy.value = TETO_PROJETIVO_DEFAULT_DY;
-  document.getElementById('teto-projetivo-manual-price').open = false;
-  updateTetoProjetivoResults(form);
+// ---------- salvamento automatico da simulacao (sem botao "Salvar simulacao") ----------
+let tetoProjetivoAutosaveTimer = null;
+let tetoProjetivoAutosaveForm = null;
+let tetoProjetivoSnapshot = null; // { symbol, record }: a simulacao como estava quando o pop-up abriu (para "Desfazer")
+let tetoProjetivoDirty = false;   // houve gravacao: a tabela de fundo precisa ser redesenhada ao fechar
+
+function tetoProjetivoWhen(iso) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : `${d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })} às ${d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })}`;
 }
 
-function saveTetoProjetivo(event) {
-  event.preventDefault();
-  const form = event.currentTarget;
+// Linha de situacao no topo do pop-up: data da ultima alteracao + o que o salvamento automatico esta fazendo.
+function setTetoProjetivoStatus(state, detail = '') {
+  const el = document.getElementById('teto-projetivo-autosave');
+  const form = document.getElementById('teto-projetivo-form');
+  if (!el || !form) return;
+  const rec = AppState.precoTetoProjetivo[form.dataset.symbol];
+  const undo = document.getElementById('teto-projetivo-undo');
+  if (undo) undo.disabled = !tetoProjetivoSnapshot || JSON.stringify(rec || null) === JSON.stringify(tetoProjetivoSnapshot.record);
+  const last = !rec ? 'Ainda sem alterações salvas'
+    : rec.updatedAt ? `Última alteração: <strong>${importEsc(tetoProjetivoWhen(rec.updatedAt))}</strong>`
+    : 'Última alteração: <strong>sem data</strong> (simulação salva antes deste recurso)';
+  const msg = {
+    saving: '⏳ Salvando…', saved: '✔ Salvo automaticamente', cleared: 'Simulação limpa: nada salvo',
+    invalid: `⚠️ Não salvo: ${detail ? `valor inválido em ${importEsc(detail)}` : 'há um campo com valor inválido'}`, notfavorite: '⚠️ Adicione a ação aos favoritos para salvar',
+    error: '⚠️ Não foi possível salvar neste aparelho'
+  }[state] || '';
+  el.dataset.state = state || 'idle';
+  el.setAttribute('aria-busy', state === 'saving' ? 'true' : 'false');
+  el.innerHTML = `<span>🕒 ${last}</span>${msg ? `<span class="teto-projetivo-autosave-msg">${msg}</span>` : ''}`;
+}
+
+// Le o formulario e grava a simulacao. Nao mostra balao de validacao (da pra digitar sem ser interrompido) e
+// so mexe na data da ultima alteracao quando algo realmente mudou.
+function persistTetoProjetivoForm(form) {
   const symbol = form.dataset.symbol;
-  if (!isTetoProjetivoStock(symbol) || !isAssetFavorite(symbol)) {
-    showToast('Adicione a ação aos favoritos para salvar a simulação.', 'info');
-    return;
-  }
-  const all = { ...AppState.precoTetoProjetivo };
-  const years = { ...all[symbol]?.years };
+  if (!isTetoProjetivoStock(symbol) || !isAssetFavorite(symbol)) return { status: 'notfavorite' };
+  const previous = AppState.precoTetoProjetivo[symbol] || null;
   const dy = readTetoProjetivoInput(form.elements.dy);
   const price = readTetoProjetivoInput(form.elements.price);
+  const years = { ...(previous && previous.years) };
   form.querySelectorAll('[data-year]').forEach(({ dataset: { year } }) => {
     const assumptions = readTetoProjetivoYear(form, year);
     if (Object.values(assumptions).some(Number.isFinite)) years[year] = assumptions;
     else delete years[year];
   });
-  if (!form.reportValidity()) return;
+  if (!form.checkValidity()) {
+    const bad = form.querySelector(':invalid');
+    return { status: 'invalid', field: bad ? (bad.getAttribute('aria-label') || bad.closest('label')?.textContent.trim() || '') : '' };
+  }
   const hasSavedValues = Object.keys(years).length > 0 || dy !== TETO_PROJETIVO_DEFAULT_DY || price != null;
-  if (hasSavedValues) all[symbol] = { dy, price, years };
-  else delete all[symbol];
-
+  const core = hasSavedValues ? { dy, price, years } : null;
+  const unchanged = core ? !!previous && JSON.stringify({ dy: previous.dy, price: previous.price == null ? null : previous.price, years: previous.years }) === JSON.stringify(core) : !previous;
+  if (unchanged) return { status: 'unchanged' };
+  const all = { ...AppState.precoTetoProjetivo };
+  const updatedAt = new Date().toISOString();
+  if (core) all[symbol] = { ...core, updatedAt }; else delete all[symbol];
   try {
     localStorage.setItem('b3_preco_teto_projetivo', JSON.stringify(all));
   } catch {
-    showToast('Não foi possível salvar a simulação neste aparelho.', 'error');
+    return { status: 'error' };
+  }
+  AppState.precoTetoProjetivo = all;
+  return { status: core ? 'saved' : 'cleared', updatedAt };
+}
+
+function runTetoProjetivoAutosave() {
+  clearTimeout(tetoProjetivoAutosaveTimer);
+  tetoProjetivoAutosaveTimer = null;
+  const form = tetoProjetivoAutosaveForm;
+  if (!form) return null;
+  const res = persistTetoProjetivoForm(form);
+  if (res.status === 'saved' || res.status === 'cleared') tetoProjetivoDirty = true;
+  setTetoProjetivoStatus(res.status === 'unchanged' ? 'idle' : res.status, res.field);
+  return res;
+}
+
+// Chamado a cada numero digitado: espera uma pausa curta na digitacao e grava.
+function scheduleTetoProjetivoAutosave(form) {
+  tetoProjetivoAutosaveForm = form;
+  clearTimeout(tetoProjetivoAutosaveTimer);
+  setTetoProjetivoStatus('saving');
+  tetoProjetivoAutosaveTimer = setTimeout(runTetoProjetivoAutosave, 600);
+}
+
+function flushTetoProjetivoAutosave() { return tetoProjetivoAutosaveTimer ? runTetoProjetivoAutosave() : null; }
+
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushTetoProjetivoAutosave(); });
+window.addEventListener('pagehide', flushTetoProjetivoAutosave);
+
+// Preenche os campos com o que esta salvo (abrir o pop-up e "Desfazer").
+function fillTetoProjetivoForm(form, symbol) {
+  const saved = AppState.precoTetoProjetivo[symbol];
+  const referenceYears = tetoProjetivoYears();
+  const selectedYear = Number(form.dataset.selectedYear) || referenceYears[0];
+  const years = [...new Set([...referenceYears, selectedYear])].sort((a, b) => a - b);
+  form.elements.price.value = tetoProjetivoInputText(saved?.price);
+  document.getElementById('teto-projetivo-manual-price').open = saved?.price != null;
+  renderTetoProjetivoMatrix(years, saved);
+  updateTetoProjetivoResults(form);
+}
+
+function clearTetoProjetivoDraft(form) {
+  if (AppState.precoTetoProjetivo[form.dataset.symbol] &&
+      !confirm('Limpar todos os campos? Como o app salva sozinho, isso apaga a simulação salva desta ação. Enquanto o pop-up estiver aberto, dá para voltar com "Desfazer alterações".')) return;
+  form.querySelectorAll('input').forEach(input => { input.value = ''; });
+  form.elements.dy.value = TETO_PROJETIVO_DEFAULT_DY;
+  document.getElementById('teto-projetivo-manual-price').open = false;
+  updateTetoProjetivoResults(form);
+  tetoProjetivoAutosaveForm = form;
+  runTetoProjetivoAutosave();
+}
+
+function undoTetoProjetivoChanges() {
+  const form = document.getElementById('teto-projetivo-form');
+  const snap = tetoProjetivoSnapshot;
+  if (!form || !snap || snap.symbol !== form.dataset.symbol) return;
+  clearTimeout(tetoProjetivoAutosaveTimer);
+  tetoProjetivoAutosaveTimer = null;
+  const all = { ...AppState.precoTetoProjetivo };
+  if (snap.record) all[snap.symbol] = JSON.parse(JSON.stringify(snap.record)); else delete all[snap.symbol];
+  try {
+    localStorage.setItem('b3_preco_teto_projetivo', JSON.stringify(all));
+  } catch {
+    setTetoProjetivoStatus('error');
     return;
   }
   AppState.precoTetoProjetivo = all;
-  form.closest('dialog').close();
-  renderTetoProjetivoView();
-  const button = document.querySelector(`#teto-projetivo-rows [data-symbol="${symbol}"]`);
+  tetoProjetivoDirty = true;
+  fillTetoProjetivoForm(form, snap.symbol);
+  setTetoProjetivoStatus('idle');
+  showToast('Alterações desfeitas: voltou ao que estava salvo quando você abriu a simulação.', 'info');
+}
+
+// Enter num campo: grava na hora (sem fechar o pop-up) e, se houver campo invalido, mostra qual.
+function confirmTetoProjetivo(form) {
+  tetoProjetivoAutosaveForm = form;
+  const res = runTetoProjetivoAutosave();
+  if (res && res.status === 'invalid') form.reportValidity();
+}
+
+// Ao fechar (X, Fechar ou Esc): garante o que estiver pendente, atualiza a tabela de fundo e devolve o foco.
+function onTetoProjetivoDialogClose() {
+  flushTetoProjetivoAutosave();
+  const form = document.getElementById('teto-projetivo-form');
+  const symbol = form && form.dataset.symbol;
+  if (tetoProjetivoDirty) { tetoProjetivoDirty = false; renderTetoProjetivoView(); }
+  const button = symbol && document.querySelector(`#teto-projetivo-rows [data-symbol="${symbol}"]`);
   (button || document.getElementById('teto-projetivo-search')).focus();
-  showToast(hasSavedValues ? 'Simulação salva.' : 'Simulação limpa.', 'success');
 }
 
 function updateTetoPlanilhaStats(rows) {
