@@ -3461,6 +3461,7 @@
     <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px;">
       <label style="font-size:11px; font-weight:700; color:var(--text-sub); text-transform:uppercase;">Fatura de:</label>
       <select class="select-field" id="finance-invoice-month-select" style="width:160px;" onchange="renderFinanceInvoiceModalContent()"></select>
+      <button type="button" class="btn btn-secondary btn-sm" style="color:var(--red); margin-left:auto;" title="Exclui só os lançamentos da fatura do mês selecionado (para importar essa fatura de novo)" onclick="clearCardInvoiceTransactions()">🗑️ Limpar lançamentos do mês</button>
     </div>
     <div id="finance-invoice-modal-content"></div>
   </div>
@@ -12080,7 +12081,6 @@ function renderFinanceCardsSection() {
           <div style="display:flex; align-items:center; gap:10px;">
             <span style="font-size:11px; color:var(--text-sub);">Fecha dia ${card.closingDay} · Vence dia ${card.dueDay}</span>
             <button class="btn btn-secondary btn-sm" onclick="openFinanceInvoiceModal('${card.id}')">👁️ Ver Fatura</button>
-            <button class="btn btn-secondary btn-sm" style="color:var(--red);" title="Exclui todos os lançamentos deste cartão (para importar as faturas de novo)" onclick="clearCardTransactions('${card.id}')">🗑️ Limpar lançamentos</button>
           </div>
         </div>
         <div class="grid grid-4">
@@ -13537,21 +13537,24 @@ function handleDeleteFinanceTransaction(id) {
   showToast('Lançamento excluído.', 'info');
 }
 
-// Exclui TODOS os lancamentos de um cartao (ex: para reimportar as faturas).
+// Exclui os lancamentos da FATURA do mes selecionado de um cartao (ex: para reimportar so essa fatura).
 // Pagamentos de fatura feitos pela conta corrente (transferencias) nao sao tocados.
-function clearCardTransactions(cardId) {
+function clearCardInvoiceTransactions() {
+  const cardId = document.getElementById('finance-invoice-card-id').value;
+  const month = document.getElementById('finance-invoice-month-select').value;
   const card = (AppState.financeAccounts || []).find(a => a.id === cardId);
-  if (!card) return;
-  const txs = (AppState.financeTransactions || []).filter(t => t.accountId === cardId);
-  if (!txs.length) { showToast('Este cartão não tem lançamentos.', 'info'); return; }
+  if (!card || !month) return;
+  const ids = new Set(getCardInvoiceForCycle(cardId, month).transactions.map(t => t.id));
+  const txs = (AppState.financeTransactions || []).filter(t => ids.has(t.id) && t.accountId === cardId);
+  if (!txs.length) { showToast('Esta fatura não tem lançamentos.', 'info'); return; }
   const total = txs.reduce((sum, t) => sum + (t.type === 'income' ? -1 : 1) * (Number(t.amount) || 0), 0);
-  const months = [...new Set(txs.map(t => t.invoiceMonth).filter(Boolean))].sort();
-  if (!confirm(`Excluir TODOS os ${txs.length} lançamentos do cartão "${card.name}" (soma R$ ${total.toFixed(2).replace('.', ',')}, faturas ${months[0] || '—'} a ${months[months.length - 1] || '—'})?\n\nIsso não pode ser desfeito. Os pagamentos de fatura feitos pela conta corrente não são apagados.`)) return;
-  AppState.financeTransactions = AppState.financeTransactions.filter(t => t.accountId !== cardId);
+  if (!confirm(`Excluir os ${txs.length} lançamentos da fatura ${month} do cartão "${card.name}" (soma R$ ${total.toFixed(2).replace('.', ',')})?\n\nSó esse mês é apagado; as outras faturas ficam como estão. Isso não pode ser desfeito. Os pagamentos de fatura feitos pela conta corrente não são apagados.`)) return;
+  AppState.financeTransactions = AppState.financeTransactions.filter(t => !txs.includes(t));
   localStorage.setItem('b3_finance_transactions', JSON.stringify(AppState.financeTransactions));
-  logFinanceChange('delete', 'transacao', `${txs.length} lançamentos do cartão "${card.name}" excluídos de uma vez`);
+  logFinanceChange('delete', 'transacao', `${txs.length} lançamentos da fatura ${month} do cartão "${card.name}" excluídos de uma vez`);
   renderFinanceView();
-  showToast(`${txs.length} lançamentos do cartão excluídos.`, 'info');
+  renderFinanceInvoiceModalContent();
+  showToast(`${txs.length} lançamentos da fatura ${month} excluídos.`, 'info');
 }
 
 function handleDeleteFinanceInstallmentGroup(groupId) {
