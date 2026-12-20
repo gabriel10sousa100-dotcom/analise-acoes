@@ -9,7 +9,7 @@ Atue como analista de acoes que so aceita dado verificavel. Preciso de um dossie
 
 ## Regras de fonte (obrigatorias)
 1. Fonte primaria: site de Relacoes com Investidores da propria empresa e CVM/RAD (ITR, DFP, Formulario de Referencia, release de resultados, fatos relevantes, comunicados de proventos). Abra e leia o documento; nao use so o trecho da busca.
-2. Fonte secundaria (noticia, agregador, Investidor10, Status Invest, etc.) so para complementar ou conferir, sempre marcada como "secundaria".
+2. Fonte secundaria (noticia, agregador, Investidor10, Status Invest, etc.) PODE ser usada quando a fonte primaria nao estiver acessivel, mas sempre com aviso explicito: marque o numero como "SECUNDARIA (noticia)", cite o veiculo e a URL, e liste no cabecalho do arquivo quais numeros dependem de fonte secundaria. A fonte primaria sempre tem prioridade: se existir RI/CVM para o numero, use-a e descarte a noticia. Se a noticia divergir do RI, prevalece o RI e a divergencia e registrada.
 3. Cada numero deve trazer: valor, unidade, periodo, tipo (reportado ou normalizado), documento de origem, pagina ou secao e URL.
 4. Se nao achar na fonte primaria, escreva "NAO CONFIRMADO" em vez de estimar. Nunca preencha lacunas de memoria.
 5. Se duas fontes divergirem, mostre as duas e diga qual voce considera correta e por que.
