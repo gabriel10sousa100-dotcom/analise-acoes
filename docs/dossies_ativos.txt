@@ -1,0 +1,4 @@
+# Empresas ativas na rotina de dossies (comecamos com 3 da carteira). Para ampliar, acrescente tickers aqui.
+TIMS3
+VALE3
+BBDC4
