@@ -2929,11 +2929,20 @@
           </div>
           <div>
             <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Dia Fechamento</label>
-            <input type="number" class="input-field" id="finance-acc-closing-day" min="1" max="31" step="1" style="width: 100%;" oninput="refreshFinanceAccountAnchorFields()">
+            <input type="number" class="input-field" id="finance-acc-closing-day" min="1" max="31" step="1" style="width: 100%;" oninput="refreshFinanceAccountAnchorFields(); refreshFinanceAccountCycleBox()">
           </div>
           <div>
             <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Dia Vencimento</label>
-            <input type="number" class="input-field" id="finance-acc-due-day" min="1" max="31" step="1" style="width: 100%;">
+            <input type="number" class="input-field" id="finance-acc-due-day" min="1" max="31" step="1" style="width: 100%;" oninput="refreshFinanceAccountCycleBox()">
+          </div>
+          <div id="finance-acc-cycle-note" style="display:none; grid-column: 1 / -1; font-size: 11px; color: var(--text-muted);"></div>
+          <div id="finance-acc-cycle-box" style="display:none; grid-column: 1 / -1; background: rgba(0,0,0,0.03); border-radius: var(--radius-md); padding: 10px 12px;">
+            <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; margin-bottom: 5px;">Mudou o fechamento/vencimento? Vale a partir da fatura</label>
+            <select class="select-field" id="finance-acc-cycle-from" style="width: 100%;"></select>
+            <label style="display: flex; gap: 6px; align-items: center; font-size: 11.5px; margin-top: 8px; cursor: pointer;">
+              <input type="checkbox" id="finance-acc-cycle-all" onchange="refreshFinanceAccountCycleBox()"> O cadastro antigo estava errado: vale também para as faturas anteriores
+            </label>
+            <div id="finance-acc-cycle-explain" style="font-size: 11px; color: var(--text-muted); margin-top: 6px;"></div>
           </div>
         </div>
         <div id="finance-acc-anchor-box" style="display:none;">
@@ -8756,6 +8765,23 @@ function addMonthsToDateStr(dateStr, n) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
 }
 
+// Dia de fechamento/vencimento que valia pra fatura de um cartao (invoiceMonth
+// = mes de FECHAMENTO, 'YYYY-MM'). card.closingDay/dueDay sao os dias ATUAIS;
+// card.cycleHistory guarda os periodos anteriores ({untilMonth, closingDay,
+// dueDay}: valem pras faturas ate esse mes). Assim, quando o banco muda o
+// fechamento/vencimento (ex: Inter, vencimento do dia 10 pro dia 20), as
+// faturas antigas continuam como foram cobradas e so as novas usam os dias novos.
+function getCardCycleDays(card, invoiceMonth) {
+  const history = Array.isArray(card && card.cycleHistory) ? card.cycleHistory : [];
+  const past = history
+    .filter(h => h && h.untilMonth && h.closingDay && h.dueDay)
+    .sort((a, b) => (a.untilMonth < b.untilMonth ? -1 : a.untilMonth > b.untilMonth ? 1 : 0));
+  for (const h of past) {
+    if (invoiceMonth <= h.untilMonth) return { closingDay: h.closingDay, dueDay: h.dueDay };
+  }
+  return { closingDay: card.closingDay, dueDay: card.dueDay };
+}
+
 // Em qual ciclo de fatura (mes de FECHAMENTO, 'YYYY-MM') uma data cai, dado o
 // dia de fechamento do cartao. No dia do fechamento a fatura ja esta
 // fechada: compra feita NESSE dia ja vai pra fatura do mes seguinte
@@ -8766,8 +8792,8 @@ function getInvoiceCycleForDate(cardAccount, dateStr) {
   const year = d.getFullYear();
   const month1 = d.getMonth() + 1;
   const day = d.getDate();
-  const effClosing = Math.min(cardAccount.closingDay, daysInMonth(year, month1));
   const base = `${year}-${String(month1).padStart(2, '0')}`;
+  const effClosing = Math.min(getCardCycleDays(cardAccount, base).closingDay, daysInMonth(year, month1));
   return day >= effClosing ? addMonthsToYYYYMM(base, 1) : base;
 }
 
@@ -8795,9 +8821,10 @@ function getExpectedCardInvoiceMonth(card, tx, firstInstallmentDates) {
 // fechamento, o vencimento cai no mes SEGUINTE ao fechamento; senao, no
 // mesmo mes do fechamento.
 function getInvoiceDueDate(cardAccount, invoiceMonth) {
-  const dueMonth = cardAccount.dueDay <= cardAccount.closingDay ? addMonthsToYYYYMM(invoiceMonth, 1) : invoiceMonth;
+  const { closingDay, dueDay } = getCardCycleDays(cardAccount, invoiceMonth);
+  const dueMonth = dueDay <= closingDay ? addMonthsToYYYYMM(invoiceMonth, 1) : invoiceMonth;
   const [y, m] = dueMonth.split('-').map(Number);
-  const dueDayClamped = Math.min(cardAccount.dueDay, daysInMonth(y, m));
+  const dueDayClamped = Math.min(dueDay, daysInMonth(y, m));
   return `${dueMonth}-${String(dueDayClamped).padStart(2, '0')}`;
 }
 
@@ -9068,10 +9095,14 @@ function getCardLimitUsage(cardAccountId) {
   if (!card) return { used: 0, available: 0, limit: 0, pct: 0 };
   const paid = card.paidInvoiceMonths || [];
   const anchorCycle = getCardAnchorCycle(card);
-  const used = (AppState.financeTransactions || [])
-    .filter(tx => tx.accountId === cardAccountId && tx.type === 'expense' && !tx.ignored && !paid.includes(tx.invoiceMonth) && !isCardTxCoveredByAnchor(card, tx))
-    .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0)
-    + (anchorCycle && !paid.includes(anchorCycle) ? Number(card.balanceAnchor.amount) : 0);
+  // Despesas das faturas ainda nao pagas MENOS os creditos (estorno, pontos
+  // resgatados...) que abatem essas mesmas faturas - igual ao total da fatura.
+  // Credito sem fatura (invoiceMonth vazio) nao entra.
+  const used = Math.max(0, (AppState.financeTransactions || [])
+    .filter(tx => tx.accountId === cardAccountId && !tx.ignored && !paid.includes(tx.invoiceMonth) && !isCardTxCoveredByAnchor(card, tx)
+      && (tx.type === 'expense' || (tx.type === 'income' && tx.invoiceMonth)))
+    .reduce((sum, tx) => sum + (tx.type === 'income' ? -1 : 1) * (Number(tx.amount) || 0), 0)
+    + (anchorCycle && !paid.includes(anchorCycle) ? Number(card.balanceAnchor.amount) : 0));
   const limit = Number(card.creditLimit) || 0;
   return { used, available: Math.max(0, limit - used), limit, pct: limit > 0 ? (used / limit) * 100 : 0 };
 }
@@ -13273,8 +13304,56 @@ function openFinanceAccountModal(editId = '') {
   }
 
   document.getElementById('finance-acc-anchor-amount').value = '';
+  document.getElementById('finance-acc-cycle-from').innerHTML = '';
+  document.getElementById('finance-acc-cycle-all').checked = false;
+  const cycleNote = document.getElementById('finance-acc-cycle-note');
+  const cycleHist = acc && Array.isArray(acc.cycleHistory) ? acc.cycleHistory.filter(h => h && h.untilMonth) : [];
+  cycleNote.style.display = cycleHist.length ? 'block' : 'none';
+  cycleNote.textContent = cycleHist.length
+    ? 'Ciclos anteriores: ' + cycleHist.map(h => `até a fatura ${h.untilMonth} fechava dia ${h.closingDay} e vencia dia ${h.dueDay}`).join('; ') + '.'
+    : '';
   onFinanceAccountTypeChange();
   modal.classList.add('active');
+}
+
+// Ultimo mes de fatura ja coberto pelo historico de ciclos do cartao ('' se nao tem).
+function getFinanceAccountCycleBoundary(acc) {
+  const hist = Array.isArray(acc && acc.cycleHistory) ? acc.cycleHistory : [];
+  return hist.reduce((max, h) => (h && h.untilMonth > max ? h.untilMonth : max), '');
+}
+
+// Ao editar um cartao e mudar fechamento/vencimento, pergunta a partir de qual
+// fatura vale (o banco mudou: as anteriores ficam como estavam) ou se o
+// cadastro antigo estava errado (vale pra tudo).
+function refreshFinanceAccountCycleBox() {
+  const box = document.getElementById('finance-acc-cycle-box');
+  if (!box) return;
+  const editId = document.getElementById('finance-acc-edit-id').value;
+  const type = document.getElementById('finance-acc-type').value;
+  const acc = editId ? (AppState.financeAccounts || []).find(a => a.id === editId) : null;
+  const closing = parseInt(document.getElementById('finance-acc-closing-day').value);
+  const due = parseInt(document.getElementById('finance-acc-due-day').value);
+  const changed = !!acc && acc.type === 'credit_card' && type === 'credit_card' && acc.closingDay >= 1 && acc.dueDay >= 1
+    && closing >= 1 && closing <= 31 && due >= 1 && due <= 31 && (closing !== acc.closingDay || due !== acc.dueDay);
+  box.style.display = changed ? 'block' : 'none';
+  if (!changed) return;
+  const sel = document.getElementById('finance-acc-cycle-from');
+  const all = document.getElementById('finance-acc-cycle-all').checked;
+  sel.disabled = all;
+  if (!sel.options.length) {
+    const open = getCardCurrentOpenCycle(acc.id);
+    const boundary = getFinanceAccountCycleBoundary(acc);
+    const months = [];
+    for (let i = -12; i <= 1; i++) {
+      const m = addMonthsToYYYYMM(open, i);
+      if (!boundary || m > boundary) months.push(m);
+    }
+    const def = months.includes(open) ? open : months[months.length - 1];
+    sel.innerHTML = months.map(m => `<option value="${m}" ${m === def ? 'selected' : ''}>Fatura ${m}${m === open ? ' (aberta agora)' : ''}</option>`).join('');
+  }
+  document.getElementById('finance-acc-cycle-explain').textContent = all
+    ? `Todas as faturas passam a fechar dia ${closing} e vencer dia ${due}.`
+    : `Faturas anteriores à escolhida continuam fechando dia ${acc.closingDay} e vencendo dia ${acc.dueDay}; a escolhida e as seguintes fecham dia ${closing} e vencem dia ${due}.`;
 }
 
 // Campo "saldo atual / valor da fatura atual" (so ao editar): vira o
@@ -13363,6 +13442,7 @@ function onFinanceAccountTypeChange() {
   document.getElementById('finance-acc-card-fields').style.display = isCard ? 'grid' : 'none';
   document.getElementById('finance-acc-initial-balance').parentElement.style.display = isCard ? 'none' : 'block';
   refreshFinanceAccountAnchorFields();
+  refreshFinanceAccountCycleBox();
 }
 
 function handleSaveFinanceAccount(e) {
@@ -13396,6 +13476,27 @@ function handleSaveFinanceAccount(e) {
     }
   }
 
+  // Cartao que ja existia e mudou fechamento/vencimento: vale a partir da fatura
+  // escolhida (o banco mudou, faturas anteriores ficam como estavam) ou pra tudo
+  // (o cadastro antigo estava errado).
+  let cycleChange = null;
+  if (isCardType && editId) {
+    const ex = (AppState.financeAccounts || []).find(a => a.id === editId);
+    if (ex && ex.type === 'credit_card' && ex.closingDay >= 1 && ex.dueDay >= 1 && (ex.closingDay !== closingDay || ex.dueDay !== dueDay)) {
+      if (document.getElementById('finance-acc-cycle-all').checked) {
+        cycleChange = { all: true };
+      } else {
+        const from = document.getElementById('finance-acc-cycle-from').value;
+        const boundary = getFinanceAccountCycleBoundary(ex);
+        if (!/^\d{4}-\d{2}$/.test(from) || (boundary && from <= boundary)) {
+          showToast('Escolha a partir de qual fatura vale o novo fechamento/vencimento.', 'error');
+          return;
+        }
+        cycleChange = { from };
+      }
+    }
+  }
+
   const anchorInput = document.getElementById('finance-acc-anchor-amount');
   // Campo number com texto que o navegador nao entende (ex: "R$ 99,23",
   // "1.365,99") devolve value "" - sem essa checagem o valor era ignorado
@@ -13420,6 +13521,12 @@ function handleSaveFinanceAccount(e) {
       updated.creditLimit = parseFloat(document.getElementById('finance-acc-credit-limit').value) || 0;
       updated.closingDay = closingDay;
       updated.dueDay = dueDay;
+      if (cycleChange && cycleChange.all) {
+        delete updated.cycleHistory;
+      } else if (cycleChange) {
+        updated.cycleHistory = [...(Array.isArray(existing.cycleHistory) ? existing.cycleHistory : []),
+          { untilMonth: addMonthsToYYYYMM(cycleChange.from, -1), closingDay: existing.closingDay, dueDay: existing.dueDay }];
+      }
       if (convertingToCard) {
         updated.initialBalance = 0;
         updated.paidInvoiceMonths = existing.paidInvoiceMonths || [];
@@ -13442,6 +13549,11 @@ function handleSaveFinanceAccount(e) {
     } else if (existing.type !== updated.type) delete updated.balanceAnchor;
     AppState.financeAccounts[idx] = updated;
     logFinanceChange('update', 'conta', convertingToCard ? `Conta "${name}" convertida pra Cartão de Crédito` : `Conta "${name}" atualizada`);
+    if (cycleChange) {
+      logFinanceChange('update', 'conta', cycleChange.all
+        ? `Cartão "${name}": fechamento dia ${closingDay} e vencimento dia ${dueDay} passam a valer para todas as faturas`
+        : `Cartão "${name}": fechamento dia ${existing.closingDay}→${closingDay} e vencimento dia ${existing.dueDay}→${dueDay} a partir da fatura ${cycleChange.from} (faturas anteriores mantidas)`);
+    }
     if (anchorAmount !== null && correctingCardAnchor) {
       logFinanceChange('update', 'conta', `Valor da fatura ${updated.balanceAnchor.cycle} de "${name}" corrigido de ${NumFmt.money(existing.balanceAnchor.amount)} para ${NumFmt.money(anchorAmount)}`);
     } else if (anchorAmount !== null) {
@@ -14361,6 +14473,11 @@ function findTransferPairs(rows) {
 // Fatura (ciclo do app) que vence na data informada no PDF.
 function getInvoiceMonthForDueDate(card, dueDate) {
   const dueMonth = dueDate.slice(0, 7);
+  // Escolhe o ciclo cujo vencimento calculado e exatamente essa data - assim
+  // vale tambem pra fatura de antes de uma mudanca de vencimento do cartao.
+  for (const cycle of [dueMonth, addMonthsToYYYYMM(dueMonth, -1)]) {
+    if (getInvoiceDueDate(card, cycle) === dueDate) return cycle;
+  }
   return card.dueDay && card.closingDay && card.dueDay <= card.closingDay ? addMonthsToYYYYMM(dueMonth, -1) : dueMonth;
 }
 
@@ -14372,7 +14489,9 @@ function guessInvoiceDueFromFileName(fileName, card) {
   if (m) iso = `${m[1]}-${m[2]}-${m[3]}`;
   else if ((m = name.match(/(\d{2})[-_.](\d{2})[-_.](\d{4})/))) iso = `${m[3]}-${m[2]}-${m[1]}`;
   if (!iso || !parseFlexibleDate(iso) || !card?.dueDay) return null;
-  return Math.abs(Number(iso.slice(8, 10)) - Number(card.dueDay)) <= 7 ? iso : null;
+  // Vale o vencimento atual do cartao ou um que ele ja teve (cycleHistory).
+  const dueDays = [card.dueDay, ...(Array.isArray(card.cycleHistory) ? card.cycleHistory.map(h => h && h.dueDay) : [])].filter(Boolean).map(Number);
+  return dueDays.some(dd => Math.abs(Number(iso.slice(8, 10)) - dd) <= 7) ? iso : null;
 }
 
 // "(Parcela 01 de 06)" ou "- Parcela 3/4" no nome da compra de cartao.
