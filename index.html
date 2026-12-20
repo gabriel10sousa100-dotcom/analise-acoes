@@ -2626,10 +2626,10 @@
             </p>
             <div id="background-push-controls" style="margin-bottom:14px;">
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <button type="button" class="btn btn-success btn-sm" id="background-push-enable" onclick="toggleBackgroundPush()" disabled>Ativar com o app fechado</button>
-                <button type="button" class="btn btn-secondary btn-sm" id="background-push-test" onclick="testBackgroundPush()" style="display:none;">Testar envio direto</button>
+                <button type="button" class="btn btn-success btn-sm bgpush-enable" id="background-push-enable" onclick="toggleBackgroundPush()" disabled>Ativar com o app fechado</button>
+                <button type="button" class="btn btn-secondary btn-sm bgpush-test" id="background-push-test" onclick="testBackgroundPush()" style="display:none;">Testar envio direto</button>
               </div>
-              <p id="background-push-status" class="card-subtitle" role="status" style="margin-top:4px;"></p>
+              <p id="background-push-status" class="card-subtitle bgpush-status" role="status" style="margin-top:4px;"></p>
             </div>
             <div style="display: flex; align-items: center; flex-wrap:wrap; gap: 10px; margin-bottom: 14px;">
               <button class="btn btn-secondary btn-sm" onclick="enableNotifications()">Ativar avisos com o app aberto</button>
@@ -20706,18 +20706,20 @@ function backgroundPushRequirement() {
 }
 
 function renderBackgroundPushSettings() {
-  const button = document.getElementById('background-push-enable');
-  const test = document.getElementById('background-push-test');
-  const status = document.getElementById('background-push-status');
   const requirement = backgroundPushRequirement();
   const active = !!backgroundPushDevice() && window.Notification?.permission === 'granted';
-  button.disabled = backgroundPushBusy || !!requirement || (!active && !backgroundPushKey);
-  button.textContent = active ? 'Desativar neste aparelho' : 'Ativar com o app fechado';
-  test.style.display = active && !requirement ? 'inline-flex' : 'none';
-  test.disabled = backgroundPushBusy;
-  status.textContent = requirement || backgroundPushMessage || (active ? 'Ativas neste aparelho.'
+  const statusText = requirement || backgroundPushMessage || (active ? 'Ativas neste aparelho.'
     : backgroundPushKey ? 'Receba avisos de faturas, custos fixos, pagamentos programados e proventos.'
     : 'Verificando o envio com o app fechado…');
+  document.querySelectorAll('.bgpush-enable').forEach(button => {
+    button.disabled = backgroundPushBusy || !!requirement || (!active && !backgroundPushKey);
+    button.textContent = active ? 'Desativar neste aparelho' : 'Ativar com o app fechado';
+  });
+  document.querySelectorAll('.bgpush-test').forEach(test => {
+    test.style.display = active && !requirement ? 'inline-flex' : 'none';
+    test.disabled = backgroundPushBusy;
+  });
+  document.querySelectorAll('.bgpush-status').forEach(status => { status.textContent = statusText; });
 }
 
 async function backgroundPushRequest(method, body, user) {
@@ -22398,17 +22400,23 @@ function renderReminderSettings() {
       <div style="margin-top:14px;"><button type="button" class="btn btn-success" onclick="saveReminderSettingsForm()">Salvar ajustes</button></div>
     </div>
     <div class="card" style="margin-top:14px;"><div class="card-title" style="margin-bottom:10px;">📲 Notificações do sistema</div>
-      <p class="rem-hint">Notificações do sistema: ${perm}</p>
+      <p class="rem-hint">Permissão de notificações neste aparelho: ${perm}</p>
+      <p class="rem-hint" style="margin-top:10px;"><strong>Com o app fechado</strong> — o serviço de envio avisa vencimentos de faturas, custos fixos e pagamentos programados e a data-com dos proventos, mesmo com o app fechado. Entre na sua conta e ative em cada aparelho (celular e computador).</p>
       <div class="rem-toolbar">
-        <button type="button" class="btn btn-secondary btn-sm" onclick="enableNotifications().then(renderRemindersView)">Ativar notificações do sistema</button>
+        <button type="button" class="btn btn-success btn-sm bgpush-enable" onclick="toggleBackgroundPush()" disabled>Ativar com o app fechado</button>
+        <button type="button" class="btn btn-secondary btn-sm bgpush-test" onclick="testBackgroundPush()" style="display:none;">Testar envio direto</button></div>
+      <p class="rem-hint bgpush-status" role="status"></p>
+      <p class="rem-hint" style="margin-top:12px;"><strong>Com o app aberto</strong> — avisos de preço, lembretes por data e hora, resumo programado, orçamento e saldos chegam quando o app (ou o site) estiver aberto; os que ficaram para trás são avisados assim que você abrir.</p>
+      <div class="rem-toolbar">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="enableNotifications().then(renderRemindersView)">Ativar avisos com o app aberto</button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="reminderSendTestNotification()">Enviar aviso de teste</button></div>
-      <p class="rem-hint" style="margin-top:8px;">Com o app fechado o celular só recebe avisos se o serviço gratuito de envio em segundo plano estiver publicado — hoje ele ainda não está. Enquanto isso, os avisos chegam quando o app (ou o site) estiver aberto; lembretes por data que ficaram para trás são avisados assim que você abrir.</p>
     </div>
     <div class="card" style="margin-top:14px;"><div class="card-title" style="margin-bottom:10px;">🧰 Manutenção</div>
       <div class="rem-toolbar">
         <button type="button" class="btn btn-secondary btn-sm" onclick="reminderResetDefaults()">Restaurar os lembretes padrão</button></div>
       <p class="rem-hint">Restaurar apaga os lembretes atuais e recria os padrões (preço teto das favoritas, faturas, custos fixos, pagamentos, proventos e orçamento).</p>
     </div>`;
+  refreshBackgroundPushSettings();
 }
 
 function saveReminderSettingsForm() {

@@ -153,8 +153,8 @@ export function createWorker({ authenticate = firebaseUid, send = fetch } = {}) 
         headers['Access-Control-Allow-Methods'] = 'GET, POST, DELETE, OPTIONS';
       } else if (origin) return new Response(null, { status: 403, headers });
       const json = (value, status = 200) => Response.json(value, { status, headers });
-      const fail = (error, status) => json({ error }, status);
       const { method } = request;
+      const fail = (error, status) => { console.warn('push:', method, status, error); return json({ error }, status); };
       if (new URL(request.url).pathname !== '/notifications') return new Response(null, { status: 404, headers });
       if (method === 'OPTIONS') return new Response(null, { status: 204, headers });
       try {
@@ -210,7 +210,8 @@ export function createWorker({ authenticate = firebaseUid, send = fetch } = {}) 
         if (!stored.meta.changes) return fail('A inscrição já está vinculada. Ative novamente neste aparelho.', 409);
         await saveSchedule(db, uid, reminders);
         return json({ ok: true });
-      } catch {
+      } catch (error) {
+        console.error('push: erro', error?.name, error?.message);
         return fail('O serviço de notificações está indisponível. Tente novamente.', 503);
       }
     },
@@ -248,8 +249,8 @@ export function createWorker({ authenticate = firebaseUid, send = fetch } = {}) 
           await db.prepare(`UPDATE push_devices SET sent = ?, next_check =
             CASE WHEN next_check = ? THEN ? ELSE next_check END WHERE id = ? AND uid = ?`)
             .bind(JSON.stringify(seen.slice(-1000)), retryAt, timestamp + 6 * 60 * MINUTE, id, uid).run();
-        } catch {
-          console.warn('Envio push adiado.');
+        } catch (error) {
+          console.warn('Envio push adiado.', error?.name, error?.message);
         }
       }
     }
