@@ -1,5 +1,5 @@
-﻿const CACHE_NAME = 'b3-analyzer-v4';
-const ALERT_TABS = new Set(['financas', 'calendario', 'cfg']);
+﻿const CACHE_NAME = 'b3-analyzer-v5';
+const ALERT_TABS = new Set(['financas', 'calendario', 'cfg', 'lembretes']);
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

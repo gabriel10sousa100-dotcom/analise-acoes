@@ -616,6 +616,78 @@
       .teto-projetivo-matrix th:first-child { width: 110px; }
     }
     #local-notification-test[hidden] { display: none; }
+    /* ===== Central de Lembretes ===== */
+    #nav-lembretes { position: relative; }
+    .rem-badge { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 100px; background: var(--red); color: #fff; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+    .app-container.sidebar-collapsed .nav-btn .rem-badge { display: inline-flex !important; position: absolute; top: 3px; right: 6px; min-width: 15px; height: 15px; font-size: 9px; padding: 0 3px; margin: 0; }
+    .rem-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 16px; }
+    .rem-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; }
+    .rem-count { font-size: 12px; color: var(--text-sub); margin-left: auto; }
+    .rem-banner { background: var(--accent-glow); border: 1px solid rgba(15, 107, 76, 0.25); border-radius: var(--radius-md); padding: 10px 14px; font-size: 12.5px; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+    .rem-banner.warn { background: var(--yellow-glow); border-color: rgba(146, 97, 13, 0.3); }
+    .rem-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+    .rem-card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .rem-card.off { opacity: 0.6; }
+    .rem-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .rem-card-title { font-weight: 700; font-size: 14px; display: flex; gap: 8px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+    .rem-ico { font-size: 18px; }
+    .rem-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .rem-chip { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 100px; border: 1px solid var(--border); background: rgba(0, 0, 0, 0.04); color: var(--text-sub); }
+    .rem-chip.warn { background: var(--yellow-glow); color: var(--yellow); border-color: rgba(146, 97, 13, 0.3); }
+    .rem-sum { font-size: 12.5px; color: var(--text); line-height: 1.45; overflow-wrap: anywhere; }
+    .rem-meta { font-size: 11px; color: var(--text-sub); }
+    .rem-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: auto; padding-top: 4px; }
+    .rem-snooze { width: auto; padding: 4px 8px; font-size: 12px; }
+    .rem-switch { position: relative; display: inline-block; width: 40px; height: 22px; flex: 0 0 auto; }
+    .rem-switch input { opacity: 0; width: 0; height: 0; }
+    .rem-switch span { position: absolute; inset: 0; background: #c9c3b5; border-radius: 100px; cursor: pointer; transition: 0.15s; }
+    .rem-switch span::before { content: ''; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: 0.15s; }
+    .rem-switch input:checked + span { background: var(--accent); }
+    .rem-switch input:checked + span::before { transform: translateX(18px); }
+    .rem-switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .rem-sec { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 14px; margin-bottom: 12px; display: grid; gap: 10px; }
+    .rem-sec h3 { font-size: 13px; font-weight: 700; margin: 0; }
+    .rem-hint { font-size: 11.5px; color: var(--text-sub); line-height: 1.45; }
+    .rem-field { display: grid; gap: 4px; font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; min-width: 0; }
+    .rem-field small { text-transform: none; font-weight: 400; font-size: 11px; color: var(--text-muted); }
+    .rem-field .input-field, .rem-field .select-field { width: 100%; text-transform: none; font-weight: 400; }
+    .rem-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 14px; align-items: start; }
+    .rem-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; text-transform: none; font-weight: 500; color: var(--text); }
+    .rem-check-row { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+    .rem-field-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; }
+    .rem-field-row small { flex: 1 1 100%; color: var(--text-muted); font-size: 11px; }
+    .rem-details summary { cursor: pointer; font-size: 12px; color: var(--accent); font-weight: 600; }
+    .rem-details { margin-top: 2px; }
+    .rem-details .rem-check-row { margin-top: 8px; max-height: 190px; overflow: auto; }
+    .rem-subbox { border-top: 1px dashed var(--border); padding-top: 8px; display: grid; gap: 8px; }
+    .rem-target-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 6px; }
+    .rem-preview { background: var(--accent-glow); border: 1px solid rgba(15, 107, 76, 0.25); border-radius: var(--radius-md); padding: 10px 12px; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+    .rem-editor-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; position: sticky; bottom: -24px; background: var(--card-elevated); padding: 12px 0 24px; border-top: 1px solid var(--border); }
+    .rem-editor-actions .btn[hidden] { display: none; }
+    .rem-type-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+    .rem-type-card { text-align: left; border: 1px solid var(--border); background: var(--card); border-radius: var(--radius-md); padding: 12px 14px; cursor: pointer; display: grid; gap: 6px; color: var(--text); font: inherit; }
+    .rem-type-card:hover { border-color: var(--accent); background: var(--accent-glow); }
+    .rem-type-card small { color: var(--text-sub); font-size: 11.5px; line-height: 1.4; }
+    .rem-tpl { display: flex; justify-content: space-between; gap: 12px; align-items: center; border-bottom: 1px solid var(--border); padding: 10px 0; }
+    .rem-tpl small { display: block; color: var(--text-sub); font-size: 11.5px; margin-top: 2px; }
+    .rem-test-list { padding-left: 18px; display: grid; gap: 8px; max-height: 44vh; overflow: auto; }
+    .rem-test-none { background: var(--green-glow); border-radius: var(--radius-md); padding: 12px; font-size: 13px; }
+    .rem-agenda-day { font-weight: 700; margin: 12px 0 4px; font-size: 13px; text-transform: capitalize; }
+    .rem-agenda-row { display: grid; grid-template-columns: 52px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+    .rem-agenda-row small { display: block; color: var(--text-sub); font-size: 11.5px; }
+    .rem-agenda-time { color: var(--text-sub); font-family: 'JetBrains Mono', monospace; font-size: 11.5px; }
+    .rem-watch { margin-top: 14px; font-size: 12.5px; background: rgba(0, 0, 0, 0.03); border-radius: var(--radius-md); padding: 10px 12px; line-height: 1.5; }
+    .rem-log-row { display: grid; grid-template-columns: 108px 1fr auto; gap: 10px; padding: 10px 6px; border-bottom: 1px solid var(--border); align-items: start; font-size: 12.5px; }
+    .rem-log-row.unread { background: var(--accent-glow); }
+    .rem-log-when { color: var(--text-sub); font-size: 11.5px; }
+    .rem-log-main { min-width: 0; overflow-wrap: anywhere; }
+    .rem-log-main small { display: block; color: var(--text-sub); margin-top: 3px; }
+    .rem-log-details { font-size: 12px; color: var(--text-sub); display: grid; gap: 3px; margin-top: 4px; }
+    @media (max-width: 640px) {
+      .rem-log-row { grid-template-columns: 1fr auto; }
+      .rem-log-when { grid-column: 1 / -1; }
+      .rem-grid { grid-template-columns: 1fr; }
+    }
     .import-dialog-steps { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border); }
     .import-dialog-steps [aria-current="step"] { border-color:var(--accent); color:var(--accent); }
     .import-settings { margin:12px 0; padding:8px 0; border-top:1px solid var(--border); }
@@ -866,6 +938,10 @@
         <button class="nav-btn" id="nav-comp" onclick="setTab('comp')">
           <span class="nav-icon">📊</span>
           <span>Comparador</span>
+        </button>
+        <button class="nav-btn" id="nav-lembretes" onclick="setTab('lembretes')" title="Central de Lembretes">
+          <span class="nav-icon">🔔</span>
+          <span>Lembretes</span>
         </button>
         <button class="nav-btn" id="nav-cfg" onclick="setTab('cfg')" title="Configurações">
           <span class="nav-icon">⚙️</span>
@@ -2497,7 +2573,7 @@
           <div class="card" style="border-color: rgba(146, 97, 13, 0.3); background: linear-gradient(135deg, rgba(146, 97, 13, 0.04), var(--card));">
             <div class="card-title" style="margin-bottom: 12px; color: var(--yellow);">🔔 Notificações e alertas</div>
             <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.5;">
-              Receba avisos de faturas, custos fixos, pagamentos, orçamento, preços e proventos. Os avisos de preço teto valem só para as ações favoritas.
+              Receba avisos de faturas, custos fixos, pagamentos, orçamento, preços e proventos. Ajuste cada aviso na Central de Lembretes.
             </p>
             <div id="background-push-controls" style="margin-bottom:14px;">
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -2512,22 +2588,15 @@
               <span id="notif-status-text" style="font-size: 12px;"></span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 14px;">
-              <label for="cfg-dividend-alert-days" style="font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase;">Avisar vencimentos e proventos com</label>
+              <label for="cfg-dividend-alert-days" style="font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase;">Antecedência padrão dos avisos:</label>
               <input type="number" min="1" max="30" class="input-field" id="cfg-dividend-alert-days" style="width: 70px;" onchange="saveDividendAlertDays()">
-              <span style="font-size: 12px; color: var(--text-muted);">dias de antecedência</span>
+              <span style="font-size: 12px; color: var(--text-muted);">dias (cada lembrete pode ter a sua na Central)</span>
             </div>
             <div style="border-top: 1px solid var(--border); padding-top: 12px;">
-              <label style="font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; display: block; margin-bottom: 8px;">Novo Alerta de Preço</label>
-              <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px;">
-                <input type="text" class="input-field input-mono" id="alert-ticker-input" placeholder="Ticker (ex: BBAS3)" style="width: 130px; text-transform: uppercase;">
-                <select class="select-field" id="alert-direction-select" style="width: 110px;">
-                  <option value="above">Acima de</option>
-                  <option value="below">Abaixo de</option>
-                </select>
-                <input type="number" step="0.01" class="input-field" id="alert-price-input" placeholder="Preço-alvo (R$)" style="width: 130px;">
-                <button class="btn btn-secondary btn-sm" onclick="addPriceAlert()">+ Adicionar</button>
-              </div>
-              <div id="price-alerts-list"></div>
+              <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.5; margin-bottom: 10px;">
+                🔔 Preço teto, metas de preço, proventos, vencimentos, orçamento, saldos e lembretes por data agora são criados e ajustados na <strong>Central de Lembretes</strong>.
+              </p>
+              <button type="button" class="btn btn-primary btn-sm" onclick="setTab('lembretes')">Abrir a Central de Lembretes</button>
             </div>
           </div>
 
@@ -2568,6 +2637,22 @@
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- ===== CENTRAL DE LEMBRETES ===== -->
+      <div class="view-panel" id="panel-lembretes">
+        <h1 class="page-title">🔔 Central de Lembretes</h1>
+        <p class="page-desc">Crie e ajuste todos os seus avisos: preço e valuation de ativos, proventos, vencimentos, orçamento, saldos e lembretes por data. Eles aparecem no site e no celular (com o app aberto).</p>
+        <div class="rem-tabs" id="rem-tabs">
+          <button type="button" class="cat-btn active" data-rem-tab="rules" onclick="setReminderSubtab('rules')">📋 Meus lembretes</button>
+          <button type="button" class="cat-btn" data-rem-tab="agenda" onclick="setReminderSubtab('agenda')">🗓️ Agenda</button>
+          <button type="button" class="cat-btn" data-rem-tab="history" onclick="setReminderSubtab('history')">🕒 Histórico <span id="rem-unread-pill"></span></button>
+          <button type="button" class="cat-btn" data-rem-tab="settings" onclick="setReminderSubtab('settings')">⚙️ Ajustes gerais</button>
+        </div>
+        <div id="rem-view-rules"></div>
+        <div id="rem-view-agenda" hidden></div>
+        <div id="rem-view-history" hidden></div>
+        <div id="rem-view-settings" hidden></div>
       </div>
 
     </main>
@@ -2798,6 +2883,43 @@
       <button type="submit" class="btn btn-danger" id="finance-month-delete-confirm">Excluir movimentações</button>
     </div>
   </form>
+</dialog>
+
+<dialog class="modal-box modal-lg finance-dialog" id="reminder-editor" aria-labelledby="reminder-editor-title"
+        onkeydown="if (event.key === 'Escape') event.stopPropagation()">
+  <div class="modal-header">
+    <h2 class="modal-title" id="reminder-editor-title">Novo lembrete</h2>
+    <button type="button" class="modal-close" aria-label="Fechar" onclick="closeReminderEditor()">✕</button>
+  </div>
+  <div id="reminder-editor-body"></div>
+  <div class="rem-editor-actions">
+    <button type="button" class="btn btn-secondary" onclick="closeReminderEditor()">Cancelar</button>
+    <button type="button" class="btn btn-secondary" id="rem-btn-test" onclick="testReminderFromEditor()">🧪 Testar agora</button>
+    <button type="button" class="btn btn-success" id="rem-btn-save" onclick="saveReminderEditor()">Salvar lembrete</button>
+  </div>
+</dialog>
+
+<dialog class="modal-box modal-md finance-dialog" id="reminder-templates" aria-labelledby="reminder-templates-title"
+        onkeydown="if (event.key === 'Escape') event.stopPropagation()">
+  <div class="modal-header">
+    <h2 class="modal-title" id="reminder-templates-title">📚 Modelos prontos</h2>
+    <button type="button" class="modal-close" aria-label="Fechar" onclick="this.closest('dialog').close()">✕</button>
+  </div>
+  <p class="rem-hint" style="margin-bottom:6px;">Escolha um modelo: ele abre no editor para você ajustar o que quiser antes de salvar.</p>
+  <div id="reminder-templates-body" style="max-height:60vh; overflow:auto;"></div>
+</dialog>
+
+<dialog class="modal-box modal-md finance-dialog" id="reminder-test" aria-labelledby="reminder-test-title"
+        onkeydown="if (event.key === 'Escape') event.stopPropagation()">
+  <div class="modal-header">
+    <h2 class="modal-title" id="reminder-test-title">🧪 Teste do lembrete</h2>
+    <button type="button" class="modal-close" aria-label="Fechar" onclick="this.closest('dialog').close()">✕</button>
+  </div>
+  <div id="reminder-test-body"></div>
+  <div class="rem-editor-actions">
+    <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Fechar</button>
+    <button type="button" class="btn btn-secondary" onclick="reminderSendSampleFromTest()">Enviar um aviso de teste</button>
+  </div>
 </dialog>
 
 <dialog class="modal-box finance-dialog" id="teto-projetivo-dialog" aria-labelledby="teto-projetivo-title"
@@ -3702,7 +3824,8 @@ const AUTO_CLOUD_SYNC_KEYS = new Set([
   'b3_finance_accounts', 'b3_finance_categories', 'b3_finance_transactions',
   'b3_finance_goals', 'b3_finance_fixed_costs', 'b3_finance_changelog',
   'b3_finance_category_rules', 'b3_finance_networth_history', 'b3_finance_budgets', 'b3_finance_investment_goal',
-  'b3_finance_layout', 'b3_preco_teto_projetivo'
+  'b3_finance_layout', 'b3_preco_teto_projetivo',
+  'b3_reminder_rules', 'b3_reminder_settings'
 ]);
 const AUTO_CLOUD_SYNC_DEBOUNCE_MS = 8000;
 let autoCloudSyncTimer = null;
@@ -5130,6 +5253,11 @@ const AppState = {
   financeCategoryRules: JSON.parse(localStorage.getItem('b3_finance_category_rules') || '[]'),
   financeNetWorthHistory: JSON.parse(localStorage.getItem('b3_finance_networth_history') || '[]'),
   triggeredUnusualSpendingAlerts: JSON.parse(localStorage.getItem('b3_triggered_unusual_spending_alerts') || '[]'),
+  // Central de Lembretes: regras e ajustes sincronizam; estado ("ja avisei") e historico ficam so no aparelho
+  reminderRules: (() => { try { const v = JSON.parse(localStorage.getItem('b3_reminder_rules') || 'null'); return Array.isArray(v) ? v : null; } catch (e) { return null; } })(),
+  reminderSettings: (() => { try { const v = JSON.parse(localStorage.getItem('b3_reminder_settings') || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } })(),
+  reminderState: (() => { try { const v = JSON.parse(localStorage.getItem('b3_reminder_state') || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } })(),
+  reminderLog: (() => { try { const v = JSON.parse(localStorage.getItem('b3_reminder_log') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } })(),
   financeNetWorthChartInstance: null
 };
 
@@ -10560,29 +10688,6 @@ function handleFinanceReconcileAdjust(accountId) {
   renderFinanceView();
 }
 
-// Alertas de orcamento (80% e 100%) - 1 por item por mes, reaproveita a lista de alertas ja disparados
-function checkBudgetAlerts(realMonth) {
-  const { rows } = getBudgetStatusForMonth(realMonth);
-  let dirty = false;
-  rows.forEach(r => {
-    const name = r.isTag ? `🏷️ ${r.tagLabel}` : (r.category ? `${r.category.icon} ${r.category.name}` : 'Categoria');
-    const key = r.isTag ? 'tag:' + r.tagLabel : r.categoryId;
-    const level = r.pct >= 100 ? 100 : r.pct >= 80 ? 80 : 0;
-    if (!level) return;
-    const alertId = `budget${level}-${key}-${realMonth}`;
-    if (AppState.triggeredUnusualSpendingAlerts.includes(alertId)) return;
-    notifyUser(
-      level === 100 ? `🚨 Limite estourado: ${name}` : `⚠️ Perto do limite: ${name}`,
-      `${NumFmt.money(r.spent)} de ${NumFmt.money(r.limit)} (${NumFmt.num(r.pct, 0)}%) em ${finMonthLabel(realMonth)}.`,
-      `budget-${alertId}`
-    );
-    showToast(`${level === 100 ? '🚨 Limite estourado' : '⚠️ Perto do limite'}: ${name} (${NumFmt.num(r.pct, 0)}%)`, level === 100 ? 'error' : 'warn');
-    AppState.triggeredUnusualSpendingAlerts.push(alertId);
-    dirty = true;
-  });
-  if (dirty) localStorage.setItem('b3_triggered_unusual_spending_alerts', JSON.stringify(AppState.triggeredUnusualSpendingAlerts));
-}
-
 // Nota de corretagem liquidada no extrato ("OPERACOES BOLSA ..."): o extrato so
 // traz o total, sem ativo/quantidade - abre o lancamento de compra/venda da
 // carteira ja com a data e o tipo certos, para completar ticker/qtd/preco.
@@ -10665,36 +10770,6 @@ function renderRealReturnCard() {
     </div>
     <div style="font-size:12.5px; margin-top:10px;">${r.retPct >= best[1] ? `Sua carteira rendeu mais que os três índices com o mesmo dinheiro, nas mesmas datas.` : `O melhor índice seria o <strong>${names[best[0]]}</strong> (${fmtPct(best[1])}); sua carteira ficou ${NumFmt.num(best[1] - r.retPct, 1)} p.p. abaixo dele.`}</div>
     <div style="font-size:11px; color:var(--text-sub); margin-top:4px;">Mesmos aportes e vendas, nas mesmas datas, aplicados no índice (juros compostos mensais a partir do mês seguinte). Proventos pagos incluídos; cotação atual do mercado.${r.preTable ? ' ⚠️ Há compras anteriores a jan/2025: a tabela de índices só começa em 2025, então para elas o índice conta só dali em diante (o índice fica subestimado).' : ''}</div>`;
-}
-
-// Alerta de oportunidade: 1 aviso por acao FAVORITA por semana (as da carteira nao
-// entram: avisar de todas gerava aviso demais).
-function checkPriceCeilingAlerts() {
-  const watched = new Set((AppState.favorites || []).map(s => String(s).toUpperCase()));
-  const now = new Date();
-  const [projectionYear] = tetoProjetivoYears();
-  const week = `${now.getFullYear()}-W${Math.ceil(((now - new Date(now.getFullYear(), 0, 1)) / 86400000 + 1) / 7)}`;
-  let dirty = false;
-  watched.forEach(sym => {
-    const price = AppState.stockMap[sym]?.close;
-    if (!(price > 0)) return;
-    const sheetTeto = AppState.precoTetoSheet?.[sym]?.precoTeto;
-    const fund = B3_FUNDAMENTAL_DB[sym];
-    const barsiTeto = fund && Number(fund.dpa5y) > 0 ? Number(fund.dpa5y) / 0.06 : null;
-    const { teto: projectedTeto } = getSavedTetoProjetivo(sym, projectionYear, price);
-    const hits = [];
-    if (sheetTeto > 0 && price <= sheetTeto) hits.push(`Preço Teto (planilha) ${NumFmt.money(sheetTeto)}`);
-    if (barsiTeto && price <= barsiTeto) hits.push(`Teto Barsi ${NumFmt.money(barsiTeto)}`);
-    if (projectedTeto > 0 && price <= projectedTeto) hits.push(`Teto Projetivo pessoal ${NumFmt.money(projectedTeto)}`);
-    if (!hits.length) return;
-    const alertId = `teto-${sym}-${week}`;
-    if (AppState.triggeredUnusualSpendingAlerts.includes(alertId)) return;
-    notifyUser(`🎯 ${sym} abaixo do teto`, `Cotação ${NumFmt.money(price)} — abaixo de: ${hits.join(' e ')}.`, alertId);
-    showToast(`🎯 ${sym} (${NumFmt.money(price)}) abaixo do teto: ${hits.join(' e ')}`, 'success');
-    AppState.triggeredUnusualSpendingAlerts.push(alertId);
-    dirty = true;
-  });
-  if (dirty) localStorage.setItem('b3_triggered_unusual_spending_alerts', JSON.stringify(AppState.triggeredUnusualSpendingAlerts));
 }
 
 // ================================================================
@@ -19872,7 +19947,6 @@ function loadConfigValues() {
 
   renderNotificationStatus();
   refreshBackgroundPushSettings();
-  renderPriceAlertsList();
   renderCloudSyncStatus();
   renderDataFreshnessStatus();
 }
@@ -20016,6 +20090,7 @@ function clearAllCache() {
     localStorage.removeItem('b3_finance_layout');
     localStorage.removeItem('b3_triggered_unusual_spending_alerts');
     localStorage.removeItem('b3_last_known_cloud_update');
+    ['b3_reminder_rules', 'b3_reminder_settings', 'b3_reminder_state', 'b3_reminder_log'].forEach(k => localStorage.removeItem(k));
     AppState.favorites = [...DEFAULT_FAVORITES];
     AppState.trades = [...DEFAULT_USER_TRADES];
     AppState.portfolioDividends = [];
@@ -20032,6 +20107,7 @@ function clearAllCache() {
     AppState.financeInvestmentGoal = 0;
     AppState.financeLayout = null;
     AppState.triggeredUnusualSpendingAlerts = [];
+    AppState.reminderRules = null; AppState.reminderSettings = null; AppState.reminderState = null; AppState.reminderLog = []; AppState._reminderOk = false;
     syncAutomatedDividends();
     showToast('Dados restaurados para os padrões.', 'info');
     renderFavoritesView();
@@ -20321,7 +20397,7 @@ function pushMarketSnapshot() {
   const today = getLocalTodayStr();
   const [projectionYear] = tetoProjetivoYears();
   const ceilings = {};
-  // Preco teto so das acoes favoritas (mesma regra de checkPriceCeilingAlerts).
+  // Preco teto so das acoes favoritas (dados enviados para o envio em segundo plano).
   for (const ticker of new Set(AppState.favorites || [])) {
     const symbol = String(ticker).toUpperCase();
     if (!/^[A-Z0-9]{4,12}$/.test(symbol)) continue;
@@ -20484,10 +20560,10 @@ async function testLocalNotification() {
   }
 }
 
-function notifyUser(title, body, tag) {
+function notifyUser(title, body, tag, tabOverride) {
   if (!AppState.notificationsEnabled || window.Notification?.permission !== 'granted') return;
   if (backgroundPushDevice() && /^(?:due-(?:invoice|pending|fixedcost)-|fixedcost-|div-)/.test(tag || '')) return;
-  const tab = tag?.startsWith('div-') ? 'calendario' : /^(?:alert-|teto-|notif-)/.test(tag || '') ? 'cfg' : 'financas';
+  const tab = tabOverride || (tag?.startsWith('div-') ? 'calendario' : /^(?:alert-|teto-|notif-)/.test(tag || '') ? 'cfg' : 'financas');
   showSystemNotification(title, body, tag || undefined, tab).catch(() => {});
 }
 
@@ -20556,236 +20632,1796 @@ function getFinanceCalendarReminders(period, now = new Date()) {
   return reminders.sort((a, b) => a.due.localeCompare(b.due) || (a.label || '').localeCompare(b.label || '', 'pt-BR'));
 }
 
-function addPriceAlert() {
-  const tickerEl = document.getElementById('alert-ticker-input');
-  const priceEl = document.getElementById('alert-price-input');
-  const dirEl = document.getElementById('alert-direction-select');
-  const ticker = (tickerEl?.value || '').trim().toUpperCase();
-  const targetPrice = parseFloat(priceEl?.value);
-  const direction = dirEl?.value || 'above';
-  if (!ticker || isNaN(targetPrice) || targetPrice <= 0) {
-    showToast('Preencha um ticker e um preço-alvo válidos.', 'error');
-    return;
+// =====================================================================
+// CENTRAL DE LEMBRETES
+// Regras que o proprio usuario cria e ajusta: preco/teto de ativos, proventos,
+// vencimentos (faturas, custos fixos, pagamentos), orcamento, saldos e
+// cartoes, lembretes por data/hora (com repeticao) e resumo programado.
+// Um motor unico (runReminderEngine) roda a cada checkAlerts() - ao abrir o
+// app e a cada 5 min. Regras e ajustes sincronizam com a nuvem; o historico e o
+// controle de "ja avisei" ficam so neste aparelho.
+// =====================================================================
+const REMINDER_RULES_KEY = 'b3_reminder_rules';
+const REMINDER_SETTINGS_KEY = 'b3_reminder_settings';
+const REMINDER_STATE_KEY = 'b3_reminder_state';
+const REMINDER_LOG_KEY = 'b3_reminder_log';
+const REMINDER_LOG_MAX = 200;
+
+const REMINDER_DEFAULT_SETTINGS = {
+  enabled: true,
+  quiet: { enabled: false, from: '22:00', to: '07:00' },
+  group: { enabled: true, threshold: 4 },
+  maxPerRun: 6,
+  catchUpHours: 24,
+  channels: { toast: true, system: true }
+};
+
+const REMINDER_TYPES = {
+  asset_price: { icon: '🎯', label: 'Preço e valuation de ativos', usesScope: true, usesFreq: true, usesWindow: true,
+    desc: 'Avisa quando uma ação ou FII ficar abaixo do preço teto, bater um preço, variar no dia, render DY alto, etc.' },
+  dividend: { icon: '💰', label: 'Proventos', usesScope: true, usesFreq: false, usesWindow: true,
+    desc: 'Avisa dias antes da data-com ou do pagamento dos proventos dos ativos que você escolher.' },
+  finance_due: { icon: '📅', label: 'Vencimentos (faturas, custos fixos, pagamentos)', usesScope: false, usesFreq: false, usesWindow: true,
+    desc: 'Avisa dias antes de faturas de cartão, custos fixos e pagamentos programados, e também quando atrasam.' },
+  budget: { icon: '🧮', label: 'Orçamento e gastos', usesScope: false, usesFreq: false, usesWindow: true,
+    desc: 'Avisa quando um limite de categoria chega a 50%, 80%, 100%, quando um gasto foge da média ou o total do mês passa de um valor.' },
+  account: { icon: '🏦', label: 'Saldos, cartões e metas', usesScope: false, usesFreq: true, usesWindow: true,
+    desc: 'Avisa quando o saldo de uma conta fica baixo, o limite do cartão passa de X%, a fatura passa de um valor ou a meta de aporte do mês está atrasada.' },
+  custom: { icon: '⏰', label: 'Lembrete por data e hora', usesScope: false, usesFreq: false, usesWindow: false,
+    desc: 'Um lembrete seu, com texto, data, hora e repetição (diária, semanal, mensal, anual ou a cada N dias).' },
+  digest: { icon: '📰', label: 'Resumo programado', usesScope: true, usesFreq: false, usesWindow: false,
+    desc: 'Um único aviso, no horário que você escolher, juntando vencimentos, ativos abaixo do teto, proventos e orçamento.' }
+};
+
+const REMINDER_SCOPE_MODES = [
+  ['favorites', 'Minhas ações favoritas'],
+  ['favorites_fii', 'Meus FIIs favoritos'],
+  ['favorites_all', 'Todas as favoritas (ações e FIIs)'],
+  ['portfolio', 'Ativos da minha carteira'],
+  ['mine', 'Favoritas + carteira'],
+  ['list', 'Uma lista de ativos que eu escolher'],
+  ['ceiling_universe', 'Todas as ações com preço teto (planilha, Barsi ou projetivo)']
+];
+
+const REMINDER_WEEKDAYS = [[0, 'Dom'], [1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb']];
+
+let reminderEngineBusy = false;
+
+// ---------- utilitarios ----------
+function reminderId() { return 'rem_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function reminderPad(n) { return String(n).padStart(2, '0'); }
+function reminderYMD(d) { return `${d.getFullYear()}-${reminderPad(d.getMonth() + 1)}-${reminderPad(d.getDate())}`; }
+function reminderDayNumber(ymd) { const [y, m, d] = String(ymd).split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); }
+function reminderDiffDays(a, b) { return reminderDayNumber(a) - reminderDayNumber(b); }
+function reminderIsoWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  const week = Math.ceil((((t - new Date(Date.UTC(t.getUTCFullYear(), 0, 1))) / 86400000) + 1) / 7);
+  return `${t.getUTCFullYear()}-W${reminderPad(week)}`;
+}
+function reminderHash(s) { let h = 5381; const str = String(s); for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+function reminderLeads(list) { return [...new Set((Array.isArray(list) ? list : []).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 60))].sort((a, b) => a - b); }
+function reminderTimeToMin(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '')); if (!m) return null; const h = +m[1], mi = +m[2]; return h <= 23 && mi <= 59 ? h * 60 + mi : null; }
+function reminderWhen(d) { return d === 0 ? 'hoje' : d === 1 ? 'amanhã' : `em ${d} dias`; }
+function reminderNormSym(s) { return String(s || '').trim().toUpperCase(); }
+function reminderParseTickers(text) {
+  return [...new Set(String(text || '').toUpperCase().split(/[\s,;]+/).filter(t => /^[A-Z0-9]{4,12}$/.test(t)))];
+}
+function reminderReadJson(key, fallback) { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v == null ? fallback : v; } catch (e) { return fallback; } }
+
+// ---------- modelo de dados ----------
+function reminderMergeSettings(s) {
+  const d = REMINDER_DEFAULT_SETTINGS;
+  s = s && typeof s === 'object' ? s : {};
+  const n = (v, def, lo, hi) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : def; };
+  return {
+    enabled: s.enabled !== false,
+    quiet: { ...d.quiet, ...(s.quiet || {}) },
+    group: { ...d.group, ...(s.group || {}) },
+    maxPerRun: n(s.maxPerRun, d.maxPerRun, 1, 30),
+    catchUpHours: n(s.catchUpHours, d.catchUpHours, 0, 168),
+    channels: { ...d.channels, ...(s.channels || {}) },
+    migratedPriceAlerts: !!s.migratedPriceAlerts
+  };
+}
+
+function reminderDefaultRule(type) {
+  const settings = AppState.reminderSettings ? reminderMergeSettings(AppState.reminderSettings) : REMINDER_DEFAULT_SETTINGS;
+  const base = {
+    id: '', name: '', type, enabled: true, scope: null, params: {},
+    freq: { mode: 'weekly', everyMinutes: 60 },
+    window: { days: [0, 1, 2, 3, 4, 5, 6], from: '', to: '', marketOnly: false },
+    channels: { toast: !!settings.channels.toast, system: !!settings.channels.system },
+    priority: 'normal', group: 'auto', note: '', snoozeUntil: null
+  };
+  if (type === 'asset_price') {
+    base.scope = { mode: 'favorites', tickers: [], exclude: [], sectors: [] };
+    base.params = { cond: 'below_ceiling', source: 'any', slackPct: 0, targets: [], dir: 'down', pct: 5, dy: 8, dyBasis: 'dpaProj', pvp: 1, pl: 10, lossGain: 'gain' };
+  } else if (type === 'dividend') {
+    base.scope = { mode: 'mine', tickers: [], exclude: [], sectors: [] };
+    base.params = { kinds: ['com'], leadDays: [3], minValue: 0, types: [], onlyHeld: false };
+  } else if (type === 'finance_due') {
+    base.params = { items: ['invoice', 'fixed', 'pending'], cards: [], costs: [], leadDays: [3], overdue: true, repeatOverdue: 'once', minAmount: 0 };
+  } else if (type === 'budget') {
+    base.params = { thresholds: [80, 100], categoryIds: [], unusual: { enabled: false, multiplier: 1.5, minAmount: 50 }, monthTotal: { enabled: false, amount: 0 } };
+  } else if (type === 'account') {
+    base.freq = { mode: 'daily', everyMinutes: 60 };
+    base.params = { cond: 'balance_le', accountId: 'any', value: 200, pct: 80, which: 'open', fromDay: 20 };
+  } else if (type === 'custom') {
+    base.params = { title: '', message: '', date: reminderYMD(new Date()), time: '09:00', repeat: 'none', weekDays: [], monthDay: null, everyDays: 7, until: '', leadMinutes: 0 };
+  } else if (type === 'digest') {
+    base.scope = { mode: 'favorites_all', tickers: [], exclude: [], sectors: [] };
+    base.params = { time: '08:00', days: [1, 2, 3, 4, 5], horizonDays: 7, sections: ['due', 'ceiling', 'dividend', 'budget'], skipIfEmpty: true };
   }
-  AppState.priceAlerts.push({
-    id: 'al_' + Date.now(),
-    ticker, targetPrice, direction,
-    createdAt: new Date().toISOString(),
-    active: true
+  return base;
+}
+
+function reminderNormalizeRule(r) {
+  r = r && typeof r === 'object' ? r : {};
+  const type = REMINDER_TYPES[r.type] ? r.type : 'custom';
+  const base = reminderDefaultRule(type);
+  const out = { ...base, ...r, type };
+  out.scope = base.scope ? { ...base.scope, ...(r.scope || {}) } : null;
+  out.params = { ...base.params, ...(r.params || {}) };
+  if (type === 'budget') {
+    out.params.unusual = { ...base.params.unusual, ...((r.params || {}).unusual || {}) };
+    out.params.monthTotal = { ...base.params.monthTotal, ...((r.params || {}).monthTotal || {}) };
+  }
+  out.freq = { ...base.freq, ...(r.freq || {}) };
+  out.window = { ...base.window, ...(r.window || {}) };
+  out.channels = { ...base.channels, ...(r.channels || {}) };
+  out.group = ['auto', 'always', 'never'].includes(out.group) ? out.group : 'auto';
+  out.priority = out.priority === 'high' ? 'high' : 'normal';
+  out.id = out.id || reminderId();
+  out.enabled = out.enabled !== false;
+  out.name = String(out.name || '').trim() || REMINDER_TYPES[type].label;
+  return out;
+}
+
+function reminderSaveRules() { localStorage.setItem(REMINDER_RULES_KEY, JSON.stringify(AppState.reminderRules || [])); }
+function reminderSaveSettings() { localStorage.setItem(REMINDER_SETTINGS_KEY, JSON.stringify(AppState.reminderSettings)); }
+function reminderSaveLog() { localStorage.setItem(REMINDER_LOG_KEY, JSON.stringify((AppState.reminderLog || []).slice(0, REMINDER_LOG_MAX))); }
+function reminderSaveState() {
+  const st = AppState.reminderState;
+  const cutoff = Date.now() - 150 * 86400000;
+  Object.keys(st.fired).forEach(k => { if (Date.parse(st.fired[k]) < cutoff) delete st.fired[k]; });
+  const keys = Object.keys(st.fired);
+  if (keys.length > 4000) keys.sort((a, b) => Date.parse(st.fired[a]) - Date.parse(st.fired[b])).slice(0, keys.length - 4000).forEach(k => delete st.fired[k]);
+  localStorage.setItem(REMINDER_STATE_KEY, JSON.stringify(st));
+}
+
+// Migra os "Alertas de preco" antigos (lista na tela Configuracoes) para regras.
+function reminderMigratePriceAlerts() {
+  const active = (AppState.priceAlerts || []).filter(a => a && a.active && a.ticker && Number(a.targetPrice) > 0);
+  const rules = [];
+  [['above', 'acima de', 'price_ge'], ['below', 'abaixo de', 'price_le']].forEach(([dir, label, cond]) => {
+    const list = active.filter(a => a.direction === dir);
+    if (!list.length) return;
+    const rule = reminderDefaultRule('asset_price');
+    Object.assign(rule, { name: `Metas de preço (${label})`, freq: { mode: 'once', everyMinutes: 60 } });
+    rule.params = { ...rule.params, cond, targets: list.map(a => ({ ticker: reminderNormSym(a.ticker), price: Number(a.targetPrice) })) };
+    rules.push(reminderNormalizeRule(rule));
   });
-  localStorage.setItem('b3_price_alerts', JSON.stringify(AppState.priceAlerts));
-  if (tickerEl) tickerEl.value = '';
-  if (priceEl) priceEl.value = '';
-  renderPriceAlertsList();
-  showToast(`Alerta criado para ${ticker}!`, 'success');
+  return rules;
 }
 
-function removePriceAlert(id) {
-  AppState.priceAlerts = AppState.priceAlerts.filter(a => a.id !== id);
-  localStorage.setItem('b3_price_alerts', JSON.stringify(AppState.priceAlerts));
-  renderPriceAlertsList();
+function seedReminderRules() {
+  const lead = Math.min(30, Math.max(1, Number(AppState.dividendAlertDays) || 3));
+  const mk = (type, name, over) => reminderNormalizeRule({ type, name, ...over });
+  const rules = [
+    mk('asset_price', 'Preço teto das favoritas', { scope: { mode: 'favorites' }, params: { cond: 'below_ceiling', source: 'any' }, freq: { mode: 'weekly' }, group: 'always' }),
+    mk('finance_due', 'Faturas de cartão', { params: { items: ['invoice'], leadDays: [lead], overdue: true } }),
+    mk('finance_due', 'Custos fixos', { params: { items: ['fixed'], leadDays: [lead], overdue: true } }),
+    mk('finance_due', 'Pagamentos e recebimentos programados', { params: { items: ['pending'], leadDays: [lead], overdue: true } }),
+    mk('dividend', 'Proventos (data-com)', { scope: { mode: 'mine' }, params: { kinds: ['com'], leadDays: [lead] } }),
+    mk('budget', 'Orçamento por categoria', { params: { thresholds: [80, 100] } }),
+    mk('budget', 'Gasto acima da média', { params: { thresholds: [], unusual: { enabled: true, multiplier: 1.5, minAmount: 50 } } })
+  ];
+  const alreadyMigrated = !!(AppState.reminderSettings && AppState.reminderSettings.migratedPriceAlerts);
+  AppState.reminderSettings = reminderMergeSettings(AppState.reminderSettings);
+  const migrated = alreadyMigrated ? [] : reminderMigratePriceAlerts();
+  if (migrated.length) rules.push(...migrated);
+  AppState.reminderSettings.migratedPriceAlerts = true;
+  AppState.reminderRules = rules;
+  reminderSaveRules();
+  reminderSaveSettings();
+  return { migratedPrice: migrated.length };
 }
 
-function renderPriceAlertsList() {
-  const el = document.getElementById('price-alerts-list');
-  if (!el) return;
-  if (!AppState.priceAlerts.length) {
-    el.innerHTML = '<div class="state-box" style="padding: 12px; font-size: 12px;">Nenhum alerta de preço configurado.</div>';
-    return;
+function ensureReminderData() {
+  let seeded = null;
+  if (!Array.isArray(AppState.reminderRules)) { seeded = seedReminderRules(); AppState._reminderOk = false; }
+  if (!AppState._reminderOk) {
+    AppState.reminderRules = AppState.reminderRules.map(reminderNormalizeRule);
+    AppState.reminderSettings = reminderMergeSettings(AppState.reminderSettings);
+    AppState._reminderOk = true;
   }
-  el.innerHTML = AppState.priceAlerts.map(a => `
-    <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px;">
-      <span style="font-size: 12.5px;">
-        <strong class="input-mono">${a.ticker}</strong>
-        ${a.direction === 'above' ? '≥' : '≤'} ${NumFmt.money(a.targetPrice)}
-        ${a.active ? '' : '<span class="status-pill good" style="margin-left: 8px;">DISPARADO</span>'}
-      </span>
-      <button class="btn btn-secondary btn-sm" onclick="removePriceAlert('${a.id}')">🗑</button>
-    </div>
-  `).join('');
-}
-
-async function checkAlerts() {
-  if (!AppState.priceAlerts.some(a => a.active) && !AppState.favorites.length && !AppState.fiiFavorites.length && !AppState.trades.length && !(AppState.financeFixedCosts || []).length && !(AppState.financeTransactions || []).length) return;
-
-  let priceDirty = false;
-  for (const a of AppState.priceAlerts) {
-    if (!a.active) continue;
+  if (!AppState.reminderState || typeof AppState.reminderState !== 'object') AppState.reminderState = {};
+  const st = AppState.reminderState;
+  st.fired = st.fired && typeof st.fired === 'object' ? st.fired : {};
+  st.active = st.active && typeof st.active === 'object' ? st.active : {};
+  st.stats = st.stats && typeof st.stats === 'object' ? st.stats : {};
+  if (!Array.isArray(AppState.reminderLog)) AppState.reminderLog = [];
+  if (seeded) {
     try {
-      const q = await StockAPI.getSingleQuote(a.ticker);
-      const price = q?.regularMarketPrice ?? AppState.stockMap[a.ticker]?.close;
-      if (price == null) continue;
-      const hit = a.direction === 'above' ? price >= a.targetPrice : price <= a.targetPrice;
-      if (hit) {
-        notifyUser(
-          `🎯 Meta atingida: ${a.ticker}`,
-          `${a.ticker} está ${a.direction === 'above' ? 'acima' : 'abaixo'} de ${NumFmt.money(a.targetPrice)} (atual: ${NumFmt.money(price)}).`,
-          `alert-${a.id}`
-        );
-        showToast(`🎯 ${a.ticker} atingiu sua meta de preço!`, 'success');
-        a.active = false;
-        a.triggeredAt = new Date().toISOString();
-        priceDirty = true;
-      }
+      showToast(`🔔 Central de Lembretes ativa: converti seus avisos em regras que você pode ajustar. <a href="#" onclick="setTab('lembretes'); return false;" style="color:inherit; text-decoration:underline;">Abrir</a>`, 'success');
     } catch (e) {}
   }
-  if (priceDirty) {
-    localStorage.setItem('b3_price_alerts', JSON.stringify(AppState.priceAlerts));
-    renderPriceAlertsList();
-  }
-
-  const watched = new Set([...(AppState.favorites || []), ...(AppState.fiiFavorites || []), ...(AppState.trades || []).map(t => t.symbol)]);
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const horizon = new Date(today.getTime() + AppState.dividendAlertDays * 86400000);
-  let divDirty = false;
-  for (const ev of B3_DIVIDEND_CALENDAR) {
-    if (!watched.has(ev.symbol)) continue;
-    const comDate = new Date(ev.dateCom + 'T00:00:00');
-    if (isNaN(comDate.getTime()) || comDate < today || comDate > horizon) continue;
-    if (AppState.triggeredDividendAlerts.includes(ev.id)) continue;
-    notifyUser(
-      `💰 Provento agendado: ${ev.symbol}`,
-      `${ev.type} de ${NumFmt.money(ev.valUnit)} — data-com em ${comDate.toLocaleDateString('pt-BR')}.`,
-      `div-${ev.id}`
-    );
-    showToast(`💰 ${ev.symbol}: provento com data-com se aproximando!`, 'info');
-    AppState.triggeredDividendAlerts.push(ev.id);
-    divDirty = true;
-  }
-  if (divDirty) localStorage.setItem('b3_triggered_div_alerts', JSON.stringify(AppState.triggeredDividendAlerts));
-
-  // Lembrete de custo fixo vencendo - mesma janela de antecedencia do
-  // provento (AppState.dividendAlertDays), mas checa contra o mes
-  // CALENDARIO real (hoje), nao o mes que o usuario esta navegando na
-  // tela. O id disparado inclui o mes (ex. "fc1-2026-10") pra poder
-  // notificar de novo no mes seguinte mesmo que ja tenha notificado antes.
-  const realMonth = today.toISOString().slice(0, 7);
-  const [realY, realM] = realMonth.split('-').map(Number);
-  let fcDirty = false;
-  for (const fc of (AppState.financeFixedCosts || [])) {
-    if (!fc.active) continue;
-    if (isFixedCostPaidForMonth(fc, realMonth)) continue;
-    const dueDay = Math.min(fc.dueDay, daysInMonth(realY, realM));
-    const dueDate = new Date(realY, realM - 1, dueDay);
-    if (dueDate < today || dueDate > horizon) continue;
-    const alertId = `${fc.id}-${realMonth}`;
-    if (AppState.triggeredFixedCostAlerts.includes(alertId)) continue;
-    notifyUser(
-      `📌 Custo fixo vencendo: ${fc.description}`,
-      `${NumFmt.money(fc.amount)} vence em ${dueDate.toLocaleDateString('pt-BR')}.`,
-      `fixedcost-${alertId}`
-    );
-    showToast(`📌 ${fc.description} vence em breve (${NumFmt.money(fc.amount)}).`, 'warn');
-    AppState.triggeredFixedCostAlerts.push(alertId);
-    fcDirty = true;
-  }
-  if (fcDirty) localStorage.setItem('b3_triggered_fixedcost_alerts', JSON.stringify(AppState.triggeredFixedCostAlerts));
-
-  checkFinanceDueAlerts(today, horizon);
-
-  // Alerta de gasto incomum - compara a despesa de cada categoria no mes
-  // CALENDARIO real contra a media dos 3 meses anteriores NESSA MESMA
-  // categoria. So dispara se a categoria tem historico (media > 0), o gasto
-  // atual passou 50% da media, e o valor absoluto e relevante (>= R$50,
-  // pra nao alertar por categoria pequena que varia proporcionalmente
-  // muito sem significar nada). 1 alerta por categoria por mes.
-  const currentByCategory = getFinanceMonthSummary(realMonth).byCategory;
-  let spendDirty = false;
-  for (const [label, currentAmt] of Object.entries(currentByCategory)) {
-    if (currentAmt < 50) continue;
-    const pastAmounts = [1, 2, 3].map(n => getFinanceMonthSummary(addMonthsToYYYYMM(realMonth, -n)).byCategory[label] || 0);
-    const avg = pastAmounts.reduce((s, v) => s + v, 0) / pastAmounts.length;
-    if (avg <= 0 || currentAmt < avg * 1.5) continue;
-    const alertId = `${label}-${realMonth}`;
-    if (AppState.triggeredUnusualSpendingAlerts.includes(alertId)) continue;
-    notifyUser(
-      `📊 Gasto incomum: ${label}`,
-      `${NumFmt.money(currentAmt)} esse mês, ${NumFmt.pct((currentAmt / avg - 1) * 100)} acima da média dos últimos 3 meses (${NumFmt.money(avg)}).`,
-      `unusual-${alertId}`
-    );
-    showToast(`📊 Gasto incomum em ${label}: ${NumFmt.money(currentAmt)} (média: ${NumFmt.money(avg)}).`, 'warn');
-    AppState.triggeredUnusualSpendingAlerts.push(alertId);
-    spendDirty = true;
-  }
-  if (spendDirty) localStorage.setItem('b3_triggered_unusual_spending_alerts', JSON.stringify(AppState.triggeredUnusualSpendingAlerts));
-  checkBudgetAlerts(realMonth);
-  checkPriceCeilingAlerts();
+  return seeded;
 }
 
-// Avisos de vencimento alem do custo fixo "vencendo" acima: fatura de
-// cartao fechada e nao paga (vencendo ou vencida), parcela de Pagamentos
-// Programados (vencendo ou atrasada) e custo fixo ja vencido sem pagamento.
-// Cada aviso dispara uma vez (id guardado em triggeredDueAlerts); "vencida"
-// tem id proprio, entao avisa de novo quando passa do vencimento.
-function checkFinanceDueAlerts(today, horizon) {
-  const toStr = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const todayStr = toStr(today);
-  const horizonStr = toStr(horizon);
-  const fmt = s => NumFmt.date(s);
-  AppState.triggeredDueAlerts = AppState.triggeredDueAlerts || [];
-  let dirty = false;
-  const fire = (alertId, title, body, toastMsg, toastType) => {
-    if (AppState.triggeredDueAlerts.includes(alertId)) return;
-    notifyUser(title, body, `due-${alertId}`);
-    showToast(toastMsg, toastType);
-    AppState.triggeredDueAlerts.push(alertId);
-    dirty = true;
+
+// ---------- contexto e dados de ativos ----------
+function buildReminderContext(now = new Date(), overrides = {}) {
+  const portfolio = new Map();
+  try { getConsolidatedPortfolio().forEach(p => portfolio.set(reminderNormSym(p.symbol), p)); } catch (e) {}
+  let marketOpen = false;
+  try { marketOpen = isB3MarketOpen(); } catch (e) {}
+  return { now, today: reminderYMD(now), minutes: now.getHours() * 60 + now.getMinutes(), dow: now.getDay(), marketOpen, portfolio, ...overrides };
+}
+
+function reminderSectorOf(sym) {
+  if ((AppState.fiiFavorites || []).map(reminderNormSym).includes(sym) || (typeof B3_FII_DB !== 'undefined' && B3_FII_DB[sym])) return 'FII';
+  const raw = (B3_FUNDAMENTAL_DB[sym] && B3_FUNDAMENTAL_DB[sym].sector) || (AppState.stockMap[sym] && AppState.stockMap[sym].sector) || '';
+  return raw ? normalizeSectorName(raw) : '';
+}
+
+function reminderCeilingUniverse() {
+  const set = new Set();
+  Object.keys(AppState.precoTetoSheet || {}).forEach(s => set.add(reminderNormSym(s)));
+  Object.keys(B3_FUNDAMENTAL_DB).forEach(s => { if (Number(B3_FUNDAMENTAL_DB[s] && B3_FUNDAMENTAL_DB[s].dpa5y) > 0) set.add(s); });
+  Object.keys(AppState.precoTetoProjetivo || {}).forEach(s => set.add(reminderNormSym(s)));
+  return [...set];
+}
+
+function reminderScopeTickers(scope, ctx) {
+  scope = scope || { mode: 'favorites' };
+  const up = a => (Array.isArray(a) ? a : []).map(reminderNormSym).filter(Boolean);
+  let list;
+  switch (scope.mode) {
+    case 'favorites': list = up(AppState.favorites); break;
+    case 'favorites_fii': list = up(AppState.fiiFavorites); break;
+    case 'favorites_all': list = [...up(AppState.favorites), ...up(AppState.fiiFavorites)]; break;
+    case 'portfolio': list = [...ctx.portfolio.keys()]; break;
+    case 'mine': list = [...up(AppState.favorites), ...up(AppState.fiiFavorites), ...ctx.portfolio.keys()]; break;
+    case 'list': list = up(scope.tickers); break;
+    case 'ceiling_universe': list = reminderCeilingUniverse(); break;
+    default: list = [];
+  }
+  list = [...new Set(list)];
+  const excl = new Set(up(scope.exclude));
+  const sectors = Array.isArray(scope.sectors) ? scope.sectors : [];
+  return list.filter(s => !excl.has(s) && (!sectors.length || sectors.includes(reminderSectorOf(s))));
+}
+
+function reminderQuote(sym) {
+  const q = AppState.stockMap[sym] || {};
+  const price = Number(q.close);
+  const chg = Number(q.change);
+  return { price: price > 0 ? price : null, change: Number.isFinite(chg) ? chg : null };
+}
+
+const REMINDER_CEILING_LABELS = { sheet: 'Preço Teto (planilha)', barsi: 'Teto Barsi', projected: 'Teto Projetivo pessoal' };
+
+function reminderCeilings(sym, price) {
+  const sheet = Number(AppState.precoTetoSheet && AppState.precoTetoSheet[sym] && AppState.precoTetoSheet[sym].precoTeto);
+  const fund = B3_FUNDAMENTAL_DB[sym];
+  const barsi = fund && Number(fund.dpa5y) > 0 ? Number(fund.dpa5y) / 0.06 : null;
+  let projected = null;
+  try { const [yr] = tetoProjetivoYears(); const t = getSavedTetoProjetivo(sym, yr, price).teto; projected = t > 0 ? t : null; } catch (e) {}
+  return { sheet: sheet > 0 ? sheet : null, barsi, projected };
+}
+
+function reminderCeilingHits(sym, price, p) {
+  const c = reminderCeilings(sym, price);
+  const slack = Number(p.slackPct) || 0;
+  const entries = Object.entries(c).filter(([, v]) => v > 0);
+  if (!entries.length) return [];
+  const src = p.source || 'any';
+  let chosen;
+  if (src === 'sheet' || src === 'barsi' || src === 'projected') chosen = entries.filter(([k]) => k === src);
+  else if (src === 'lowest') chosen = [entries.reduce((a, b) => (b[1] < a[1] ? b : a))];
+  else if (src === 'highest') chosen = [entries.reduce((a, b) => (b[1] > a[1] ? b : a))];
+  else chosen = entries;
+  return chosen.filter(([, v]) => price <= v * (1 + slack / 100))
+    .map(([k, v]) => ({ source: k, label: REMINDER_CEILING_LABELS[k] || k, ceiling: v, margin: ((v - price) / price) * 100 }));
+}
+
+// ---------- avaliadores: cada regra devolve os avisos que valem AGORA ----------
+function reminderEvalAssetPrice(rule, ctx) {
+  const p = rule.params || {};
+  const out = [];
+  const money = v => NumFmt.money(v);
+  if (p.cond === 'price_le' || p.cond === 'price_ge') {
+    const le = p.cond === 'price_le';
+    (p.targets || []).forEach(t => {
+      const sym = reminderNormSym(t.ticker), target = Number(t.price), q = reminderQuote(sym);
+      if (!sym || !(target > 0) || !q.price) return;
+      if (le ? q.price <= target : q.price >= target) {
+        out.push({ key: `pt|${sym}|${p.cond}|${target}`, kind: 'asset', tab: 'lembretes', tone: 'success', noun: 'ativos',
+          title: `🎯 ${sym} ${le ? 'abaixo' : 'acima'} de ${money(target)}`, body: `Cotação atual ${money(q.price)}.`, brief: `${sym} ${money(q.price)}` });
+      }
+    });
+    return out;
+  }
+  for (const sym of reminderScopeTickers(rule.scope, ctx)) {
+    const q = reminderQuote(sym);
+    if (!q.price) continue;
+    const price = q.price;
+    if (p.cond === 'below_ceiling') {
+      const hits = reminderCeilingHits(sym, price, p);
+      if (!hits.length) continue;
+      const best = hits.reduce((a, b) => (b.ceiling > a.ceiling ? b : a));
+      const slack = Number(p.slackPct) || 0;
+      out.push({ key: `ceil|${sym}`, kind: 'asset', tab: 'lembretes', tone: 'success', noun: 'ativos',
+        title: `🎯 ${sym} abaixo do teto`,
+        body: `Cotação ${money(price)} — abaixo de: ${hits.map(h => `${h.label} ${money(h.ceiling)}`).join(' e ')}${slack ? ` (folga de ${NumFmt.num(slack, 0)}%)` : ''}.`,
+        brief: `${sym} ${money(price)} (teto ${money(best.ceiling)}, ${best.margin >= 0 ? '+' : ''}${NumFmt.num(best.margin, 1)}%)` });
+    } else if (p.cond === 'day_change') {
+      if (q.change == null) continue;
+      const pct = Math.abs(Number(p.pct)) || 5;
+      const dir = p.dir || 'down';
+      const hit = dir === 'down' ? q.change <= -pct : dir === 'up' ? q.change >= pct : Math.abs(q.change) >= pct;
+      if (!hit) continue;
+      out.push({ key: `chg|${sym}|${dir}`, kind: 'asset', tab: 'lembretes', tone: q.change < 0 ? 'warn' : 'success', noun: 'ativos',
+        title: `${q.change < 0 ? '📉' : '📈'} ${sym} ${q.change < 0 ? 'caiu' : 'subiu'} ${NumFmt.num(Math.abs(q.change), 2)}% hoje`,
+        body: `Cotação ${money(price)} (${NumFmt.pct(q.change)} no dia).`, brief: `${sym} ${NumFmt.pct(q.change)}` });
+    } else if (p.cond === 'vs_avg_cost') {
+      const pos = ctx.portfolio.get(sym);
+      if (!pos || !(pos.avgPrice > 0)) continue;
+      const diff = (price / pos.avgPrice - 1) * 100;
+      const pct = Math.abs(Number(p.pct)) || 10;
+      const gain = (p.lossGain || 'gain') === 'gain';
+      if (gain ? diff < pct : diff > -pct) continue;
+      out.push({ key: `avg|${sym}|${gain ? 'gain' : 'loss'}`, kind: 'asset', tab: 'lembretes', tone: gain ? 'success' : 'error', noun: 'posições',
+        title: `${gain ? '💼' : '🛑'} ${sym} ${NumFmt.pct(diff)} sobre seu preço médio`,
+        body: `Cotação ${money(price)} contra preço médio ${money(pos.avgPrice)} (${pos.quantity} cotas).`, brief: `${sym} ${NumFmt.pct(diff)}` });
+    } else if (p.cond === 'dy_ge') {
+      const fund = B3_FUNDAMENTAL_DB[sym];
+      const dpa = Number(fund && fund[p.dyBasis || 'dpaProj']);
+      if (!(dpa > 0)) continue;
+      const dy = (dpa / price) * 100;
+      if (dy < (Number(p.dy) || 8)) continue;
+      out.push({ key: `dy|${sym}`, kind: 'asset', tab: 'lembretes', tone: 'success', noun: 'ativos',
+        title: `💰 ${sym} com dividend yield de ${NumFmt.num(dy, 1)}%`, body: `Cotação ${money(price)}; proventos por ação de referência ${money(dpa)}.`, brief: `${sym} DY ${NumFmt.num(dy, 1)}%` });
+    } else if (p.cond === 'pvp_le') {
+      const fund = B3_FUNDAMENTAL_DB[sym];
+      if (!(fund && Number(fund.vpa) > 0)) continue;
+      const pvp = price / Number(fund.vpa);
+      if (pvp > (Number(p.pvp) || 1)) continue;
+      out.push({ key: `pvp|${sym}`, kind: 'asset', tab: 'lembretes', tone: 'success', noun: 'ativos',
+        title: `🏷️ ${sym} com P/VP de ${NumFmt.num(pvp, 2)}`, body: `Cotação ${money(price)}; valor patrimonial por ação ${money(fund.vpa)}.`, brief: `${sym} P/VP ${NumFmt.num(pvp, 2)}` });
+    } else if (p.cond === 'pl_le') {
+      const fund = B3_FUNDAMENTAL_DB[sym];
+      if (!(fund && Number(fund.lpa) > 0)) continue;
+      const pl = price / Number(fund.lpa);
+      if (pl > (Number(p.pl) || 10)) continue;
+      out.push({ key: `pl|${sym}`, kind: 'asset', tab: 'lembretes', tone: 'success', noun: 'ativos',
+        title: `🏷️ ${sym} com P/L de ${NumFmt.num(pl, 1)}`, body: `Cotação ${money(price)}; lucro por ação ${money(fund.lpa)}.`, brief: `${sym} P/L ${NumFmt.num(pl, 1)}` });
+    }
+  }
+  return out;
+}
+
+function reminderEvalDividend(rule, ctx) {
+  const p = rule.params || {};
+  const out = [];
+  const leads = reminderLeads(p.leadDays);
+  if (!leads.length) return out;
+  const maxLead = leads[leads.length - 1];
+  const tickers = new Set(reminderScopeTickers(rule.scope, ctx));
+  const kinds = Array.isArray(p.kinds) && p.kinds.length ? p.kinds : ['com'];
+  for (const ev of B3_DIVIDEND_CALENDAR) {
+    if (!tickers.has(ev.symbol)) continue;
+    if (Array.isArray(p.types) && p.types.length && !p.types.includes(ev.type)) continue;
+    if (Number(p.minValue) > 0 && !(Number(ev.valUnit) >= Number(p.minValue))) continue;
+    const pos = ctx.portfolio.get(ev.symbol);
+    if (p.onlyHeld && !(pos && pos.quantity > 0)) continue;
+    for (const kind of kinds) {
+      const date = kind === 'pay' ? ev.datePay : ev.dateCom;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) continue;
+      const d = reminderDiffDays(date, ctx.today);
+      if (d < 0 || d > maxLead) continue;
+      const lead = leads.find(l => l >= d);
+      const est = pos && pos.quantity > 0 ? ` ≈ ${NumFmt.money(pos.quantity * Number(ev.valUnit))} para as suas ${pos.quantity} cotas.` : '';
+      out.push({ key: `div|${ev.id}|${kind}|L${lead}`, kind: 'dividend', tab: 'calendario', tone: 'info', noun: 'proventos',
+        title: `💰 ${kind === 'pay' ? 'Pagamento de provento' : 'Provento'}: ${ev.symbol}`,
+        body: `${ev.type} de ${NumFmt.money(ev.valUnit)} por cota — ${kind === 'pay' ? 'pagamento' : 'data-com'} em ${NumFmt.date(date)} (${reminderWhen(d)}).${est}`,
+        brief: `${ev.symbol} ${ev.type} ${NumFmt.money(ev.valUnit)} (${reminderWhen(d)})` });
+    }
+  }
+  return out;
+}
+
+function reminderCollectDueItems(p, ctx) {
+  const items = [];
+  const want = new Set(p.items || []);
+  if (want.has('invoice')) {
+    (AppState.financeAccounts || []).filter(a => a.type === 'credit_card' && !a.archived && a.closingDay).forEach(card => {
+      if (Array.isArray(p.cards) && p.cards.length && !p.cards.includes(card.id)) return;
+      const open = getCardCurrentOpenCycle(card.id);
+      [-2, -1, 0, 1].forEach(i => {
+        const cycle = addMonthsToYYYYMM(open, i);
+        const inv = getCardInvoiceForCycle(card.id, cycle);
+        if (inv.isPaid || !(inv.total > 0) || !inv.dueDate || inv.status === 'future') return;
+        items.push({ kind: 'invoice', id: `${card.id}|${cycle}`, label: card.name, sub: `Fatura ${cycle}`, dueDate: inv.dueDate, amount: inv.total });
+      });
+    });
+  }
+  if (want.has('fixed')) {
+    const thisMonth = ctx.today.slice(0, 7);
+    [thisMonth, addMonthsToYYYYMM(thisMonth, 1)].forEach(month => {
+      (AppState.financeFixedCosts || []).filter(fc => fc.active).forEach(fc => {
+        if (Array.isArray(p.costs) && p.costs.length && !p.costs.includes(fc.id)) return;
+        if (isFixedCostPaidForMonth(fc, month)) return;
+        const [y, m] = month.split('-').map(Number);
+        const dueDate = `${month}-${reminderPad(Math.min(Number(fc.dueDay) || 1, daysInMonth(y, m)))}`;
+        items.push({ kind: 'fixed', id: `${fc.id}|${month}`, label: fc.description, sub: 'Custo fixo', dueDate, amount: Number(fc.amount) || 0 });
+      });
+    });
+  }
+  if (want.has('pending')) {
+    (AppState.financeTransactions || []).filter(tx => tx.pending && /^\d{4}-\d{2}-\d{2}$/.test(tx.date || '')).forEach(tx => {
+      items.push({ kind: 'pending', id: tx.id, label: tx.description, sub: tx.type === 'income' ? 'Recebimento previsto' : 'Pagamento programado', dueDate: tx.date, amount: Number(tx.amount) || 0, income: tx.type === 'income' });
+    });
+  }
+  const min = Number(p.minAmount) || 0;
+  return min > 0 ? items.filter(i => i.amount >= min) : items;
+}
+
+function reminderEvalFinanceDue(rule, ctx) {
+  const p = rule.params || {};
+  const leads = reminderLeads(p.leadDays);
+  const maxLead = leads.length ? leads[leads.length - 1] : -1;
+  const out = [];
+  reminderCollectDueItems(p, ctx).forEach(it => {
+    const d = reminderDiffDays(it.dueDate, ctx.today);
+    const when = NumFmt.date(it.dueDate);
+    const money = NumFmt.money(it.amount);
+    const icon = it.kind === 'invoice' ? '💳' : it.kind === 'fixed' ? '📌' : it.income ? '💰' : '📅';
+    const base = { kind: 'due', tab: 'financas', noun: 'vencimentos' };
+    if (d >= 0 && d <= maxLead) {
+      const lead = leads.find(l => l >= d);
+      const title = it.kind === 'invoice' ? `💳 Fatura vencendo: ${it.label}` : it.kind === 'fixed' ? `📌 Custo fixo vencendo: ${it.label}`
+        : it.income ? `💰 Recebimento previsto: ${it.label}` : `📅 Pagamento programado: ${it.label}`;
+      const body = it.kind === 'invoice' ? `${it.sub} de ${money} vence em ${when} (${reminderWhen(d)}).`
+        : it.income ? `${money} previsto para ${when} (${reminderWhen(d)}).` : `${money} vence em ${when} (${reminderWhen(d)}).`;
+      out.push({ ...base, key: `due|${it.kind}|${it.id}|${it.dueDate}|L${lead}`, tone: 'warn', title, body, brief: `${icon} ${it.label} ${money} (${reminderWhen(d)})` });
+    } else if (d < 0 && p.overdue !== false) {
+      const repeat = p.repeatOverdue === 'daily' ? `|D${ctx.today}` : '';
+      const title = it.kind === 'invoice' ? `🔴 Fatura vencida: ${it.label}` : it.kind === 'fixed' ? `🔴 Custo fixo vencido: ${it.label}`
+        : it.income ? `⚠️ Recebimento atrasado: ${it.label}` : `⚠️ Pagamento programado atrasado: ${it.label}`;
+      const body = it.kind === 'invoice' ? `${it.sub} de ${money} venceu em ${when} e não está marcada como paga.`
+        : it.kind === 'fixed' ? `${money} venceu em ${when} e não está marcado como pago.`
+        : `${money} ${it.income ? 'estava previsto para' : 'venceu em'} ${when} e ainda não foi confirmado.`;
+      out.push({ ...base, key: `due|${it.kind}|${it.id}|${it.dueDate}|overdue${repeat}`, tone: 'error', title, body, brief: `${icon} ${it.label} ${money} (atrasado)` });
+    }
+  });
+  return out;
+}
+
+function reminderEvalBudget(rule, ctx) {
+  const p = rule.params || {};
+  const out = [];
+  const month = ctx.today.slice(0, 7);
+  const money = NumFmt.money;
+  const thr = [...new Set((p.thresholds || []).map(Number).filter(n => n > 0))].sort((a, b) => a - b);
+  if (thr.length) {
+    getBudgetStatusForMonth(month).rows.forEach(r => {
+      const key = r.isTag ? 'tag:' + r.tagLabel : r.categoryId;
+      if (Array.isArray(p.categoryIds) && p.categoryIds.length && !p.categoryIds.includes(key)) return;
+      const level = [...thr].reverse().find(t => r.pct >= t);
+      if (!level) return;
+      const name = r.isTag ? `🏷️ ${r.tagLabel}` : (r.category ? `${r.category.icon} ${r.category.name}` : 'Categoria');
+      const over = r.pct >= 100;
+      out.push({ key: `budget|${key}|${month}|T${level}`, kind: 'budget', tab: 'financas', tone: over ? 'error' : 'warn', noun: 'limites',
+        title: over ? `🚨 Limite estourado: ${name}` : `⚠️ Perto do limite: ${name}`,
+        body: `${money(r.spent)} de ${money(r.limit)} (${NumFmt.num(r.pct, 0)}%) em ${month}.`, brief: `${name} ${NumFmt.num(r.pct, 0)}%` });
+    });
+  }
+  const un = p.unusual || {};
+  if (un.enabled) {
+    const mult = Math.max(1.05, Number(un.multiplier) || 1.5);
+    const minAmt = Number(un.minAmount) >= 0 ? Number(un.minAmount) : 50;
+    const current = getFinanceMonthSummary(month).byCategory;
+    Object.entries(current).forEach(([label, amt]) => {
+      if (amt < minAmt || amt <= 0) return;
+      const past = [1, 2, 3].map(n => getFinanceMonthSummary(addMonthsToYYYYMM(month, -n)).byCategory[label] || 0);
+      const avg = past.reduce((s, v) => s + v, 0) / past.length;
+      if (avg <= 0 || amt < avg * mult) return;
+      out.push({ key: `unusual|${label}|${month}`, kind: 'budget', tab: 'financas', tone: 'warn', noun: 'categorias',
+        title: `📊 Gasto incomum: ${label}`, body: `${money(amt)} neste mês, ${NumFmt.pct((amt / avg - 1) * 100)} acima da média dos últimos 3 meses (${money(avg)}).`, brief: `${label} ${money(amt)}` });
+    });
+  }
+  const mt = p.monthTotal || {};
+  if (mt.enabled && Number(mt.amount) > 0) {
+    const spent = getFinanceMonthSummary(month).expense;
+    if (spent >= Number(mt.amount)) {
+      out.push({ key: `monthTotal|${month}|${Number(mt.amount)}`, kind: 'budget', tab: 'financas', tone: 'warn', noun: 'limites',
+        title: `🧾 Gastos do mês passaram de ${money(mt.amount)}`, body: `Você já gastou ${money(spent)} em ${month}.`, brief: `Gastos do mês ${money(spent)}` });
+    }
+  }
+  return out;
+}
+
+function reminderEvalAccount(rule, ctx) {
+  const p = rule.params || {};
+  const out = [];
+  const money = NumFmt.money;
+  const cards = (AppState.financeAccounts || []).filter(a => a.type === 'credit_card' && !a.archived && (p.accountId === 'any' || !p.accountId || a.id === p.accountId));
+  if (p.cond === 'balance_le') {
+    (AppState.financeAccounts || []).filter(a => !a.archived && a.type !== 'credit_card' && (p.accountId === 'any' || !p.accountId || a.id === p.accountId)).forEach(a => {
+      const bal = getFinanceAccountBalance(a.id);
+      if (bal <= Number(p.value)) {
+        out.push({ key: `bal|${a.id}`, kind: 'account', tab: 'financas', tone: 'warn', noun: 'contas',
+          title: `🏦 Saldo baixo: ${a.name}`, body: `${money(bal)} (você definiu aviso para ${money(p.value)} ou menos).`, brief: `${a.name} ${money(bal)}` });
+      }
+    });
+  } else if (p.cond === 'card_usage_ge') {
+    cards.forEach(card => {
+      const u = getCardLimitUsage(card.id);
+      if (u.limit > 0 && u.pct >= (Number(p.pct) || 80)) {
+        out.push({ key: `usage|${card.id}`, kind: 'account', tab: 'financas', tone: 'warn', noun: 'cartões',
+          title: `💳 Limite do ${card.name} em ${NumFmt.num(u.pct, 0)}%`, body: `Usado ${money(u.used)} de ${money(u.limit)} (disponível ${money(u.available)}).`, brief: `${card.name} ${NumFmt.num(u.pct, 0)}%` });
+      }
+    });
+  } else if (p.cond === 'invoice_ge') {
+    cards.forEach(card => {
+      const open = getCardCurrentOpenCycle(card.id);
+      const cycle = p.which === 'closed' ? addMonthsToYYYYMM(open, -1) : open;
+      const inv = getCardInvoiceForCycle(card.id, cycle);
+      if (!inv.isPaid && inv.total >= Number(p.value)) {
+        out.push({ key: `inv|${card.id}|${cycle}`, kind: 'account', tab: 'financas', tone: 'warn', noun: 'cartões',
+          title: `💳 Fatura ${p.which === 'closed' ? 'fechada' : 'aberta'} do ${card.name}: ${money(inv.total)}`, body: `Fatura ${cycle} passou de ${money(p.value)} (vence em ${NumFmt.date(inv.dueDate)}).`, brief: `${card.name} ${money(inv.total)}` });
+      }
+    });
+  } else if (p.cond === 'invest_goal') {
+    const goal = Number(AppState.financeInvestmentGoal) || 0;
+    const month = ctx.today.slice(0, 7);
+    const day = Number(ctx.today.slice(8, 10));
+    if (goal > 0 && day >= (Number(p.fromDay) || 1)) {
+      const invested = (AppState.financeTransactions || []).filter(tx => tx.type === 'investment' && tx.investmentDirection === 'contribution' && !tx.pending && (tx.date || '').slice(0, 7) === month)
+        .reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+      if (invested < goal) {
+        out.push({ key: `invgoal|${month}`, kind: 'account', tab: 'financas', tone: 'warn', noun: 'metas',
+          title: '📈 Meta de aporte do mês ainda não atingida', body: `Você aportou ${money(invested)} de ${money(goal)} em ${month} (faltam ${money(goal - invested)}).`, brief: `Faltam ${money(goal - invested)} de aporte` });
+      }
+    }
+  }
+  return out;
+}
+
+
+// ---------- lembrete por data/hora (com repeticao) ----------
+function reminderParseYMD(s) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+function reminderLastDayOfMonth(y, m1) { return new Date(y, m1, 0).getDate(); }
+
+function reminderCustomMatchesDay(p, day, start) {
+  if (day < start) return false;
+  const until = reminderParseYMD(p.until);
+  if (until && day > until) return false;
+  const dow = day.getDay();
+  switch (p.repeat) {
+    case 'none': return day.getTime() === start.getTime();
+    case 'daily': return true;
+    case 'weekdays': return dow >= 1 && dow <= 5;
+    case 'weekly': {
+      const days = Array.isArray(p.weekDays) && p.weekDays.length ? p.weekDays.map(Number) : [start.getDay()];
+      return days.includes(dow);
+    }
+    case 'monthly': {
+      const md = Number(p.monthDay) || start.getDate();
+      return day.getDate() === Math.min(md, reminderLastDayOfMonth(day.getFullYear(), day.getMonth() + 1));
+    }
+    case 'yearly': {
+      if (day.getMonth() !== start.getMonth()) return false;
+      return day.getDate() === Math.min(start.getDate(), reminderLastDayOfMonth(day.getFullYear(), start.getMonth() + 1));
+    }
+    case 'everyN': {
+      const n = Math.max(1, Math.floor(Number(p.everyDays)) || 1);
+      return reminderDiffDays(reminderYMD(day), reminderYMD(start)) % n === 0;
+    }
+    default: return false;
+  }
+}
+
+// Ocorrencias cujo momento de AVISO (horario - antecedencia) cai entre from e to.
+function reminderCustomOccurrences(rule, from, to) {
+  const p = rule.params || {};
+  const start = reminderParseYMD(p.date);
+  const tmin = reminderTimeToMin(p.time);
+  if (!start || tmin == null) return [];
+  const lead = Math.max(0, Math.floor(Number(p.leadMinutes)) || 0);
+  const out = [];
+  const first = new Date(from.getFullYear(), from.getMonth(), from.getDate() - 1);
+  const last = new Date(to.getFullYear(), to.getMonth(), to.getDate() + 2);
+  for (let d = new Date(first); d <= last; d.setDate(d.getDate() + 1)) {
+    const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    if (!reminderCustomMatchesDay(p, day, start)) continue;
+    const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(tmin / 60), tmin % 60);
+    const notifyAt = new Date(at.getTime() - lead * 60000);
+    if (notifyAt >= from && notifyAt <= to) out.push({ at, notifyAt });
+  }
+  return out;
+}
+
+function reminderEvalCustom(rule, ctx) {
+  const p = rule.params || {};
+  const catchMs = Math.max(10, (Number(AppState.reminderSettings.catchUpHours) || 0) * 60) * 60000;
+  const from = new Date(ctx.now.getTime() - catchMs);
+  return reminderCustomOccurrences(rule, from, ctx.now).map(o => {
+    const late = Math.round((ctx.now - o.notifyAt) / 60000);
+    const hhmm = `${reminderPad(o.at.getHours())}:${reminderPad(o.at.getMinutes())}`;
+    const title = (p.title || rule.name || 'Lembrete').trim();
+    const body = (p.message || '').trim() || `Marcado para ${NumFmt.date(reminderYMD(o.at))} às ${hhmm}.`;
+    return { key: `cus|${rule.id}|${reminderYMD(o.at)}T${hhmm}`, kind: 'custom', tab: 'lembretes', tone: 'info', noun: 'lembretes',
+      title: `⏰ ${title}`, body: late > 10 ? `${body} (era para ${hhmm})` : body, brief: title };
+  });
+}
+
+// ---------- resumo programado ----------
+function reminderBuildDigest(rule, ctx) {
+  const p = rule.params || {};
+  const sec = new Set(p.sections || []);
+  const horizon = Math.max(1, Math.min(60, Number(p.horizonDays) || 7));
+  const money = NumFmt.money;
+  const lines = [];
+  const compact = [];
+  if (sec.has('due')) {
+    const items = reminderCollectDueItems({ items: ['invoice', 'fixed', 'pending'] }, ctx)
+      .map(it => ({ it, d: reminderDiffDays(it.dueDate, ctx.today) }))
+      .filter(x => x.d <= horizon && x.d >= -30).sort((a, b) => a.d - b.d);
+    if (items.length) {
+      const total = items.reduce((s, x) => s + (x.it.income ? 0 : x.it.amount), 0);
+      compact.push(`${items.length} vencimento${items.length > 1 ? 's' : ''}`);
+      lines.push(`📅 Vencimentos (até ${horizon} dias): ${items.length}, a pagar ${money(total)}`);
+      items.slice(0, 12).forEach(x => lines.push(`   • ${x.it.label} (${x.it.sub}) ${money(x.it.amount)} — ${x.d < 0 ? `atrasado desde ${NumFmt.date(x.it.dueDate)}` : reminderWhen(x.d)}`));
+    }
+  }
+  if (sec.has('ceiling')) {
+    const hits = [];
+    reminderScopeTickers(rule.scope, ctx).forEach(sym => {
+      const q = reminderQuote(sym);
+      if (!q.price) return;
+      const h = reminderCeilingHits(sym, q.price, { source: 'any', slackPct: 0 });
+      if (h.length) hits.push({ sym, price: q.price, best: h.reduce((a, b) => (b.ceiling > a.ceiling ? b : a)) });
+    });
+    if (hits.length) {
+      compact.push(`${hits.length} abaixo do teto`);
+      lines.push(`🎯 Abaixo do preço teto: ${hits.length}`);
+      hits.slice(0, 12).forEach(h => lines.push(`   • ${h.sym} ${money(h.price)} (teto ${money(h.best.ceiling)}, margem ${NumFmt.num(h.best.margin, 1)}%)`));
+    }
+  }
+  if (sec.has('dividend')) {
+    const set = new Set(reminderScopeTickers(rule.scope, ctx));
+    const evs = B3_DIVIDEND_CALENDAR.filter(ev => set.has(ev.symbol) && /^\d{4}-\d{2}-\d{2}$/.test(ev.dateCom || '')
+      && reminderDiffDays(ev.dateCom, ctx.today) >= 0 && reminderDiffDays(ev.dateCom, ctx.today) <= horizon)
+      .sort((a, b) => (a.dateCom < b.dateCom ? -1 : 1));
+    if (evs.length) {
+      compact.push(`${evs.length} provento${evs.length > 1 ? 's' : ''}`);
+      lines.push(`💰 Datas-com nos próximos ${horizon} dias: ${evs.length}`);
+      evs.slice(0, 12).forEach(ev => lines.push(`   • ${ev.symbol} ${ev.type} ${money(ev.valUnit)} — data-com ${NumFmt.date(ev.dateCom)} (${reminderWhen(reminderDiffDays(ev.dateCom, ctx.today))})`));
+    }
+  }
+  if (sec.has('budget')) {
+    const rows = getBudgetStatusForMonth(ctx.today.slice(0, 7)).rows.filter(r => r.pct >= 80);
+    if (rows.length) {
+      compact.push(`${rows.length} orçamento${rows.length > 1 ? 's' : ''} no limite`);
+      lines.push(`🧮 Orçamento perto do limite: ${rows.length}`);
+      rows.slice(0, 12).forEach(r => lines.push(`   • ${r.isTag ? '🏷️ ' + r.tagLabel : (r.category ? r.category.icon + ' ' + r.category.name : 'Categoria')} ${NumFmt.num(r.pct, 0)}% (${money(r.spent)} de ${money(r.limit)})`));
+    }
+  }
+  return { lines, compact: compact.join(' · ') };
+}
+
+function reminderEvalDigest(rule, ctx) {
+  const p = rule.params || {};
+  const key = `dig|${rule.id}|${ctx.today}`;
+  if (!ctx.ignoreSchedule) {
+    const tmin = reminderTimeToMin(p.time);
+    if (tmin == null) return [];
+    const days = Array.isArray(p.days) && p.days.length ? p.days.map(Number) : [0, 1, 2, 3, 4, 5, 6];
+    if (!days.includes(ctx.dow)) return [];
+    const catchMin = Math.max(10, Number(AppState.reminderSettings.catchUpHours) * 60 || 0);
+    if (ctx.minutes < tmin || ctx.minutes > tmin + catchMin) return [];
+  }
+  const content = reminderBuildDigest(rule, ctx);
+  if (!content.lines.length) {
+    return p.skipIfEmpty !== false ? [{ key, silent: true }]
+      : [{ key, kind: 'digest', tab: 'lembretes', tone: 'info', noun: 'resumos', title: `📰 ${rule.name}`, body: 'Nada pendente por enquanto.', brief: rule.name }];
+  }
+  return [{ key, kind: 'digest', tab: 'lembretes', tone: 'info', noun: 'resumos', title: `📰 ${rule.name}`, body: content.compact, details: content.lines, brief: rule.name }];
+}
+
+// ---------- janela, horario silencioso e frequencia ----------
+function reminderInWindow(rule, ctx) {
+  if (!REMINDER_TYPES[rule.type].usesWindow) return true;
+  const w = rule.window || {};
+  if (Array.isArray(w.days) && w.days.length && w.days.length < 7 && !w.days.map(Number).includes(ctx.dow)) return false;
+  const from = reminderTimeToMin(w.from), to = reminderTimeToMin(w.to);
+  if (from != null && to != null && from !== to) {
+    const m = ctx.minutes;
+    if (from < to ? (m < from || m >= to) : (m < from && m >= to)) return false;
+  }
+  if (w.marketOnly && !ctx.marketOpen) return false;
+  return true;
+}
+
+function reminderInQuiet(settings, ctx) {
+  const q = settings.quiet;
+  if (!q || !q.enabled) return false;
+  const from = reminderTimeToMin(q.from), to = reminderTimeToMin(q.to);
+  if (from == null || to == null || from === to) return false;
+  const m = ctx.minutes;
+  return from < to ? (m >= from && m < to) : (m >= from || m < to);
+}
+
+function reminderUsesFreq(rule) { return !!(REMINDER_TYPES[rule.type] && REMINDER_TYPES[rule.type].usesFreq); }
+
+function reminderPeriodKey(rule, now) {
+  if (!reminderUsesFreq(rule)) return 'occ';
+  const mode = (rule.freq && rule.freq.mode) || 'weekly';
+  const ymd = reminderYMD(now);
+  if (mode === 'daily') return ymd;
+  if (mode === 'weekly') return reminderIsoWeek(now);
+  if (mode === 'monthly') return ymd.slice(0, 7);
+  if (mode === 'once') return 'once';
+  if (mode === 'each') return 'e' + Math.floor(now.getTime() / (Math.max(5, Number(rule.freq.everyMinutes) || 60) * 60000));
+  return 'occ'; // "so quando passar a valer": controlado por state.active
+}
+
+function reminderEvaluateRule(rule, ctx) {
+  const fn = { asset_price: reminderEvalAssetPrice, dividend: reminderEvalDividend, finance_due: reminderEvalFinanceDue,
+    budget: reminderEvalBudget, account: reminderEvalAccount, custom: reminderEvalCustom, digest: reminderEvalDigest }[rule.type];
+  if (!fn) return [];
+  try { return fn(rule, ctx) || []; } catch (e) { console.warn('Lembrete com erro:', rule.name, e); return []; }
+}
+
+// ---------- entrega, historico e agrupamento ----------
+function reminderLogAdd(n, channels, now) {
+  const rule = n.rule, ev = n.ev;
+  AppState.reminderLog.unshift({
+    id: 'rl_' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 5), ts: now.toISOString(),
+    ruleId: rule.id, ruleName: rule.name, icon: REMINDER_TYPES[rule.type].icon, title: ev.title, body: ev.body,
+    details: ev.details || null, tab: ev.tab || 'lembretes', channels, read: false, count: n.members ? n.members.length : 1
+  });
+  if (AppState.reminderLog.length > REMINDER_LOG_MAX) AppState.reminderLog.length = REMINDER_LOG_MAX;
+}
+
+function reminderDeliver(n, settings, now) {
+  const rule = n.rule, ev = n.ev;
+  const ch = { ...settings.channels, ...(rule.channels || {}) };
+  const note = rule.note ? ` — ${rule.note}` : '';
+  const tag = `rem-${rule.id}-${reminderHash(ev.key || ev.title)}`;
+  const used = [];
+  if (ch.toast) {
+    try { showToast(importEsc(ev.toastText || ev.title), ev.tone === 'error' ? 'error' : ev.tone === 'success' ? 'success' : 'info'); used.push('toast'); } catch (e) {}
+  }
+  let coveredByPush = false;
+  try { coveredByPush = (ev.kind === 'due' || ev.kind === 'dividend') && !!backgroundPushDevice(); } catch (e) {}
+  if (ch.system && !coveredByPush) {
+    try { notifyUser(ev.title, ev.body + note, tag, ev.tab); used.push('system'); } catch (e) {}
+  }
+  reminderLogAdd(n, used, now);
+}
+
+function reminderGroupNotification(rule, list) {
+  const t = REMINDER_TYPES[rule.type];
+  const n = list.length;
+  const noun = list[0].ev.noun || 'avisos';
+  const briefs = list.map(c => c.ev.brief || c.ev.title);
+  const shown = briefs.slice(0, 6).join(' · ') + (n > 6 ? ` · e mais ${n - 6}` : '');
+  const title = `${t.icon} ${rule.name}: ${n} ${noun}`;
+  const tone = list.some(c => c.ev.tone === 'error') ? 'error' : (list[0].ev.tone || 'info');
+  return { rule, members: list, ev: { key: `grp|${rule.id}`, kind: list[0].ev.kind, tab: list[0].ev.tab, tone, title, body: shown, toastText: title, details: list.map(c => `${c.ev.title} — ${c.ev.body}`) } };
+}
+
+function reminderOverflowNotification(rest) {
+  const members = rest.flatMap(n => n.members);
+  const titles = rest.map(n => n.ev.title);
+  const title = `🔔 Mais ${members.length} lembretes`;
+  const body = titles.slice(0, 6).join(' · ') + (titles.length > 6 ? ` · e mais ${titles.length - 6}` : '');
+  return { rule: rest[0].rule, members, ev: { key: 'overflow', kind: 'mixed', tab: 'lembretes', tone: 'info', title, body, toastText: title,
+    details: rest.flatMap(n => n.ev.details || [`${n.ev.title} — ${n.ev.body}`]) } };
+}
+
+// ---------- motor ----------
+function runReminderEngine(opts = {}) {
+  if (reminderEngineBusy) return { busy: true, delivered: 0, events: [] };
+  reminderEngineBusy = true;
+  try {
+    ensureReminderData();
+    const settings = AppState.reminderSettings;
+    if (!settings.enabled && !opts.force) return { disabled: true, delivered: 0, events: [] };
+    const now = opts.now instanceof Date ? opts.now : new Date();
+    const ctx = buildReminderContext(now, opts.marketOpen != null ? { marketOpen: !!opts.marketOpen } : {});
+    const st = AppState.reminderState;
+    const quiet = !opts.ignoreQuiet && reminderInQuiet(settings, ctx);
+    let candidates = [];
+    const trueKeys = {};
+    for (const rule of AppState.reminderRules) {
+      if (opts.ruleId && rule.id !== opts.ruleId) continue;
+      if (!rule.enabled && !opts.ignoreEnabled) continue;
+      if (!opts.ignoreSnooze && rule.snoozeUntil && Date.parse(rule.snoozeUntil) > now.getTime()) continue;
+      if (!opts.ignoreWindow && !reminderInWindow(rule, ctx)) continue;
+      const evs = reminderEvaluateRule(rule, ctx);
+      const onchange = reminderUsesFreq(rule) && rule.freq && rule.freq.mode === 'onchange';
+      if (onchange) trueKeys[rule.id] = new Set(evs.map(e => e.key));
+      const period = reminderPeriodKey(rule, now);
+      for (const ev of evs) {
+        const full = `${rule.id}|${ev.key}|${period}`;
+        if (!opts.ignoreDedupe) {
+          if (onchange) { if ((st.active[rule.id] || []).includes(ev.key)) continue; }
+          else if (st.fired[full]) continue;
+        }
+        candidates.push({ rule, ev, full, onchange });
+      }
+    }
+    if (opts.dryRun) return { delivered: 0, events: candidates.map(c => ({ ruleId: c.rule.id, ruleName: c.rule.name, ...c.ev })) };
+    // "so quando passar a valer": re-arma o que deixou de valer
+    Object.keys(trueKeys).forEach(rid => { st.active[rid] = (st.active[rid] || []).filter(k => trueKeys[rid].has(k)); });
+    // horario silencioso: so prioridade alta passa; o resto espera (nao fica marcado como avisado)
+    if (quiet) candidates = candidates.filter(c => c.rule.priority === 'high');
+    const sendable = candidates.filter(c => !c.ev.silent);
+    const byRule = new Map();
+    sendable.forEach(c => { const a = byRule.get(c.rule.id) || []; a.push(c); byRule.set(c.rule.id, a); });
+    const thr = Math.max(2, Number(settings.group.threshold) || 4);
+    let notes = [];
+    byRule.forEach(list => {
+      const rule = list[0].rule;
+      const grouped = (rule.group === 'always' && list.length >= 2) || (rule.group === 'auto' && settings.group.enabled !== false && list.length >= thr);
+      if (grouped) notes.push(reminderGroupNotification(rule, list));
+      else list.forEach(c => notes.push({ rule, ev: c.ev, members: [c] }));
+    });
+    notes.sort((a, b) => (b.rule.priority === 'high') - (a.rule.priority === 'high'));
+    const max = Math.max(1, Number(settings.maxPerRun) || 6);
+    if (notes.length > max) notes = [...notes.slice(0, max - 1), reminderOverflowNotification(notes.slice(max - 1))];
+    notes.forEach(n => reminderDeliver(n, settings, now));
+    const stamp = now.toISOString();
+    candidates.forEach(c => {
+      st.fired[c.full] = stamp;
+      if (c.onchange) { const a = st.active[c.rule.id] = st.active[c.rule.id] || []; if (!a.includes(c.ev.key)) a.push(c.ev.key); }
+    });
+    notes.forEach(n => n.members.forEach(m => { const s = st.stats[m.rule.id] = st.stats[m.rule.id] || { count: 0 }; s.count++; s.last = stamp; }));
+    st.lastRun = stamp;
+    reminderSaveState();
+    if (notes.length) reminderSaveLog();
+    reminderUpdateBadge();
+    if (notes.length && AppState.activeTab === 'lembretes' && typeof renderRemindersView === 'function') renderRemindersView();
+    return { delivered: notes.length, events: sendable.map(c => ({ ruleId: c.rule.id, ruleName: c.rule.name, ...c.ev })), silent: candidates.length - sendable.length, quiet };
+  } finally {
+    reminderEngineBusy = false;
+  }
+}
+
+function reminderUnreadCount() { return (AppState.reminderLog || []).filter(e => !e.read).length; }
+
+function reminderUpdateBadge() {
+  const btn = document.getElementById('nav-lembretes');
+  if (!btn) return;
+  const n = reminderUnreadCount();
+  let badge = btn.querySelector('.rem-badge');
+  if (!n) { if (badge) badge.remove(); return; }
+  if (!badge) { badge = document.createElement('span'); badge.className = 'rem-badge'; btn.appendChild(badge); }
+  badge.textContent = n > 99 ? '99+' : String(n);
+}
+
+// ---------- agenda: o que ja esta marcado para avisar ----------
+function reminderUpcoming(daysAhead = 30, now = new Date()) {
+  ensureReminderData();
+  const ctx = buildReminderContext(now);
+  const to = new Date(now.getTime() + daysAhead * 86400000);
+  const rows = [];
+  const todayNum = reminderDayNumber(ctx.today);
+  for (const rule of AppState.reminderRules) {
+    if (!rule.enabled) continue;
+    const p = rule.params || {};
+    if (rule.type === 'custom') {
+      reminderCustomOccurrences(rule, now, to).slice(0, 60).forEach(o => rows.push({ ts: o.notifyAt.getTime(), at: o.notifyAt, rule, title: (p.title || rule.name), sub: o.at.getTime() !== o.notifyAt.getTime() ? `Evento às ${reminderPad(o.at.getHours())}:${reminderPad(o.at.getMinutes())}` : (p.message || '') }));
+    } else if (rule.type === 'digest') {
+      const tmin = reminderTimeToMin(p.time);
+      const days = Array.isArray(p.days) && p.days.length ? p.days.map(Number) : [0, 1, 2, 3, 4, 5, 6];
+      if (tmin == null) continue;
+      for (let i = 0; i <= daysAhead; i++) {
+        const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+        if (!days.includes(day.getDay())) continue;
+        const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(tmin / 60), tmin % 60);
+        if (at >= now) rows.push({ ts: at.getTime(), at, rule, title: rule.name, sub: 'Resumo programado' });
+      }
+    } else if (rule.type === 'finance_due') {
+      const leads = reminderLeads(p.leadDays);
+      reminderCollectDueItems(p, ctx).forEach(it => {
+        const dueNum = reminderDayNumber(it.dueDate);
+        if (dueNum < todayNum || dueNum - todayNum > daysAhead + 60) return;
+        const next = leads.map(l => dueNum - l).filter(n => n >= todayNum).sort((a, b) => a - b)[0];
+        if (next == null || next - todayNum > daysAhead) return;
+        const at = new Date(next * 86400000 + new Date().getTimezoneOffset() * 60000);
+        rows.push({ ts: at.getTime(), at, rule, title: `${it.label} — ${it.sub}`, sub: `${NumFmt.money(it.amount)} · vence em ${NumFmt.date(it.dueDate)}`, dayOnly: true });
+      });
+    } else if (rule.type === 'dividend') {
+      const leads = reminderLeads(p.leadDays);
+      const tickers = new Set(reminderScopeTickers(rule.scope, ctx));
+      (Array.isArray(p.kinds) && p.kinds.length ? p.kinds : ['com']).forEach(kind => {
+        B3_DIVIDEND_CALENDAR.forEach(ev => {
+          if (!tickers.has(ev.symbol)) return;
+          const date = kind === 'pay' ? ev.datePay : ev.dateCom;
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return;
+          const dueNum = reminderDayNumber(date);
+          if (dueNum < todayNum) return;
+          if (Array.isArray(p.types) && p.types.length && !p.types.includes(ev.type)) return;
+          if (Number(p.minValue) > 0 && !(Number(ev.valUnit) >= Number(p.minValue))) return;
+          const next = leads.map(l => dueNum - l).filter(n => n >= todayNum).sort((a, b) => a - b)[0];
+          if (next == null || next - todayNum > daysAhead) return;
+          const at = new Date(next * 86400000 + new Date().getTimezoneOffset() * 60000);
+          rows.push({ ts: at.getTime(), at, rule, title: `${ev.symbol} — ${ev.type} ${NumFmt.money(ev.valUnit)}`, sub: `${kind === 'pay' ? 'Pagamento' : 'Data-com'} em ${NumFmt.date(date)}`, dayOnly: true });
+        });
+      });
+    }
+  }
+  return rows.sort((a, b) => a.ts - b.ts);
+}
+
+
+// ---------- operacoes nas regras ----------
+function reminderFindRule(id) { return (AppState.reminderRules || []).find(r => r.id === id); }
+
+function reminderPersistRule(rule) {
+  ensureReminderData();
+  const norm = reminderNormalizeRule(rule);
+  norm.updatedAt = new Date().toISOString();
+  const i = AppState.reminderRules.findIndex(r => r.id === norm.id);
+  if (i >= 0) AppState.reminderRules[i] = norm; else { norm.createdAt = norm.updatedAt; AppState.reminderRules.push(norm); }
+  reminderSaveRules();
+  return norm;
+}
+
+function toggleReminderRule(id) {
+  const r = reminderFindRule(id);
+  if (!r) return;
+  r.enabled = !r.enabled;
+  reminderSaveRules();
+  renderRemindersView();
+}
+
+function deleteReminderRule(id) {
+  const r = reminderFindRule(id);
+  if (!r) return;
+  if (!confirm(`Excluir o lembrete "${r.name}"?`)) return;
+  AppState.reminderRules = AppState.reminderRules.filter(x => x.id !== id);
+  delete AppState.reminderState.active[id];
+  delete AppState.reminderState.stats[id];
+  reminderSaveRules();
+  reminderSaveState();
+  renderRemindersView();
+  showToast('Lembrete excluído.', 'info');
+}
+
+function duplicateReminderRule(id) {
+  const r = reminderFindRule(id);
+  if (!r) return;
+  const copy = JSON.parse(JSON.stringify(r));
+  copy.id = reminderId();
+  copy.name = `${r.name} (cópia)`;
+  copy.snoozeUntil = null;
+  reminderPersistRule(copy);
+  renderRemindersView();
+  showToast('Lembrete duplicado. Ajuste o que quiser na cópia.', 'success');
+}
+
+function snoozeReminderRule(id, mode) {
+  const r = reminderFindRule(id);
+  if (!r) return;
+  const now = new Date();
+  let until = null;
+  if (mode === '1h') until = new Date(now.getTime() + 3600000);
+  else if (mode === 'tomorrow') until = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 8, 0);
+  else if (mode === 'week') until = new Date(now.getTime() + 7 * 86400000);
+  r.snoozeUntil = until ? until.toISOString() : null;
+  reminderSaveRules();
+  renderRemindersView();
+  showToast(until ? `"${r.name}" adiado até ${until.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.` : `"${r.name}" volta a avisar.`, 'info');
+}
+
+// Limpa o "ja avisei" da regra: ela volta a avisar o que ja tinha avisado.
+function rearmReminderRule(id) {
+  const r = reminderFindRule(id);
+  if (!r) return;
+  const st = AppState.reminderState;
+  Object.keys(st.fired).forEach(k => { if (k.startsWith(id + '|')) delete st.fired[k]; });
+  delete st.active[id];
+  reminderSaveState();
+  renderRemindersView();
+  showToast(`"${r.name}" foi rearmado: vai avisar de novo o que já avisou.`, 'info');
+}
+
+function reminderRunNow() {
+  const res = runReminderEngine({ force: true });
+  renderRemindersView();
+  if (res.busy) { showToast('Já estou verificando. Tente de novo em instantes.', 'info'); return; }
+  if (res.delivered) showToast(`🔔 ${res.delivered} aviso${res.delivered > 1 ? 's enviados' : ' enviado'} (veja no Histórico).`, 'success');
+  else showToast(res.quiet ? 'Horário silencioso: avisos normais ficam para depois.' : 'Nada novo para avisar agora.', 'info');
+}
+
+// Resultado "o que esta regra avisaria agora?" (ignora janela, horario e o "ja avisei").
+function reminderPreviewRule(rule) {
+  ensureReminderData();
+  const now = new Date();
+  const norm = reminderNormalizeRule(rule);
+  const ctx = buildReminderContext(now, { ignoreSchedule: true });
+  const events = reminderEvaluateRule(norm, ctx).filter(e => !e.silent);
+  let next = [];
+  if (norm.type === 'custom') next = reminderCustomOccurrences(norm, now, new Date(now.getTime() + 400 * 86400000)).slice(0, 5);
+  return { events, next, rule: norm };
+}
+
+// ---------- modelos prontos ----------
+const REMINDER_TEMPLATES = [
+  { name: 'Favoritas abaixo do preço teto (resumo semanal)', desc: 'Um único aviso por semana com a lista das favoritas abaixo de qualquer teto.', type: 'asset_price',
+    over: { scope: { mode: 'favorites' }, params: { cond: 'below_ceiling', source: 'any' }, freq: { mode: 'weekly' }, group: 'always' } },
+  { name: 'Favoritas com margem de segurança de 10% sobre o teto', desc: 'Só avisa quando o preço estiver 10% abaixo do menor teto.', type: 'asset_price',
+    over: { scope: { mode: 'favorites' }, params: { cond: 'below_ceiling', source: 'lowest', slackPct: -10 }, freq: { mode: 'weekly' }, group: 'always' } },
+  { name: 'Queda forte no dia (favoritas)', desc: 'Avisa quando uma favorita cair 5% ou mais no dia, com a B3 aberta.', type: 'asset_price',
+    over: { scope: { mode: 'favorites_all' }, params: { cond: 'day_change', dir: 'down', pct: 5 }, freq: { mode: 'daily' }, window: { marketOnly: true }, group: 'always' } },
+  { name: 'Alta forte no dia (minha carteira)', desc: 'Avisa quando um ativo da carteira subir 5% ou mais no dia.', type: 'asset_price',
+    over: { scope: { mode: 'portfolio' }, params: { cond: 'day_change', dir: 'up', pct: 5 }, freq: { mode: 'daily' }, window: { marketOnly: true } } },
+  { name: 'Realizar lucro: +25% sobre o preço médio', desc: 'Avisa quando uma posição da carteira estiver 25% acima do seu preço médio.', type: 'asset_price',
+    over: { scope: { mode: 'portfolio' }, params: { cond: 'vs_avg_cost', lossGain: 'gain', pct: 25 }, freq: { mode: 'onchange' } } },
+  { name: 'Alerta de perda: −10% sobre o preço médio', desc: 'Avisa quando uma posição da carteira estiver 10% abaixo do seu preço médio.', type: 'asset_price',
+    over: { scope: { mode: 'portfolio' }, params: { cond: 'vs_avg_cost', lossGain: 'loss', pct: 10 }, freq: { mode: 'onchange' }, priority: 'high' } },
+  { name: 'Dividend yield alto (favoritas)', desc: 'Avisa quando o DY projetado de uma favorita passar de 8%.', type: 'asset_price',
+    over: { scope: { mode: 'favorites' }, params: { cond: 'dy_ge', dy: 8, dyBasis: 'dpaProj' }, freq: { mode: 'weekly' }, group: 'always' } },
+  { name: 'P/VP baixo (favoritas)', desc: 'Avisa quando o P/VP de uma favorita ficar em 1,0 ou menos.', type: 'asset_price',
+    over: { scope: { mode: 'favorites' }, params: { cond: 'pvp_le', pvp: 1 }, freq: { mode: 'weekly' }, group: 'always' } },
+  { name: 'Provento: 7 e 1 dia antes da data-com (carteira)', desc: 'Dois avisos por provento dos ativos da carteira.', type: 'dividend',
+    over: { scope: { mode: 'portfolio' }, params: { kinds: ['com'], leadDays: [7, 1] } } },
+  { name: 'Dia do pagamento do provento (carteira)', desc: 'Avisa no dia em que o provento cai na conta.', type: 'dividend',
+    over: { scope: { mode: 'portfolio' }, params: { kinds: ['pay'], leadDays: [0] } } },
+  { name: 'Vencimentos: 7, 3 e 1 dia antes e atrasados', desc: 'Faturas, custos fixos e pagamentos programados, com três avisos antes do vencimento.', type: 'finance_due',
+    over: { params: { items: ['invoice', 'fixed', 'pending'], leadDays: [7, 3, 1], overdue: true, repeatOverdue: 'daily' }, group: 'auto' } },
+  { name: 'Orçamento: avisar em 50%, 80% e 100%', desc: 'Três níveis de aviso para cada limite de categoria.', type: 'budget',
+    over: { params: { thresholds: [50, 80, 100] } } },
+  { name: 'Saldo da conta abaixo de R$ 200', desc: 'Avisa uma vez por dia enquanto alguma conta estiver com saldo baixo.', type: 'account',
+    over: { params: { cond: 'balance_le', accountId: 'any', value: 200 }, freq: { mode: 'daily' } } },
+  { name: 'Limite do cartão acima de 80%', desc: 'Avisa quando o uso do limite de um cartão passar de 80%.', type: 'account',
+    over: { params: { cond: 'card_usage_ge', accountId: 'any', pct: 80 }, freq: { mode: 'weekly' } } },
+  { name: 'Aporte do mês: lembrar a partir do dia 20', desc: 'Se a meta de aporte do mês ainda não foi atingida, avisa todo dia a partir do dia 20.', type: 'account',
+    over: { params: { cond: 'invest_goal', fromDay: 20 }, freq: { mode: 'daily' } } },
+  { name: 'Lembrete mensal: dia 5 às 9h', desc: 'Exemplo para conferir boletos, condomínio, etc. Edite o texto.', type: 'custom',
+    over: { params: { title: 'Conferir boletos do mês', message: 'Veja os vencimentos e confirme os pagamentos.', repeat: 'monthly', monthDay: 5, time: '09:00' } } },
+  { name: 'Revisar a carteira: todo dia 1', desc: 'Um lembrete por mês para revisar aportes e preços teto.', type: 'custom',
+    over: { params: { title: 'Revisar a carteira', message: 'Confira os aportes, o preço teto e a alocação.', repeat: 'monthly', monthDay: 1, time: '10:00' } } },
+  { name: 'Resumo da manhã (dias úteis, 8h)', desc: 'Um aviso só, com vencimentos, ativos abaixo do teto, proventos e orçamento.', type: 'digest',
+    over: { params: { time: '08:00', days: [1, 2, 3, 4, 5], horizonDays: 7, sections: ['due', 'ceiling', 'dividend', 'budget'] } } },
+  { name: 'Resumo semanal (segunda, 8h)', desc: 'Panorama dos próximos 14 dias toda segunda-feira.', type: 'digest',
+    over: { params: { time: '08:00', days: [1], horizonDays: 14, sections: ['due', 'ceiling', 'dividend', 'budget'] } } }
+];
+
+
+// =====================================================================
+// CENTRAL DE LEMBRETES - TELAS
+// =====================================================================
+let reminderSubtab = 'rules';
+
+function setReminderSubtab(name) { reminderSubtab = name; renderRemindersView(); }
+
+function renderRemindersView() {
+  if (!document.getElementById('panel-lembretes')) return;
+  ensureReminderData();
+  document.querySelectorAll('#rem-tabs [data-rem-tab]').forEach(b => b.classList.toggle('active', b.dataset.remTab === reminderSubtab));
+  ['rules', 'agenda', 'history', 'settings'].forEach(n => { const el = document.getElementById('rem-view-' + n); if (el) el.hidden = n !== reminderSubtab; });
+  if (reminderSubtab === 'rules') renderReminderRules();
+  else if (reminderSubtab === 'agenda') renderReminderAgenda();
+  else if (reminderSubtab === 'history') renderReminderHistory();
+  else renderReminderSettings();
+  const pill = document.getElementById('rem-unread-pill');
+  const n = reminderUnreadCount();
+  if (pill) pill.textContent = n ? `(${n})` : '';
+  reminderUpdateBadge();
+}
+
+const REMINDER_ASSET_CONDS = [
+  ['below_ceiling', '🎯 Preço abaixo do preço teto'],
+  ['price_le', '⬇️ Preço menor ou igual a um valor que eu defino (por ativo)'],
+  ['price_ge', '⬆️ Preço maior ou igual a um valor que eu defino (por ativo)'],
+  ['day_change', '📉 Variação no dia (queda ou alta)'],
+  ['vs_avg_cost', '💼 Ganho ou perda sobre o meu preço médio (só carteira)'],
+  ['dy_ge', '💰 Dividend yield igual ou acima de X%'],
+  ['pvp_le', '🏷️ P/VP igual ou abaixo de X'],
+  ['pl_le', '🏷️ P/L igual ou abaixo de X']
+];
+const REMINDER_FREQ_MODES = [
+  ['once', 'Uma vez só (até eu rearmar)'], ['onchange', 'Só quando passar a valer de novo'],
+  ['daily', 'No máximo 1 vez por dia'], ['weekly', 'No máximo 1 vez por semana'],
+  ['monthly', 'No máximo 1 vez por mês'], ['each', 'A cada verificação (intervalo mínimo)']
+];
+
+function reminderScopeLabel(scope) {
+  const m = (REMINDER_SCOPE_MODES.find(x => x[0] === (scope && scope.mode)) || [])[1] || 'Ativos';
+  let s = m;
+  if (scope && scope.mode === 'list') s = `Lista: ${(scope.tickers || []).slice(0, 6).join(', ') || '—'}${(scope.tickers || []).length > 6 ? '…' : ''}`;
+  if (scope && scope.sectors && scope.sectors.length) s += ` · setores: ${scope.sectors.join(', ')}`;
+  if (scope && scope.exclude && scope.exclude.length) s += ` · sem ${scope.exclude.slice(0, 4).join(', ')}`;
+  return s;
+}
+
+function reminderRuleSummary(r) {
+  const p = r.params || {};
+  const leads = l => { const a = reminderLeads(l); return a.length ? a.map(n => n === 0 ? 'no dia' : `${n} dia${n > 1 ? 's' : ''} antes`).join(', ') : 'sem antecedência'; };
+  const freq = () => {
+    const m = r.freq && r.freq.mode;
+    return ({ once: 'uma vez só', onchange: 'só quando passar a valer de novo', daily: 'no máximo 1x por dia', weekly: 'no máximo 1x por semana', monthly: 'no máximo 1x por mês', each: `a cada verificação (mín. ${Math.max(5, Number(r.freq.everyMinutes) || 60)} min)` })[m] || '';
   };
+  let s = '';
+  if (r.type === 'asset_price') {
+    const c = p.cond;
+    const what = c === 'below_ceiling' ? `preço abaixo do teto (${({ any: 'qualquer teto', sheet: 'planilha', barsi: 'Barsi', projected: 'projetivo', lowest: 'o menor', highest: 'o maior' })[p.source || 'any']}${Number(p.slackPct) ? `, folga ${NumFmt.num(p.slackPct, 0)}%` : ''})`
+      : c === 'price_le' ? `preço ≤ valor definido em ${(p.targets || []).length} ativo(s)` : c === 'price_ge' ? `preço ≥ valor definido em ${(p.targets || []).length} ativo(s)`
+      : c === 'day_change' ? `variação no dia ${p.dir === 'up' ? '≥ +' : p.dir === 'abs' ? '≥ ±' : '≤ −'}${NumFmt.num(p.pct, 1)}%`
+      : c === 'vs_avg_cost' ? `${p.lossGain === 'loss' ? 'perda' : 'ganho'} de ${NumFmt.num(p.pct, 0)}% sobre o preço médio`
+      : c === 'dy_ge' ? `DY ≥ ${NumFmt.num(p.dy, 1)}%` : c === 'pvp_le' ? `P/VP ≤ ${NumFmt.num(p.pvp, 2)}` : `P/L ≤ ${NumFmt.num(p.pl, 1)}`;
+    s = `${what}${c === 'price_le' || c === 'price_ge' ? '' : ' · ' + reminderScopeLabel(r.scope)} · ${freq()}`;
+  } else if (r.type === 'dividend') {
+    s = `${(p.kinds || []).map(k => k === 'pay' ? 'pagamento' : 'data-com').join(' e ')} · ${leads(p.leadDays)} · ${reminderScopeLabel(r.scope)}${p.onlyHeld ? ' · só o que eu tenho' : ''}`;
+  } else if (r.type === 'finance_due') {
+    const names = { invoice: 'faturas', fixed: 'custos fixos', pending: 'pagamentos programados' };
+    s = `${(p.items || []).map(i => names[i]).join(', ')} · ${leads(p.leadDays)}${p.overdue !== false ? ' · avisa atrasados' : ''}`;
+  } else if (r.type === 'budget') {
+    const parts = [];
+    if ((p.thresholds || []).length) parts.push(`limites em ${p.thresholds.join('%, ')}%`);
+    if (p.unusual && p.unusual.enabled) parts.push(`gasto ×${NumFmt.num(p.unusual.multiplier, 1)} acima da média`);
+    if (p.monthTotal && p.monthTotal.enabled) parts.push(`total do mês ≥ ${NumFmt.money(p.monthTotal.amount)}`);
+    s = parts.join(' · ');
+  } else if (r.type === 'account') {
+    const c = p.cond;
+    s = (c === 'balance_le' ? `saldo ≤ ${NumFmt.money(p.value)}` : c === 'card_usage_ge' ? `uso do limite ≥ ${NumFmt.num(p.pct, 0)}%` : c === 'invoice_ge' ? `fatura ${p.which === 'closed' ? 'fechada' : 'aberta'} ≥ ${NumFmt.money(p.value)}` : `meta de aporte atrasada a partir do dia ${p.fromDay}`) + ` · ${freq()}`;
+  } else if (r.type === 'custom') {
+    const rep = { none: `em ${p.date ? NumFmt.date(p.date) : '—'}`, daily: 'todo dia', weekdays: 'dias úteis', weekly: 'toda semana', monthly: `todo mês, dia ${p.monthDay || (p.date ? Number(p.date.slice(8, 10)) : '')}`, yearly: 'todo ano', everyN: `a cada ${p.everyDays} dias` }[p.repeat] || '';
+    s = `${rep} às ${p.time || '—'}${Number(p.leadMinutes) ? ` (avisa ${p.leadMinutes} min antes)` : ''}${p.message ? ` — “${String(p.message).slice(0, 60)}”` : ''}`;
+  } else if (r.type === 'digest') {
+    const dn = (p.days || []).length === 7 ? 'todos os dias' : (p.days || []).map(d => REMINDER_WEEKDAYS[d][1]).join(', ');
+    s = `${dn} às ${p.time} · próximos ${p.horizonDays} dias · ${(p.sections || []).map(x => ({ due: 'vencimentos', ceiling: 'abaixo do teto', dividend: 'proventos', budget: 'orçamento' })[x]).join(', ')}`;
+  }
+  const w = r.window || {};
+  if (REMINDER_TYPES[r.type].usesWindow) {
+    if (Array.isArray(w.days) && w.days.length && w.days.length < 7) s += ` · só ${w.days.map(d => REMINDER_WEEKDAYS[d][1]).join('/')}`;
+    if (w.from && w.to) s += ` · das ${w.from} às ${w.to}`;
+    if (w.marketOnly) s += ' · só com a B3 aberta';
+  }
+  return s;
+}
 
-  (AppState.financeAccounts || []).filter(a => a.type === 'credit_card' && !a.archived && a.closingDay).forEach(card => {
-    const closedCycle = addMonthsToYYYYMM(getCardCurrentOpenCycle(card.id), -1);
-    const invoice = getCardInvoiceForCycle(card.id, closedCycle);
-    if (invoice.isPaid || invoice.total <= 0 || !invoice.dueDate) return;
-    if (invoice.dueDate < todayStr) {
-      fire(`invoice-${card.id}-${closedCycle}-overdue`, `🔴 Fatura vencida: ${card.name}`,
-        `Fatura ${closedCycle} de ${NumFmt.money(invoice.total)} venceu em ${fmt(invoice.dueDate)} e não está marcada como paga.`,
-        `🔴 Fatura ${closedCycle} do ${card.name} vencida (${NumFmt.money(invoice.total)}).`, 'error');
-    } else if (invoice.dueDate <= horizonStr) {
-      fire(`invoice-${card.id}-${closedCycle}-soon`, `💳 Fatura vencendo: ${card.name}`,
-        `Fatura ${closedCycle} de ${NumFmt.money(invoice.total)} vence em ${fmt(invoice.dueDate)}.`,
-        `💳 Fatura do ${card.name} vence em ${fmt(invoice.dueDate)} (${NumFmt.money(invoice.total)}).`, 'warn');
+function reminderRuleCardHtml(r) {
+  const t = REMINDER_TYPES[r.type];
+  const stat = AppState.reminderState.stats[r.id];
+  const snoozed = r.snoozeUntil && Date.parse(r.snoozeUntil) > Date.now();
+  const when = iso => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  const chips = [`<span class="rem-chip">${importEsc(t.label)}</span>`];
+  if (r.priority === 'high') chips.push('<span class="rem-chip warn">Prioridade alta</span>');
+  if (r.group === 'always') chips.push('<span class="rem-chip">Agrupa em 1 aviso</span>');
+  if (r.group === 'never') chips.push('<span class="rem-chip">Sem agrupar</span>');
+  if (!r.channels.toast && !r.channels.system) chips.push('<span class="rem-chip warn">Só no histórico</span>');
+  const id = importEsc(r.id);
+  return `<div class="rem-card ${r.enabled ? '' : 'off'}">
+    <div class="rem-card-head">
+      <div class="rem-card-title"><span class="rem-ico">${t.icon}</span><span>${importEsc(r.name)}</span></div>
+      <label class="rem-switch" title="${r.enabled ? 'Ligado' : 'Desligado'}"><input type="checkbox" ${r.enabled ? 'checked' : ''} onchange="toggleReminderRule('${id}')" aria-label="Ligar ou desligar"><span></span></label>
+    </div>
+    <div class="rem-chips">${chips.join('')}</div>
+    <div class="rem-sum">${importEsc(reminderRuleSummary(r))}</div>
+    <div class="rem-meta">${stat && stat.last ? `Último aviso: ${when(stat.last)} · ${stat.count} no total` : 'Ainda não avisou'}${snoozed ? ` · ⏸ adiado até ${when(r.snoozeUntil)}` : ''}</div>
+    <div class="rem-actions">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="openReminderEditor('${id}')">✏️ Editar</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="testReminderRule('${id}')">🧪 Testar</button>
+      <select class="select-field rem-snooze" aria-label="Adiar" onchange="if (this.value) snoozeReminderRule('${id}', this.value); this.value = ''">
+        <option value="">⏸ Adiar…</option><option value="1h">1 hora</option><option value="tomorrow">Até amanhã 8h</option><option value="week">1 semana</option><option value="off">Voltar a avisar</option>
+      </select>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="duplicateReminderRule('${id}')" title="Duplicar">⧉</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="rearmReminderRule('${id}')" title="Rearmar: voltar a avisar o que já avisou">↺</button>
+      <button type="button" class="btn btn-secondary btn-sm" style="color:var(--red);" onclick="deleteReminderRule('${id}')" title="Excluir">🗑</button>
+    </div>
+  </div>`;
+}
+
+function renderReminderRules() {
+  const box = document.getElementById('rem-view-rules');
+  if (!box) return;
+  const rules = AppState.reminderRules;
+  const settings = AppState.reminderSettings;
+  const on = rules.filter(r => r.enabled).length;
+  let html = `<div class="rem-toolbar">
+    <button type="button" class="btn btn-success" onclick="openReminderEditor()">➕ Novo lembrete</button>
+    <button type="button" class="btn btn-secondary" onclick="openReminderTemplates()">📚 Modelos prontos</button>
+    <button type="button" class="btn btn-secondary" onclick="reminderRunNow()">▶️ Verificar agora</button>
+    <span class="rem-count">${rules.length} lembrete${rules.length === 1 ? '' : 's'} · ${on} ligado${on === 1 ? '' : 's'}</span>
+  </div>`;
+  if (!settings.enabled) {
+    html += `<div class="rem-banner warn">⏸ Todos os lembretes estão pausados. <button type="button" class="btn btn-secondary btn-sm" onclick="reminderSetMaster(true)">Ligar de novo</button></div>`;
+  } else if (window.Notification && Notification.permission !== 'granted') {
+    html += `<div class="rem-banner">📲 As notificações do sistema (celular/computador) ainda não estão ativas — os avisos aparecem só dentro do site. <button type="button" class="btn btn-secondary btn-sm" onclick="setReminderSubtab('settings')">Ativar</button></div>`;
+  }
+  html += rules.length
+    ? `<div class="rem-grid">${rules.map(reminderRuleCardHtml).join('')}</div>`
+    : `<div class="state-box"><div class="state-icon">🔔</div><div class="state-title">Nenhum lembrete criado</div><div class="state-desc">Clique em “Novo lembrete” ou escolha um modelo pronto.</div></div>`;
+  box.innerHTML = html;
+}
+
+function renderReminderAgenda() {
+  const box = document.getElementById('rem-view-agenda');
+  if (!box) return;
+  const rows = reminderUpcoming(30);
+  const watching = AppState.reminderRules.filter(r => r.enabled && ['asset_price', 'budget', 'account'].includes(r.type));
+  let html = `<p class="rem-hint">Avisos já marcados para os próximos 30 dias (lembretes por data, resumos, vencimentos e proventos). Os lembretes de preço, orçamento e saldo não têm data: eles ficam de olho e avisam quando a condição acontecer.</p>`;
+  if (!rows.length) html += `<div class="state-box"><div class="state-icon">🗓️</div><div class="state-title">Nada agendado para os próximos 30 dias</div></div>`;
+  else {
+    const today = reminderYMD(new Date());
+    let lastDay = '';
+    html += '<div class="rem-agenda">';
+    rows.forEach(r => {
+      const day = reminderYMD(r.at);
+      if (day !== lastDay) {
+        lastDay = day;
+        const d = reminderDiffDays(day, today);
+        html += `<div class="rem-agenda-day">${d === 0 ? 'Hoje' : d === 1 ? 'Amanhã' : r.at.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })}</div>`;
+      }
+      html += `<div class="rem-agenda-row"><span class="rem-agenda-time">${r.dayOnly ? 'dia' : r.at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
+        <span><strong>${REMINDER_TYPES[r.rule.type].icon} ${importEsc(r.title)}</strong><small>${importEsc(r.rule.name)}${r.sub ? ' · ' + importEsc(r.sub) : ''}</small></span></div>`;
+    });
+    html += '</div>';
+  }
+  if (watching.length) html += `<div class="rem-watch"><strong>👀 Ficando de olho agora:</strong> ${watching.map(r => `${REMINDER_TYPES[r.type].icon} ${importEsc(r.name)}`).join(' · ')}</div>`;
+  box.innerHTML = html;
+}
+
+function renderReminderHistory() {
+  const box = document.getElementById('rem-view-history');
+  if (!box) return;
+  const log = AppState.reminderLog || [];
+  const unread = log.filter(e => !e.read).length;
+  let html = `<div class="rem-toolbar">
+    <button type="button" class="btn btn-secondary btn-sm" onclick="reminderMarkAllRead()">Marcar tudo como lido</button>
+    <button type="button" class="btn btn-secondary btn-sm" style="color:var(--red);" onclick="reminderClearLog()">Limpar histórico</button>
+    <span class="rem-count">${log.length} aviso${log.length === 1 ? '' : 's'}${unread ? ` · ${unread} novo${unread > 1 ? 's' : ''}` : ''}</span></div>`;
+  if (!log.length) html += `<div class="state-box"><div class="state-icon">🕒</div><div class="state-title">Nenhum aviso ainda</div><div class="state-desc">Quando um lembrete disparar, ele fica registrado aqui.</div></div>`;
+  else {
+    html += '<div class="rem-log">';
+    log.forEach(e => {
+      html += `<div class="rem-log-row ${e.read ? '' : 'unread'}">
+        <div class="rem-log-when">${new Date(e.ts).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</div>
+        <div class="rem-log-main"><strong>${importEsc(e.title)}</strong><div>${importEsc(e.body || '')}</div>
+          ${e.details && e.details.length ? `<details><summary>Ver os ${e.details.length} itens</summary><div class="rem-log-details">${e.details.map(d => `<div>${importEsc(d)}</div>`).join('')}</div></details>` : ''}
+          <small>${importEsc(e.icon || '')} ${importEsc(e.ruleName)} · ${(e.channels || []).map(c => c === 'toast' ? 'site' : 'celular/computador').join(' + ') || 'só histórico'}</small></div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="reminderOpenLogTab('${importEsc(e.tab || 'lembretes')}')" title="Abrir a tela relacionada">↗</button></div>`;
+    });
+    html += '</div>';
+  }
+  box.innerHTML = html;
+  // o que foi exibido conta como lido
+  let changed = false;
+  log.forEach(e => { if (!e.read) { e.read = true; changed = true; } });
+  if (changed) { reminderSaveLog(); setTimeout(reminderUpdateBadge, 0); }
+}
+
+function reminderMarkAllRead() { (AppState.reminderLog || []).forEach(e => { e.read = true; }); reminderSaveLog(); renderRemindersView(); }
+function reminderClearLog() { if (!confirm('Limpar todo o histórico de avisos?')) return; AppState.reminderLog = []; reminderSaveLog(); renderRemindersView(); }
+function reminderOpenLogTab(tab) { if (tab && tab !== 'lembretes') setTab(tab); }
+
+function reminderSetMaster(on) {
+  AppState.reminderSettings.enabled = !!on;
+  reminderSaveSettings();
+  renderRemindersView();
+  showToast(on ? 'Lembretes ligados.' : 'Todos os lembretes pausados.', 'info');
+}
+
+function renderReminderSettings() {
+  const box = document.getElementById('rem-view-settings');
+  if (!box) return;
+  const s = AppState.reminderSettings;
+  const perm = !('Notification' in window) ? '<span class="status-pill bad">Não suportado neste navegador</span>'
+    : Notification.permission === 'granted' && AppState.notificationsEnabled ? '<span class="status-pill good">Ativadas</span>'
+    : Notification.permission === 'denied' ? '<span class="status-pill bad">Bloqueadas nas configurações do navegador</span>'
+    : '<span class="status-pill warn">Desativadas</span>';
+  box.innerHTML = `
+    <div class="card"><div class="card-title" style="margin-bottom:12px;">⚙️ Ajustes gerais</div>
+      <div class="rem-form-grid">
+        <label class="rem-check"><input type="checkbox" id="rs-enabled" ${s.enabled ? 'checked' : ''}> Lembretes ligados (desligue para pausar todos)</label>
+        <div class="rem-field-row"><label class="rem-check"><input type="checkbox" id="rs-quiet" ${s.quiet.enabled ? 'checked' : ''}> Horário silencioso: das</label>
+          <input type="time" class="input-field" id="rs-quiet-from" value="${importEsc(s.quiet.from)}"> até <input type="time" class="input-field" id="rs-quiet-to" value="${importEsc(s.quiet.to)}">
+          <small>Avisos normais esperam o fim do horário silencioso. Lembretes de prioridade alta passam.</small></div>
+        <div class="rem-field-row"><label class="rem-check"><input type="checkbox" id="rs-group" ${s.group.enabled ? 'checked' : ''}> Juntar em um único aviso quando um lembrete gerar</label>
+          <input type="number" min="2" max="50" class="input-field" id="rs-group-n" value="${s.group.threshold}" style="width:80px;"> avisos ou mais<small>Vale para os lembretes com agrupamento “automático”.</small></div>
+        <div class="rem-field-row"><label>Máximo de avisos por verificação</label><input type="number" min="1" max="30" class="input-field" id="rs-max" value="${s.maxPerRun}" style="width:80px;"><small>O que passar disso vira um aviso “mais N lembretes”.</small></div>
+        <div class="rem-field-row"><label>Ainda avisar lembretes por data que ficaram para trás (app fechado) em até</label><input type="number" min="0" max="168" class="input-field" id="rs-catchup" value="${s.catchUpHours}" style="width:80px;"> horas</div>
+        <div class="rem-field-row"><span>Canais padrão para novos lembretes:</span>
+          <label class="rem-check"><input type="checkbox" id="rs-ch-toast" ${s.channels.toast ? 'checked' : ''}> Site (balão na tela)</label>
+          <label class="rem-check"><input type="checkbox" id="rs-ch-system" ${s.channels.system ? 'checked' : ''}> Celular/computador (notificação do sistema)</label></div>
+      </div>
+      <div style="margin-top:14px;"><button type="button" class="btn btn-success" onclick="saveReminderSettingsForm()">Salvar ajustes</button></div>
+    </div>
+    <div class="card" style="margin-top:14px;"><div class="card-title" style="margin-bottom:10px;">📲 Notificações do sistema</div>
+      <p class="rem-hint">Notificações do sistema: ${perm}</p>
+      <div class="rem-toolbar">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="enableNotifications().then(renderRemindersView)">Ativar notificações do sistema</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="reminderSendTestNotification()">Enviar aviso de teste</button></div>
+      <p class="rem-hint" style="margin-top:8px;">Com o app fechado o celular só recebe avisos se o serviço gratuito de envio em segundo plano estiver publicado — hoje ele ainda não está. Enquanto isso, os avisos chegam quando o app (ou o site) estiver aberto; lembretes por data que ficaram para trás são avisados assim que você abrir.</p>
+    </div>
+    <div class="card" style="margin-top:14px;"><div class="card-title" style="margin-bottom:10px;">🧰 Manutenção</div>
+      <div class="rem-toolbar">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="reminderResetDefaults()">Restaurar os lembretes padrão</button></div>
+      <p class="rem-hint">Restaurar apaga os lembretes atuais e recria os padrões (preço teto das favoritas, faturas, custos fixos, pagamentos, proventos e orçamento).</p>
+    </div>`;
+}
+
+function saveReminderSettingsForm() {
+  const g = id => document.getElementById(id);
+  const s = AppState.reminderSettings;
+  s.enabled = g('rs-enabled').checked;
+  s.quiet = { enabled: g('rs-quiet').checked, from: g('rs-quiet-from').value || '22:00', to: g('rs-quiet-to').value || '07:00' };
+  s.group = { enabled: g('rs-group').checked, threshold: Math.max(2, Math.min(50, parseInt(g('rs-group-n').value, 10) || 4)) };
+  s.maxPerRun = Math.max(1, Math.min(30, parseInt(g('rs-max').value, 10) || 6));
+  s.catchUpHours = Math.max(0, Math.min(168, parseInt(g('rs-catchup').value, 10) || 0));
+  s.channels = { toast: g('rs-ch-toast').checked, system: g('rs-ch-system').checked };
+  reminderSaveSettings();
+  renderRemindersView();
+  showToast('Ajustes salvos.', 'success');
+}
+
+function reminderSendTestNotification() {
+  const tag = 'rem-test-' + Date.now();
+  showToast('🧪 Aviso de teste da Central de Lembretes.', 'info');
+  if (window.Notification && Notification.permission === 'granted' && AppState.notificationsEnabled) notifyUser('🧪 Teste da Central de Lembretes', 'Se você está vendo este aviso, as notificações do sistema funcionam.', tag, 'lembretes');
+  else showToast('As notificações do sistema ainda não estão ativas: clique em “Ativar notificações do sistema”.', 'error');
+}
+
+function reminderResetDefaults() {
+  if (!confirm('Apagar todos os lembretes atuais e recriar os padrões?')) return;
+  AppState.reminderRules = null;
+  AppState.reminderState = { fired: {}, active: {}, stats: {} };
+  seedReminderRules();
+  reminderSaveState();
+  renderRemindersView();
+  showToast('Lembretes padrão restaurados.', 'success');
+}
+
+
+// =====================================================================
+// CENTRAL DE LEMBRETES - EDITOR (criar/editar) E TESTE
+// =====================================================================
+let reminderEditorDraft = null;
+
+const rfEsc = importEsc;
+const $rf = id => document.getElementById(id);
+function rfSection(title, inner, hint) { return `<section class="rem-sec"><h3>${title}</h3>${hint ? `<p class="rem-hint">${hint}</p>` : ''}${inner}</section>`; }
+function rfField(label, control, hint) { return `<label class="rem-field"><span>${label}</span>${control}${hint ? `<small>${hint}</small>` : ''}</label>`; }
+function rfSel(id, opts, val, refresh) { return `<select class="select-field" id="${id}" ${refresh ? 'onchange="refreshReminderForm()"' : ''}>${opts.map(([v, l]) => `<option value="${rfEsc(v)}" ${String(v) === String(val) ? 'selected' : ''}>${rfEsc(l)}</option>`).join('')}</select>`; }
+function rfNum(id, val, attrs = '') { return `<input type="number" class="input-field" id="${id}" value="${rfEsc(val == null ? '' : val)}" ${attrs}>`; }
+function rfTxt(id, val, ph = '', attrs = '') { return `<input type="text" class="input-field" id="${id}" value="${rfEsc(val == null ? '' : val)}" placeholder="${rfEsc(ph)}" ${attrs}>`; }
+function rfTime(id, val) { return `<input type="time" class="input-field" id="${id}" value="${rfEsc(val || '')}">`; }
+function rfChk(id, checked, label, refresh) { return `<label class="rem-check"><input type="checkbox" id="${id}" ${checked ? 'checked' : ''} ${refresh ? 'onchange="refreshReminderForm()"' : ''}> ${label}</label>`; }
+function rfChecks(id, opts, selected) {
+  const sel = (selected || []).map(String);
+  return `<div class="rem-check-row" id="${id}">${opts.map(([v, l]) => `<label class="rem-check"><input type="checkbox" value="${rfEsc(v)}" ${sel.includes(String(v)) ? 'checked' : ''}> ${rfEsc(l)}</label>`).join('')}</div>`;
+}
+const rfVal = (id, def) => { const el = $rf(id); return el ? el.value : def; };
+const rfNumVal = (id, def) => { const el = $rf(id); if (!el || el.value === '') return def; const n = Number(el.value); return Number.isFinite(n) ? n : def; };
+const rfBool = (id, def) => { const el = $rf(id); return el ? el.checked : def; };
+const rfList = (id, def) => { const el = $rf(id); return el ? [...el.querySelectorAll('input[type=checkbox]:checked')].map(i => i.value) : def; };
+function rfParseInts(text, min, max) { return [...new Set(String(text || '').split(/[^\d]+/).filter(Boolean).map(Number).filter(n => Number.isInteger(n) && n >= min && n <= max))].sort((a, b) => a - b); }
+
+function reminderSectorOptions() {
+  const set = new Set(['FII']);
+  Object.values(B3_FUNDAMENTAL_DB).forEach(f => { if (f && f.sector) set.add(normalizeSectorName(f.sector)); });
+  return [...set].filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR')).map(s => [s, s]);
+}
+
+function reminderTargetRowHtml(t) {
+  return `<div class="rem-target-row"><input type="text" class="input-field" placeholder="Ativo (ex: PETR4)" value="${rfEsc(t.ticker || '')}" style="text-transform:uppercase;">
+    <input type="number" step="0.01" min="0" class="input-field" placeholder="Preço (R$)" value="${rfEsc(t.price == null ? '' : t.price)}">
+    <button type="button" class="btn btn-secondary btn-sm" onclick="this.parentElement.remove(); updateReminderEditorSummary();" title="Remover">✕</button></div>`;
+}
+function addReminderTargetRow() {
+  const box = $rf('rf-targets');
+  if (box) box.insertAdjacentHTML('beforeend', reminderTargetRowHtml({}));
+}
+
+function reminderScopeFormHtml(d) {
+  const sc = d.scope || { mode: 'favorites' };
+  return rfSection('Para quais ativos',
+    rfField('Ativos monitorados', rfSel('rf-scope-mode', REMINDER_SCOPE_MODES, sc.mode, true))
+    + (sc.mode === 'list' ? rfField('Lista de ativos', `<textarea class="input-field" id="rf-scope-tickers" rows="2" placeholder="Ex: PETR4, VALE3, ITUB4">${rfEsc((sc.tickers || []).join(', '))}</textarea>`, 'Separe por vírgula, espaço ou linha.') : '')
+    + rfField('Não avisar destes (opcional)', rfTxt('rf-scope-exclude', (sc.exclude || []).join(', '), 'Ex: ABEV3, MGLU3'))
+    + `<details class="rem-details"${(sc.sectors || []).length ? ' open' : ''}><summary>Filtrar por setor (opcional)</summary>${rfChecks('rf-scope-sectors', reminderSectorOptions(), sc.sectors)}</details>`);
+}
+
+function reminderFreqFormHtml(d) {
+  const f = d.freq || {};
+  return rfSection('Com que frequência', rfField('Repetição do aviso', rfSel('rf-freq-mode', REMINDER_FREQ_MODES, f.mode, true))
+    + (f.mode === 'each' ? rfField('Intervalo mínimo (minutos)', rfNum('rf-freq-every', f.everyMinutes || 60, 'min="5" max="1440"'), 'O app verifica a cada 5 minutos.') : ''),
+    'Define quantas vezes o mesmo aviso (ex.: o mesmo ativo) pode se repetir enquanto a condição continuar valendo.');
+}
+
+function reminderWindowFormHtml(d) {
+  const w = d.window || {};
+  return rfSection('Quando pode avisar',
+    rfField('Dias da semana', rfChecks('rf-win-days', REMINDER_WEEKDAYS, w.days || [0, 1, 2, 3, 4, 5, 6]))
+    + `<div class="rem-form-grid">${rfField('Só a partir das (opcional)', rfTime('rf-win-from', w.from))}${rfField('Só até as (opcional)', rfTime('rf-win-to', w.to))}</div>`
+    + (d.type === 'asset_price' ? rfChk('rf-win-market', !!w.marketOnly, 'Só com a B3 aberta (dias úteis, 10h às 17h30)') : ''),
+    'O app só avisa dentro dessa janela; o que acontecer fora dela espera a próxima verificação.');
+}
+
+function reminderDeliveryFormHtml(d) {
+  return rfSection('Como avisar',
+    `<div class="rem-check-row">${rfChk('rf-ch-toast', d.channels.toast, '🖥️ Site (balão na tela)')}${rfChk('rf-ch-system', d.channels.system, '📲 Celular/computador (notificação do sistema)')}</div>`
+    + `<div class="rem-form-grid">${rfField('Prioridade', rfSel('rf-priority', [['normal', 'Normal (respeita o horário silencioso)'], ['high', 'Alta (avisa mesmo no horário silencioso)']], d.priority))}`
+    + `${rfField('Agrupamento', rfSel('rf-group', [['auto', 'Automático (junta se forem muitos)'], ['always', 'Sempre juntar em 1 aviso'], ['never', 'Nunca juntar (1 aviso por item)']], d.group))}</div>`
+    + rfField('Anotação (opcional)', rfTxt('rf-note', d.note, 'Texto extra que vai junto do aviso')),
+    'Sem nenhum canal marcado, o aviso aparece só no Histórico.');
+}
+
+function reminderTypeFormHtml(d) {
+  const p = d.params || {};
+  if (d.type === 'asset_price') {
+    let h = rfField('O que avisar', rfSel('rf-cond', REMINDER_ASSET_CONDS, p.cond, true));
+    if (p.cond === 'below_ceiling') {
+      h += `<div class="rem-form-grid">${rfField('Qual preço teto', rfSel('rf-source', [['any', 'Qualquer um (planilha, Barsi ou projetivo)'], ['sheet', 'Preço Teto (planilha)'], ['barsi', 'Teto Barsi (DPA ÷ 6%)'], ['projected', 'Teto Projetivo (meu)'], ['lowest', 'O menor dos tetos'], ['highest', 'O maior dos tetos']], p.source))}`
+        + `${rfField('Folga sobre o teto (%)', rfNum('rf-slack', p.slackPct == null ? 0 : p.slackPct, 'step="1" min="-90" max="100"'), '0 = no teto. −10 = só 10% abaixo (margem de segurança). +5 = já avisa até 5% acima.')}</div>`;
+    } else if (p.cond === 'price_le' || p.cond === 'price_ge') {
+      h += rfField('Valores por ativo', `<div id="rf-targets">${(p.targets && p.targets.length ? p.targets : [{}]).map(reminderTargetRowHtml).join('')}</div><button type="button" class="btn btn-secondary btn-sm" onclick="addReminderTargetRow()">+ Adicionar ativo</button>`,
+        p.cond === 'price_le' ? 'Avisa quando o preço ficar igual ou abaixo do valor.' : 'Avisa quando o preço ficar igual ou acima do valor.');
+    } else if (p.cond === 'day_change') {
+      h += `<div class="rem-form-grid">${rfField('Sentido', rfSel('rf-dir', [['down', 'Queda'], ['up', 'Alta'], ['abs', 'Queda ou alta']], p.dir))}${rfField('Variação mínima no dia (%)', rfNum('rf-pct', p.pct, 'step="0.5" min="0.1" max="100"'))}</div>`;
+    } else if (p.cond === 'vs_avg_cost') {
+      h += `<div class="rem-form-grid">${rfField('Quando', rfSel('rf-lossgain', [['gain', 'Estiver ganhando'], ['loss', 'Estiver perdendo']], p.lossGain))}${rfField('Percentual sobre o preço médio (%)', rfNum('rf-pct', p.pct, 'step="1" min="1" max="1000"'))}</div>`;
+    } else if (p.cond === 'dy_ge') {
+      h += `<div class="rem-form-grid">${rfField('DY mínimo (%)', rfNum('rf-dy', p.dy, 'step="0.5" min="0.5" max="100"'))}${rfField('Base do cálculo', rfSel('rf-dybasis', [['dpaProj', 'Proventos projetados'], ['dpa', 'Proventos dos últimos 12 meses'], ['dpa5y', 'Média de 5 anos']], p.dyBasis))}</div>`;
+    } else if (p.cond === 'pvp_le') {
+      h += rfField('P/VP máximo', rfNum('rf-pvp', p.pvp, 'step="0.1" min="0.1" max="20"'), 'Usa o valor patrimonial por ação da base do app.');
+    } else if (p.cond === 'pl_le') {
+      h += rfField('P/L máximo', rfNum('rf-pl', p.pl, 'step="0.5" min="0.5" max="200"'), 'Usa o lucro por ação da base do app.');
     }
-  });
+    return rfSection('O que avisar', h);
+  }
+  if (d.type === 'dividend') {
+    const types = [...new Set(B3_DIVIDEND_CALENDAR.map(e => e.type).filter(Boolean))].sort();
+    return rfSection('O que avisar',
+      rfField('Avisar sobre', rfChecks('rf-kinds', [['com', 'Data-com (último dia para ter o ativo)'], ['pay', 'Data de pagamento']], p.kinds))
+      + rfField('Antecedência (dias)', rfTxt('rf-leads', (p.leadDays || []).join(', '), 'Ex: 7, 3, 1, 0'), 'Um aviso para cada número. 0 = no próprio dia. Se o app estava fechado, avisa só o mais próximo.')
+      + `<div class="rem-form-grid">${rfField('Valor mínimo por cota (R$)', rfNum('rf-minvalue', p.minValue || 0, 'step="0.01" min="0"'))}</div>`
+      + rfField('Tipos de provento (nenhum marcado = todos)', rfChecks('rf-types', types.map(t => [t, t]), p.types))
+      + rfChk('rf-onlyheld', !!p.onlyHeld, 'Só dos ativos que eu tenho na carteira'));
+  }
+  if (d.type === 'finance_due') {
+    const cards = (AppState.financeAccounts || []).filter(a => a.type === 'credit_card' && !a.archived).map(a => [a.id, a.name]);
+    const costs = (AppState.financeFixedCosts || []).filter(c => c.active).map(c => [c.id, c.description]);
+    return rfSection('O que avisar',
+      rfField('Vencimentos', rfChecks('rf-items', [['invoice', '💳 Faturas de cartão'], ['fixed', '📌 Custos fixos'], ['pending', '📅 Pagamentos e recebimentos programados']], p.items))
+      + (cards.length ? rfField('Quais cartões (nenhum marcado = todos)', rfChecks('rf-cards', cards, p.cards)) : '')
+      + (costs.length ? `<details class="rem-details"${(p.costs || []).length ? ' open' : ''}><summary>Escolher custos fixos específicos (opcional)</summary>${rfChecks('rf-costs', costs, p.costs)}</details>` : '')
+      + rfField('Antecedência (dias)', rfTxt('rf-leads', (p.leadDays || []).join(', '), 'Ex: 7, 3, 1, 0'), 'Um aviso para cada número. 0 = no dia do vencimento.')
+      + `<div class="rem-form-grid">${rfField('Valor mínimo (R$)', rfNum('rf-minamount', p.minAmount || 0, 'step="0.01" min="0"'))}</div>`
+      + rfChk('rf-overdue', p.overdue !== false, 'Avisar também quando estiver atrasado', true)
+      + (p.overdue !== false ? rfField('Repetir o aviso de atraso', rfSel('rf-repeat-overdue', [['once', 'Uma vez só'], ['daily', 'Todo dia, até pagar']], p.repeatOverdue)) : ''));
+  }
+  if (d.type === 'budget') {
+    const rows = getBudgetStatusForMonth(reminderYMD(new Date()).slice(0, 7)).rows;
+    const cats = rows.map(r => [r.isTag ? 'tag:' + r.tagLabel : r.categoryId, r.isTag ? `🏷️ ${r.tagLabel}` : (r.category ? `${r.category.icon} ${r.category.name}` : 'Categoria')]);
+    const un = p.unusual || {}, mt = p.monthTotal || {};
+    return rfSection('O que avisar',
+      rfField('Avisar quando um limite chegar a (%)', rfTxt('rf-thresholds', (p.thresholds || []).join(', '), 'Ex: 50, 80, 100'), 'Os limites por categoria são definidos em Controle Financeiro → Orçamento. Deixe vazio para não avisar de limites.')
+      + (cats.length ? rfField('Quais limites (nenhum marcado = todos)', rfChecks('rf-cats', cats, p.categoryIds)) : '')
+      + `<div class="rem-subbox">${rfChk('rf-un-enabled', !!un.enabled, 'Avisar gasto acima da média dos últimos 3 meses', true)}`
+      + (un.enabled ? `<div class="rem-form-grid">${rfField('Quantas vezes a média', rfNum('rf-un-mult', un.multiplier, 'step="0.1" min="1.1" max="10"'))}${rfField('Gasto mínimo na categoria (R$)', rfNum('rf-un-min', un.minAmount, 'step="1" min="0"'))}</div>` : '') + '</div>'
+      + `<div class="rem-subbox">${rfChk('rf-mt-enabled', !!mt.enabled, 'Avisar quando o total gasto no mês passar de um valor', true)}`
+      + (mt.enabled ? rfField('Total do mês (R$)', rfNum('rf-mt-amount', mt.amount || '', 'step="10" min="0"')) : '') + '</div>');
+  }
+  if (d.type === 'account') {
+    const accounts = (AppState.financeAccounts || []).filter(a => !a.archived && a.type !== 'credit_card').map(a => [a.id, a.name]);
+    const cards = (AppState.financeAccounts || []).filter(a => !a.archived && a.type === 'credit_card').map(a => [a.id, a.name]);
+    let h = rfField('O que avisar', rfSel('rf-acond', [['balance_le', '🏦 Saldo da conta igual ou abaixo de um valor'], ['card_usage_ge', '💳 Uso do limite do cartão acima de X%'], ['invoice_ge', '💳 Fatura do cartão acima de um valor'], ['invest_goal', '📈 Meta de aporte do mês atrasada']], p.cond, true));
+    if (p.cond === 'balance_le') h += `<div class="rem-form-grid">${rfField('Conta', rfSel('rf-account', [['any', 'Qualquer conta'], ...accounts], p.accountId))}${rfField('Saldo mínimo (R$)', rfNum('rf-avalue', p.value, 'step="1"'))}</div>`;
+    else if (p.cond === 'card_usage_ge') h += `<div class="rem-form-grid">${rfField('Cartão', rfSel('rf-account', [['any', 'Qualquer cartão'], ...cards], p.accountId))}${rfField('Uso do limite (%)', rfNum('rf-apct', p.pct, 'step="1" min="1" max="100"'))}</div>`;
+    else if (p.cond === 'invoice_ge') h += `<div class="rem-form-grid">${rfField('Cartão', rfSel('rf-account', [['any', 'Qualquer cartão'], ...cards], p.accountId))}${rfField('Fatura', rfSel('rf-awhich', [['open', 'Aberta (atual)'], ['closed', 'Fechada (a pagar)']], p.which))}${rfField('Valor (R$)', rfNum('rf-avalue', p.value, 'step="1"'))}</div>`;
+    else h += rfField('A partir de que dia do mês', rfNum('rf-afromday', p.fromDay, 'min="1" max="31"'), 'Usa a meta de aporte mensal do Controle Financeiro. Se ainda não atingiu até esse dia, avisa.');
+    return rfSection('O que avisar', h);
+  }
+  if (d.type === 'custom') {
+    return rfSection('O que lembrar',
+      rfField('Título', rfTxt('rf-ctitle', p.title, 'Ex: Pagar o condomínio'))
+      + rfField('Mensagem (opcional)', `<textarea class="input-field" id="rf-cmsg" rows="2" placeholder="Detalhes que aparecem no aviso">${rfEsc(p.message || '')}</textarea>`)
+      + `<div class="rem-form-grid">${rfField('Data (primeira vez)', `<input type="date" class="input-field" id="rf-cdate" value="${rfEsc(p.date || '')}">`)}${rfField('Hora', rfTime('rf-ctime', p.time))}`
+      + `${rfField('Avisar antes (minutos)', rfNum('rf-clead', p.leadMinutes || 0, 'min="0" max="10080" step="5"'), '0 = na hora marcada.')}</div>`
+      + rfField('Repetir', rfSel('rf-crepeat', [['none', 'Não repetir (só uma vez)'], ['daily', 'Todo dia'], ['weekdays', 'Dias úteis (segunda a sexta)'], ['weekly', 'Toda semana (escolher dias)'], ['monthly', 'Todo mês'], ['yearly', 'Todo ano'], ['everyN', 'A cada N dias']], p.repeat, true))
+      + (p.repeat === 'weekly' ? rfField('Dias da semana', rfChecks('rf-cweekdays', REMINDER_WEEKDAYS, p.weekDays && p.weekDays.length ? p.weekDays : [p.date ? (reminderParseYMD(p.date) || new Date()).getDay() : 1])) : '')
+      + (p.repeat === 'monthly' ? rfField('Dia do mês', rfNum('rf-cmonthday', p.monthDay || (p.date ? Number(p.date.slice(8, 10)) : 1), 'min="1" max="31"'), 'Se o mês não tiver esse dia, avisa no último dia.') : '')
+      + (p.repeat === 'everyN' ? rfField('A cada quantos dias', rfNum('rf-ceveryn', p.everyDays || 7, 'min="1" max="365"')) : '')
+      + (p.repeat && p.repeat !== 'none' ? rfField('Repetir até (opcional)', `<input type="date" class="input-field" id="rf-cuntil" value="${rfEsc(p.until || '')}">`) : ''));
+  }
+  if (d.type === 'digest') {
+    return rfSection('O que incluir no resumo',
+      `<div class="rem-form-grid">${rfField('Horário', rfTime('rf-dtime', p.time))}${rfField('Olhar os próximos (dias)', rfNum('rf-dhorizon', p.horizonDays, 'min="1" max="60"'))}</div>`
+      + rfField('Dias da semana', rfChecks('rf-ddays', REMINDER_WEEKDAYS, p.days))
+      + rfField('Seções', rfChecks('rf-dsections', [['due', '📅 Vencimentos'], ['ceiling', '🎯 Ativos abaixo do teto'], ['dividend', '💰 Proventos (data-com)'], ['budget', '🧮 Orçamento perto do limite']], p.sections))
+      + rfChk('rf-dskip', p.skipIfEmpty !== false, 'Não enviar se não houver nada para mostrar'));
+  }
+  return '';
+}
 
-  (AppState.financeTransactions || []).filter(tx => tx.pending).forEach(tx => {
-    const inc = tx.type === 'income';
-    if (tx.date < todayStr) {
-      fire(`pending-${tx.id}-overdue`, inc ? `⚠️ Recebimento atrasado: ${tx.description}` : `⚠️ Pagamento programado atrasado: ${tx.description}`,
-        `${NumFmt.money(tx.amount)} ${inc ? 'estava previsto para' : 'venceu em'} ${fmt(tx.date)} e ainda não foi confirmado.`,
-        `⚠️ ${tx.description} atrasado (${NumFmt.money(tx.amount)}, ${inc ? 'previsto' : 'venceu'} ${fmt(tx.date)}).`, 'error');
-    } else if (tx.date <= horizonStr) {
-      fire(`pending-${tx.id}-soon`, inc ? `💰 Recebimento previsto: ${tx.description}` : `📅 Pagamento programado: ${tx.description}`,
-        `${NumFmt.money(tx.amount)} ${inc ? 'previsto para' : 'vence em'} ${fmt(tx.date)}.`,
-        `${inc ? '💰' : '📅'} ${tx.description} ${inc ? 'previsto para' : 'vence em'} ${fmt(tx.date)} (${NumFmt.money(tx.amount)}).`, 'warn');
-    }
-  });
+function reminderFormHtml(d) {
+  const t = REMINDER_TYPES[d.type];
+  const needScope = t.usesScope && !(d.type === 'asset_price' && (d.params.cond === 'price_le' || d.params.cond === 'price_ge'));
+  return `<p class="rem-hint" style="margin-bottom:10px;">${t.icon} <strong>${rfEsc(t.label)}</strong> — ${rfEsc(t.desc)}</p>`
+    + rfSection('Nome', rfField('Como este lembrete se chama', rfTxt('rf-name', d.name, 'Ex: Preço teto das favoritas')) + rfChk('rf-enabled', d.enabled, 'Lembrete ligado'))
+    + reminderTypeFormHtml(d)
+    + (needScope ? reminderScopeFormHtml(d) : '')
+    + (t.usesFreq ? reminderFreqFormHtml(d) : '')
+    + (t.usesWindow ? reminderWindowFormHtml(d) : '')
+    + reminderDeliveryFormHtml(d)
+    + `<div class="rem-preview" id="rf-summary"></div>`;
+}
 
-  const month = todayStr.slice(0, 7);
-  const [y, m] = month.split('-').map(Number);
-  (AppState.financeFixedCosts || []).filter(fc => fc.active && !isFixedCostPaidForMonth(fc, month)).forEach(fc => {
-    const dueStr = `${month}-${String(Math.min(fc.dueDay, daysInMonth(y, m))).padStart(2, '0')}`;
-    if (dueStr >= todayStr) return;
-    fire(`fixedcost-${fc.id}-${month}-overdue`, `🔴 Custo fixo vencido: ${fc.description}`,
-      `${NumFmt.money(fc.amount)} venceu em ${fmt(dueStr)} e não está marcado como pago.`,
-      `🔴 ${fc.description} vencido (${NumFmt.money(fc.amount)}).`, 'error');
-  });
+// Le o formulario aberto e devolve a regra (draft) com os valores atuais.
+function reminderReadForm() {
+  const d = JSON.parse(JSON.stringify(reminderEditorDraft));
+  const p = d.params;
+  d.name = rfVal('rf-name', d.name).trim();
+  d.enabled = rfBool('rf-enabled', d.enabled);
+  d.note = rfVal('rf-note', d.note || '').trim();
+  d.channels = { toast: rfBool('rf-ch-toast', d.channels.toast), system: rfBool('rf-ch-system', d.channels.system) };
+  d.priority = rfVal('rf-priority', d.priority);
+  d.group = rfVal('rf-group', d.group);
+  if ($rf('rf-scope-mode')) {
+    d.scope = d.scope || { mode: 'favorites' };
+    d.scope.mode = rfVal('rf-scope-mode', d.scope.mode);
+    d.scope.tickers = $rf('rf-scope-tickers') ? reminderParseTickers(rfVal('rf-scope-tickers', '')) : (d.scope.tickers || []);
+    d.scope.exclude = reminderParseTickers(rfVal('rf-scope-exclude', ''));
+    d.scope.sectors = rfList('rf-scope-sectors', d.scope.sectors || []);
+  }
+  if ($rf('rf-freq-mode')) { d.freq.mode = rfVal('rf-freq-mode', d.freq.mode); d.freq.everyMinutes = rfNumVal('rf-freq-every', d.freq.everyMinutes || 60); }
+  if ($rf('rf-win-days')) {
+    d.window.days = rfList('rf-win-days', d.window.days).map(Number);
+    d.window.from = rfVal('rf-win-from', ''); d.window.to = rfVal('rf-win-to', '');
+    d.window.marketOnly = rfBool('rf-win-market', false);
+  }
+  if (d.type === 'asset_price') {
+    p.cond = rfVal('rf-cond', p.cond);
+    if ($rf('rf-source')) p.source = rfVal('rf-source', p.source);
+    if ($rf('rf-slack')) p.slackPct = rfNumVal('rf-slack', 0);
+    if ($rf('rf-targets')) p.targets = [...$rf('rf-targets').querySelectorAll('.rem-target-row')].map(row => { const i = row.querySelectorAll('input'); return { ticker: reminderNormSym(i[0].value), price: Number(i[1].value) || 0 }; }).filter(t => t.ticker || t.price);
+    if ($rf('rf-dir')) p.dir = rfVal('rf-dir', p.dir);
+    if ($rf('rf-lossgain')) p.lossGain = rfVal('rf-lossgain', p.lossGain);
+    if ($rf('rf-pct')) p.pct = rfNumVal('rf-pct', p.pct);
+    if ($rf('rf-dy')) p.dy = rfNumVal('rf-dy', p.dy);
+    if ($rf('rf-dybasis')) p.dyBasis = rfVal('rf-dybasis', p.dyBasis);
+    if ($rf('rf-pvp')) p.pvp = rfNumVal('rf-pvp', p.pvp);
+    if ($rf('rf-pl')) p.pl = rfNumVal('rf-pl', p.pl);
+  } else if (d.type === 'dividend') {
+    p.kinds = rfList('rf-kinds', p.kinds);
+    p.leadDays = rfParseInts(rfVal('rf-leads', (p.leadDays || []).join(',')), 0, 60);
+    p.minValue = rfNumVal('rf-minvalue', 0);
+    p.types = rfList('rf-types', p.types || []);
+    p.onlyHeld = rfBool('rf-onlyheld', false);
+  } else if (d.type === 'finance_due') {
+    p.items = rfList('rf-items', p.items);
+    p.cards = rfList('rf-cards', p.cards || []);
+    p.costs = rfList('rf-costs', p.costs || []);
+    p.leadDays = rfParseInts(rfVal('rf-leads', (p.leadDays || []).join(',')), 0, 60);
+    p.minAmount = rfNumVal('rf-minamount', 0);
+    p.overdue = rfBool('rf-overdue', true);
+    p.repeatOverdue = rfVal('rf-repeat-overdue', p.repeatOverdue || 'once');
+  } else if (d.type === 'budget') {
+    p.thresholds = rfParseInts(rfVal('rf-thresholds', (p.thresholds || []).join(',')), 1, 1000);
+    p.categoryIds = rfList('rf-cats', p.categoryIds || []);
+    p.unusual = { ...(p.unusual || {}), enabled: rfBool('rf-un-enabled', false) };
+    if ($rf('rf-un-mult')) { p.unusual.multiplier = rfNumVal('rf-un-mult', 1.5); p.unusual.minAmount = rfNumVal('rf-un-min', 50); }
+    p.monthTotal = { ...(p.monthTotal || {}), enabled: rfBool('rf-mt-enabled', false) };
+    if ($rf('rf-mt-amount')) p.monthTotal.amount = rfNumVal('rf-mt-amount', 0);
+  } else if (d.type === 'account') {
+    p.cond = rfVal('rf-acond', p.cond);
+    if ($rf('rf-account')) p.accountId = rfVal('rf-account', 'any');
+    if ($rf('rf-avalue')) p.value = rfNumVal('rf-avalue', p.value);
+    if ($rf('rf-apct')) p.pct = rfNumVal('rf-apct', p.pct);
+    if ($rf('rf-awhich')) p.which = rfVal('rf-awhich', p.which);
+    if ($rf('rf-afromday')) p.fromDay = rfNumVal('rf-afromday', p.fromDay);
+  } else if (d.type === 'custom') {
+    p.title = rfVal('rf-ctitle', p.title).trim(); p.message = rfVal('rf-cmsg', p.message || '').trim();
+    p.date = rfVal('rf-cdate', p.date); p.time = rfVal('rf-ctime', p.time);
+    p.leadMinutes = rfNumVal('rf-clead', 0);
+    p.repeat = rfVal('rf-crepeat', p.repeat);
+    if ($rf('rf-cweekdays')) p.weekDays = rfList('rf-cweekdays', []).map(Number);
+    if ($rf('rf-cmonthday')) p.monthDay = rfNumVal('rf-cmonthday', null);
+    if ($rf('rf-ceveryn')) p.everyDays = rfNumVal('rf-ceveryn', 7);
+    p.until = $rf('rf-cuntil') ? rfVal('rf-cuntil', '') : (p.repeat === 'none' ? '' : (p.until || ''));
+  } else if (d.type === 'digest') {
+    p.time = rfVal('rf-dtime', p.time); p.horizonDays = rfNumVal('rf-dhorizon', 7);
+    p.days = rfList('rf-ddays', p.days).map(Number); p.sections = rfList('rf-dsections', p.sections);
+    p.skipIfEmpty = rfBool('rf-dskip', true);
+  }
+  return d;
+}
 
-  // Orcamento: avisa ao chegar em 80% e ao passar de 100% do limite da
-  // categoria no mes calendario atual.
-  getBudgetStatusForMonth(month).rows.forEach(r => {
-    const label = r.category ? `${r.category.icon} ${r.category.name}` : 'Categoria';
-    if (r.pct > 100) {
-      fire(`budget-${r.categoryId}-${month}-100`, `🧮 Orçamento estourado: ${label}`,
-        `${NumFmt.money(r.spent)} gastos de um limite de ${NumFmt.money(r.limit)} em ${month}.`,
-        `🧮 ${label} passou do orçamento (${NumFmt.money(r.spent)} de ${NumFmt.money(r.limit)}).`, 'error');
-    } else if (r.pct >= 80) {
-      fire(`budget-${r.categoryId}-${month}-80`, `🧮 Orçamento em ${NumFmt.num(r.pct, 0)}%: ${label}`,
-        `${NumFmt.money(r.spent)} gastos de ${NumFmt.money(r.limit)} em ${month} - faltam ${NumFmt.money(r.limit - r.spent)}.`,
-        `🧮 ${label} chegou a ${NumFmt.num(r.pct, 0)}% do orçamento.`, 'warn');
-    }
-  });
+function reminderValidateDraft(d) {
+  const p = d.params || {};
+  const needLeads = () => !reminderLeads(p.leadDays).length;
+  if (d.type === 'asset_price') {
+    if ((p.cond === 'price_le' || p.cond === 'price_ge') && !(p.targets || []).some(t => /^[A-Z0-9]{4,12}$/.test(t.ticker) && Number(t.price) > 0)) return 'Informe pelo menos um ativo com o preço desejado.';
+    if (d.scope && d.scope.mode === 'list' && !(d.scope.tickers || []).length && p.cond !== 'price_le' && p.cond !== 'price_ge') return 'Informe a lista de ativos que devem ser monitorados.';
+  } else if (d.type === 'dividend') {
+    if (!(p.kinds || []).length) return 'Marque se quer avisar da data-com, do pagamento ou dos dois.';
+    if (needLeads()) return 'Informe a antecedência em dias (ex.: 3 ou 7, 1).';
+    if (d.scope && d.scope.mode === 'list' && !(d.scope.tickers || []).length) return 'Informe a lista de ativos.';
+  } else if (d.type === 'finance_due') {
+    if (!(p.items || []).length) return 'Marque pelo menos um tipo de vencimento.';
+    if (needLeads() && p.overdue === false) return 'Informe a antecedência em dias ou marque para avisar os atrasados.';
+  } else if (d.type === 'budget') {
+    if (!(p.thresholds || []).length && !(p.unusual && p.unusual.enabled) && !(p.monthTotal && p.monthTotal.enabled)) return 'Informe os percentuais de limite ou ligue um dos outros avisos.';
+    if (p.monthTotal && p.monthTotal.enabled && !(Number(p.monthTotal.amount) > 0)) return 'Informe o total do mês que dispara o aviso.';
+  } else if (d.type === 'account') {
+    if ((p.cond === 'balance_le' || p.cond === 'invoice_ge') && !Number.isFinite(Number(p.value))) return 'Informe o valor.';
+    if (p.cond === 'card_usage_ge' && !(Number(p.pct) > 0)) return 'Informe o percentual do limite.';
+  } else if (d.type === 'custom') {
+    if (!(p.title || '').trim() && !(d.name || '').trim()) return 'Dê um título ao lembrete.';
+    if (!reminderParseYMD(p.date)) return 'Informe a data.';
+    if (reminderTimeToMin(p.time) == null) return 'Informe a hora.';
+    if (p.repeat === 'everyN' && !(Number(p.everyDays) >= 1)) return 'Informe de quantos em quantos dias repetir.';
+  } else if (d.type === 'digest') {
+    if (reminderTimeToMin(p.time) == null) return 'Informe o horário do resumo.';
+    if (!(p.sections || []).length) return 'Marque pelo menos uma seção do resumo.';
+    if (!(p.days || []).length) return 'Marque pelo menos um dia da semana.';
+  }
+  return '';
+}
 
-  if (dirty) localStorage.setItem('b3_triggered_due_alerts', JSON.stringify(AppState.triggeredDueAlerts));
+function renderReminderEditorForm() {
+  const dlg = $rf('reminder-editor');
+  const body = $rf('reminder-editor-body');
+  const top = dlg ? dlg.scrollTop : 0;
+  body.innerHTML = reminderFormHtml(reminderEditorDraft);
+  body.querySelectorAll('input, select, textarea').forEach(el => { el.addEventListener('input', updateReminderEditorSummary); el.addEventListener('change', updateReminderEditorSummary); });
+  updateReminderEditorSummary();
+  if (dlg) dlg.scrollTop = top;
+}
+
+function refreshReminderForm() {
+  if (!reminderEditorDraft) return;
+  reminderEditorDraft = reminderReadForm();
+  renderReminderEditorForm();
+}
+
+function updateReminderEditorSummary() {
+  const box = $rf('rf-summary');
+  if (!box || !reminderEditorDraft) return;
+  try {
+    const d = reminderNormalizeRule(reminderReadForm());
+    box.innerHTML = `<strong>Resumo:</strong> ${rfEsc(d.name)} — ${rfEsc(reminderRuleSummary(d))}`;
+  } catch (e) { box.textContent = ''; }
+}
+
+function renderReminderTypePicker() {
+  $rf('reminder-editor-title').textContent = 'Novo lembrete — escolha o tipo';
+  $rf('rem-btn-test').hidden = true;
+  $rf('rem-btn-save').hidden = true;
+  $rf('reminder-editor-body').innerHTML = `<div class="rem-type-grid">${Object.entries(REMINDER_TYPES).map(([k, t]) => `<button type="button" class="rem-type-card" onclick="pickReminderType('${k}')"><span class="rem-ico">${t.icon}</span><strong>${rfEsc(t.label)}</strong><small>${rfEsc(t.desc)}</small></button>`).join('')}</div>`;
+}
+
+function pickReminderType(type) {
+  reminderEditorDraft = reminderDefaultRule(type);
+  reminderEditorDraft.name = '';
+  openReminderEditorWithDraft();
+}
+
+function openReminderEditorWithDraft() {
+  $rf('reminder-editor-title').textContent = reminderEditorDraft.id ? 'Editar lembrete' : 'Novo lembrete';
+  $rf('rem-btn-test').hidden = false;
+  $rf('rem-btn-save').hidden = false;
+  renderReminderEditorForm();
+  const dlg = $rf('reminder-editor');
+  if (!dlg.open) dlg.showModal();
+}
+
+function openReminderEditor(id, preset) {
+  ensureReminderData();
+  const dlg = $rf('reminder-editor');
+  if (id) {
+    const r = reminderFindRule(id);
+    if (!r) return;
+    reminderEditorDraft = JSON.parse(JSON.stringify(r));
+    openReminderEditorWithDraft();
+  } else if (preset) {
+    reminderEditorDraft = reminderNormalizeRule({ ...preset, id: '' });
+    reminderEditorDraft.id = '';
+    openReminderEditorWithDraft();
+  } else {
+    reminderEditorDraft = null;
+    renderReminderTypePicker();
+    if (!dlg.open) dlg.showModal();
+  }
+}
+
+function closeReminderEditor() { const dlg = $rf('reminder-editor'); if (dlg && dlg.open) dlg.close(); reminderEditorDraft = null; }
+
+function saveReminderEditor() {
+  if (!reminderEditorDraft) return;
+  const d = reminderReadForm();
+  const err = reminderValidateDraft(d);
+  if (err) { showToast(err, 'error'); return; }
+  if (!d.name) d.name = (d.type === 'custom' && d.params.title) ? d.params.title : REMINDER_TYPES[d.type].label;
+  const isNew = !d.id;
+  const saved = reminderPersistRule(d);
+  closeReminderEditor();
+  reminderSubtab = 'rules';
+  renderRemindersView();
+  showToast(isNew ? `Lembrete “${importEsc(saved.name)}” criado. Ele é verificado a cada 5 minutos e sempre que você abre o app.` : 'Lembrete atualizado.', 'success');
+}
+
+// ---------- teste ----------
+function testReminderRule(id) { const r = reminderFindRule(id); if (r) showReminderTest(r); }
+function testReminderFromEditor() {
+  if (!reminderEditorDraft) return;
+  const d = reminderReadForm();
+  const err = reminderValidateDraft(d);
+  if (err) { showToast(err, 'error'); return; }
+  showReminderTest(d);
+}
+
+let reminderTestRuleDraft = null;
+function showReminderTest(rule) {
+  reminderTestRuleDraft = reminderNormalizeRule(rule);
+  const res = reminderPreviewRule(reminderTestRuleDraft);
+  const r = reminderTestRuleDraft;
+  let html = `<p class="rem-hint"><strong>${rfEsc(r.name)}</strong> — ${rfEsc(reminderRuleSummary(r))}</p>`;
+  if (r.type === 'custom') {
+    html += res.next.length ? `<p>Próximos avisos:</p><ul class="rem-test-list">${res.next.map(o => `<li>${o.notifyAt.toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</li>`).join('')}</ul>`
+      : '<p>Nenhuma ocorrência futura com essa data e repetição.</p>';
+  } else if (!res.events.length) {
+    html += '<div class="rem-test-none">✅ Nenhuma condição atendida neste momento — se este lembrete estivesse valendo agora, não avisaria nada.</div>';
+  } else {
+    const thr = AppState.reminderSettings.group.threshold;
+    const joined = r.group === 'always' || (r.group === 'auto' && AppState.reminderSettings.group.enabled !== false && res.events.length >= thr);
+    html += `<p>Se valesse agora, este lembrete avisaria <strong>${res.events.length}</strong> ${res.events.length === 1 ? 'item' : 'itens'}:</p><ul class="rem-test-list">${res.events.slice(0, 40).map(e => `<li><strong>${rfEsc(e.title)}</strong><br><small>${rfEsc(e.body)}</small></li>`).join('')}</ul>${res.events.length > 40 ? `<p class="rem-hint">…e mais ${res.events.length - 40}.</p>` : ''}`;
+    if (res.events.length >= 2) html += `<p class="rem-hint">Com o agrupamento atual, ${joined ? 'isso chegaria como <strong>um único aviso</strong>' : 'cada um chegaria como um aviso separado'}.</p>`;
+  }
+  $rf('reminder-test-body').innerHTML = html;
+  $rf('reminder-test').showModal();
+}
+
+function reminderSendSampleFromTest() {
+  const r = reminderTestRuleDraft;
+  if (!r) return;
+  const ch = r.channels || {};
+  const title = `🧪 Teste: ${r.name}`;
+  if (ch.toast) showToast(importEsc(title), 'info');
+  if (ch.system) {
+    if (window.Notification && Notification.permission === 'granted' && AppState.notificationsEnabled) notifyUser(title, reminderRuleSummary(r), 'rem-test-' + Date.now(), 'lembretes');
+    else showToast('As notificações do sistema ainda não estão ativas (Ajustes gerais).', 'error');
+  }
+  if (!ch.toast && !ch.system) showToast('Este lembrete está configurado para aparecer só no Histórico.', 'info');
+}
+
+// ---------- modelos ----------
+function openReminderTemplates() {
+  $rf('reminder-templates-body').innerHTML = REMINDER_TEMPLATES.map((t, i) => `<div class="rem-tpl"><div><strong>${REMINDER_TYPES[t.type].icon} ${rfEsc(t.name)}</strong><small>${rfEsc(t.desc)}</small></div>
+    <button type="button" class="btn btn-secondary btn-sm" onclick="useReminderTemplate(${i})">Usar</button></div>`).join('');
+  $rf('reminder-templates').showModal();
+}
+
+function useReminderTemplate(i) {
+  const t = REMINDER_TEMPLATES[i];
+  if (!t) return;
+  $rf('reminder-templates').close();
+  openReminderEditor(null, { ...t.over, type: t.type, name: t.name });
+}
+
+function initReminders() {
+  try {
+    const seeded = ensureReminderData();
+    reminderUpdateBadge();
+    return seeded;
+  } catch (e) { console.warn('Central de Lembretes:', e); return null; }
+}
+
+// Roda ao abrir o app (depois das cotacoes) e a cada 5 min: e o motor da Central de Lembretes
+// (substitui os avisos fixos de antes - preco-alvo, proventos, custos fixos, vencimentos, orcamento e preco teto).
+async function checkAlerts() {
+  try { runReminderEngine(); } catch (e) { console.warn('Central de Lembretes:', e); }
 }
 
 // ==========================================
@@ -20834,7 +22470,7 @@ async function handleSignedInUser(user) {
   renderCloudSyncStatus();
   checkAndAutoPullFromCloud();
   const tab = new URLSearchParams(location.search).get('alert');
-  if (['financas', 'calendario', 'cfg'].includes(tab)) setTab(tab);
+  if (['financas', 'calendario', 'cfg', 'lembretes'].includes(tab)) setTab(tab);
 }
 
 // Conta diferente da ultima que usou esse aparelho: apaga os dados locais da
@@ -20852,7 +22488,7 @@ async function switchLocalDataToUser(user) {
     localStorage.removeItem(BACKGROUND_PUSH_DEVICE);
   }
   [...AUTO_CLOUD_SYNC_KEYS, 'b3_last_known_cloud_update', 'b3_triggered_fixedcost_alerts', 'b3_triggered_due_alerts',
-    'b3_triggered_unusual_spending_alerts'].forEach(k => localStorage.removeItem(k));
+    'b3_triggered_unusual_spending_alerts', 'b3_reminder_state', 'b3_reminder_log'].forEach(k => localStorage.removeItem(k));
   localStorage.setItem(AUTH_UID_KEY, user.uid);
   try {
     const doc = await firebaseDbRef.collection('b3_sync').doc(user.uid).get();
@@ -21085,7 +22721,9 @@ function buildBackupPayload() {
     financeNetWorthHistory: AppState.financeNetWorthHistory || [],
     financeBudgets: AppState.financeBudgets || { default: {}, months: {} },
     financeInvestmentGoal: AppState.financeInvestmentGoal || 0,
-    financeLayout: AppState.financeLayout || null
+    financeLayout: AppState.financeLayout || null,
+    reminderRules: Array.isArray(AppState.reminderRules) ? AppState.reminderRules : null,
+    reminderSettings: AppState.reminderSettings || null
   };
 }
 
@@ -21119,6 +22757,8 @@ function applyBackupPayload(data) {
   if (data.financeBudgets) { AppState.financeBudgets = data.financeBudgets; localStorage.setItem('b3_finance_budgets', JSON.stringify(data.financeBudgets)); }
   if (data.financeLayout !== undefined) { AppState.financeLayout = data.financeLayout; localStorage.setItem('b3_finance_layout', JSON.stringify(data.financeLayout)); }
   if (data.financeInvestmentGoal != null) { AppState.financeInvestmentGoal = Number(data.financeInvestmentGoal) || 0; localStorage.setItem('b3_finance_investment_goal', JSON.stringify(AppState.financeInvestmentGoal)); }
+  if (Array.isArray(data.reminderRules)) { AppState.reminderRules = data.reminderRules; localStorage.setItem('b3_reminder_rules', JSON.stringify(data.reminderRules)); AppState._reminderOk = false; }
+  if (data.reminderSettings && typeof data.reminderSettings === 'object') { AppState.reminderSettings = data.reminderSettings; localStorage.setItem('b3_reminder_settings', JSON.stringify(data.reminderSettings)); AppState._reminderOk = false; }
 }
 
 // Marcador LOCAL (nao faz parte do backup/payload) do ultimo updatedAt da
@@ -21389,6 +23029,8 @@ function setTab(tabId) {
     filterMetricsCards();
   } else if (tabId === 'comp') {
     renderComparator();
+  } else if (tabId === 'lembretes') {
+    renderRemindersView();
   } else if (tabId === 'cfg') {
     loadConfigValues();
   }
@@ -21503,7 +23145,7 @@ async function initApp() {
     });
     navigator.serviceWorker.addEventListener('message', event => {
       const tab = event.data?.tab;
-      if (event.data?.type === 'b3-notification-click' && ['financas', 'calendario', 'cfg'].includes(tab)) setTab(tab);
+      if (event.data?.type === 'b3-notification-click' && ['financas', 'calendario', 'cfg', 'lembretes'].includes(tab)) setTab(tab);
     });
   }
 
@@ -21556,6 +23198,8 @@ async function initApp() {
   try {
     syncAutomatedDividends();
   } catch (e) {}
+
+  try { initReminders(); } catch (e) {}
 
   // Fetch live quotes asynchronously in background
   try {
