@@ -5240,6 +5240,12 @@ const AppState = {
   if (dirty) localStorage.setItem('b3_finance_transactions', JSON.stringify(AppState.financeTransactions));
 })();
 
+// invoiceLocked: o mes da fatura veio de uma fatura importada (vencimento do PDF
+// ou da data no nome do arquivo). E o que o banco cobrou, entao nenhuma
+// recalculagem pelo dia de fechamento (abaixo, ao editar o cartao ou ao editar
+// o lancamento) pode desfazer. Sem isso, a cada abertura do app a regra
+// mudava o mes da fatura de compras de um ciclo que o banco encurtou/alongou
+// (ex: Inter trocando o vencimento do dia 10 pro 20).
 // Regra do dia de fechamento mudou: compra feita NO dia do fechamento agora
 // vai pra fatura do mes seguinte (antes ficava na fatura que fechava). Duas
 // correcoes nos dados ja salvos, as duas seguras de rodar a cada carga:
@@ -5271,7 +5277,7 @@ const AppState = {
   let txDirty = false;
   txs.forEach(tx => {
     const card = cards.get(tx.accountId);
-    if (!card || tx.type !== 'expense' || !tx.isCardPurchase || !tx.date) return;
+    if (!card || tx.type !== 'expense' || !tx.isCardPurchase || !tx.date || tx.invoiceLocked) return;
     // Sem a primeira parcela, a data encurtada da parcela restante não
     // basta para reconstruir o ciclo que já foi calculado e salvo.
     if (tx.installmentNumber > 1 && tx.invoiceMonth && !firstDates[tx.installmentGroupId]) return;
@@ -13008,11 +13014,17 @@ function handleSaveFinanceTransaction(e) {
         // isso, trocar a conta de um lancamento comum pra um cartao de
         // credito (ou vice-versa) deixa a fatura do cartao dessincronizada,
         // porque o invoiceMonth antigo/nulo nunca bate com o ciclo real.
-        const invoiceMonth = isCardExpense ? getInvoiceCycleForDate(acc, date) : null;
-        AppState.financeTransactions[idx] = {
+        // Fatura travada (veio de uma fatura importada) so e recalculada se a
+        // conta ou a data mudarem.
+        const keepStatementInvoice = !!(existing.invoiceLocked && isCardExpense && existing.invoiceMonth
+          && existing.accountId === accountId && existing.date === date);
+        const invoiceMonth = keepStatementInvoice ? existing.invoiceMonth : (isCardExpense ? getInvoiceCycleForDate(acc, date) : null);
+        const editedTx = {
           ...existing, type, description, amount, date, accountId, categoryId, transferAccountId, investmentDirection, notes, tags, goalId, goalDirection, ignored,
           isCardPurchase: isCardExpense, invoiceMonth, installmentGroupId: null, installmentNumber: null, installmentTotal: null
         };
+        if (!keepStatementInvoice) delete editedTx.invoiceLocked;
+        AppState.financeTransactions[idx] = editedTx;
         logFinanceChange('update', 'transacao', `Lançamento "${description}" (${NumFmt.money(amount)}) editado${ignored ? ' (ignorado)' : ''}`);
       }
     }
@@ -13447,7 +13459,7 @@ function handleSaveFinanceAccount(e) {
       let txDirty = false;
       const firstDates = getFirstInstallmentDates(AppState.financeTransactions || []);
       (AppState.financeTransactions || []).forEach(tx => {
-        if (tx.accountId === editId && tx.type === 'expense') {
+        if (tx.accountId === editId && tx.type === 'expense' && !tx.invoiceLocked) {
           const newInvoiceMonth = getExpectedCardInvoiceMonth(updated, tx, firstDates);
           if (!tx.isCardPurchase || tx.invoiceMonth !== newInvoiceMonth) {
             tx.isCardPurchase = true;
@@ -15741,7 +15753,7 @@ function getGenericImportPlan(st) {
         linkedUpdates.set(projected.id, {
           date: details.date, amount: details.amount, importId: rowId, description: details.description,
           originalAccountLabel: 'CSV: ' + row.fileLabel, projectedInstallment: false,
-          ...(row.invoiceMonth ? { invoiceMonth: row.invoiceMonth } : {})
+          ...(row.invoiceMonth ? { invoiceMonth: row.invoiceMonth, invoiceLocked: true } : {})
         });
         continue;
       }
@@ -15771,6 +15783,7 @@ function getGenericImportPlan(st) {
       if (row.invoiceMonth && cardAcc?.type === 'credit_card' && details.accountId === row.sourceAccountId
           && (tx.type === 'expense' || tx.type === 'income') && !tx.installmentGroupId) {
         tx.invoiceMonth = row.invoiceMonth;
+        tx.invoiceLocked = true;
         tx.isCardPurchase = tx.type === 'expense';
       }
       if (inst && tx.type === 'expense') {
