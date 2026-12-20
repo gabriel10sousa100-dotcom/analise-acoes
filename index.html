@@ -603,6 +603,8 @@
     .teto-projetivo-history-note { margin: 0; color: var(--text-sub); font-style: italic; }
     .teto-projetivo-empty { color: var(--text-sub); }
     .teto-projetivo-quote small { color: var(--text-sub); }
+    @keyframes notifFlash { 0%, 60% { box-shadow: inset 0 0 0 3px var(--accent); background: var(--accent-soft); } 100% { box-shadow: none; } }
+    .notif-flash { animation: notifFlash 4s ease-out; }
     .teto-projetivo-manual-price { margin: 8px 0 12px; font-size: 12px; color: var(--text-sub); }
     .teto-projetivo-manual-price summary { cursor: pointer; width: fit-content; }
     .teto-projetivo-manual-price label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
@@ -20832,6 +20834,66 @@ async function getBackgroundPushReminders() {
   }));
 }
 
+// ---------- abrir o destino certo ao tocar numa notificacao ----------
+function notifFlash(el) {
+  if (!el) return;
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  el.classList.add('notif-flash');
+  setTimeout(() => el.classList.remove('notif-flash'), 4000);
+}
+
+async function openNotificationTarget(tab, go) {
+  const tabs = ['financas', 'calendario', 'cfg', 'lembretes', 'tetoprojetivo'];
+  if (!go) { if (tabs.includes(tab)) setTab(tab); return; }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const i = go.indexOf(':');
+  const kind = i < 0 ? go : go.slice(0, i), arg = i < 0 ? '' : go.slice(i + 1);
+  try {
+    if (kind === 'inv') {
+      const [cardId, cycle] = arg.split('|');
+      setTab('financas'); await wait(250);
+      openFinanceInvoiceModal(cardId);
+      const select = document.getElementById('finance-invoice-month-select');
+      if (cycle && [...select.options].some(o => o.value === cycle)) { select.value = cycle; renderFinanceInvoiceModalContent(); }
+      if (cycle && getCardInvoiceForCycle(cardId, cycle).isPaid) showToast('Essa fatura já está marcada como paga.', 'info');
+    } else if (kind === 'fix') {
+      const [fcId, month] = arg.split('|');
+      setTab('financas');
+      if (month && AppState.financeActiveMonth !== month) { AppState.financeActiveMonth = month; renderFinanceView(); }
+      await wait(250);
+      const button = document.querySelector('[aria-controls="finance-fixedcosts-container"]');
+      if (button && document.getElementById('finance-fixedcosts-container').hidden) toggleFinanceDisclosure(button);
+      const fc = (AppState.financeFixedCosts || []).find(f => f.id === fcId);
+      if (fc && isFixedCostPaidForMonth(fc, month || AppState.financeActiveMonth)) showToast(`${fc.description} já está marcado como pago neste mês.`, 'info');
+      notifFlash([...document.querySelectorAll('#finance-fixedcosts-container tbody tr')].find(r => (r.getAttribute('onclick') || '').includes(fcId)));
+    } else if (kind === 'pend') {
+      setTab('financas');
+      const tx = (AppState.financeTransactions || []).find(t => t.id === arg);
+      if (tx) { AppState.financeAgendaTab = tx.type === 'income' ? 'receive' : 'pay'; if (/^\d{4}-\d{2}/.test(tx.date || '')) AppState.financeActiveMonth = tx.date.slice(0, 7); renderFinanceView(); }
+      await wait(250);
+      const button = document.querySelector('[aria-controls="finance-agenda-panel"]');
+      if (button && document.getElementById('finance-agenda-panel').hidden) toggleFinanceDisclosure(button);
+      if (!tx || !tx.pending) showToast('Esse pagamento já foi confirmado.', 'info');
+      notifFlash([...document.querySelectorAll('#finance-pending-payments-container tbody tr')].find(r => (r.getAttribute('onclick') || '').includes(arg)));
+    } else if (kind === 'div') {
+      setTab('calendario'); await wait(200);
+      const input = document.getElementById('cal-filter-input');
+      if (input) { input.value = arg.split('|')[0]; renderCalendarView(); }
+    } else if (kind === 'rem') {
+      setTab('lembretes'); reminderExpanded.add(arg); setReminderSubtab('rules'); await wait(200);
+      notifFlash(document.querySelector(`#rem-view-rules details.rem-row[data-rid="${arg}"]`));
+    } else if (kind === 'agenda' || kind === 'hist') {
+      setTab('lembretes'); setReminderSubtab(kind === 'hist' ? 'history' : 'agenda');
+    } else if (kind === 'asset') {
+      setTab('tetoprojetivo'); await wait(150);
+      const input = document.getElementById('teto-projetivo-search');
+      if (input) { input.value = arg; renderTetoProjetivoView(); }
+    } else if (tabs.includes(tab)) setTab(tab);
+  } catch (e) {
+    if (tabs.includes(tab)) setTab(tab);
+  }
+}
+
 // Regras que o servico executa com o app fechado, calculadas com o mesmo motor da Central de Lembretes:
 //  - timed: avisos com hora marcada (vencimentos, proventos, lembretes por data/hora e resumo), simulando os proximos 8 dias
 //  - conds: limites de cotacao/variacao por acao (preco teto, preco-alvo, queda/alta do dia, ganho/perda, DY, P/VP, P/L)
@@ -20867,12 +20929,12 @@ async function getBackgroundPushRules() {
           if (st.fired[full] || seen.has(full)) continue;
           if (reminderUsesFreq(rule) && rule.freq && rule.freq.mode === 'onchange' && (st.active[rule.id] || []).includes(ev.key)) continue;
           seen.add(full);
-          rawTimed.push({ full, at: at.getTime(), title: String(ev.title || ''), body: String(ev.body || ''), tab: ev.tab });
+          rawTimed.push({ full, at: at.getTime(), title: String(ev.title || ''), body: String(ev.body || ''), tab: ev.tab, go: reminderGoFor(ev, rule) });
         }
       }
     }
   }
-  const timed = await Promise.all(rawTimed.slice(0, 300).map(async t => ({ id: await pushRuleId('t|' + t.full), at: t.at, title: t.title, body: t.body, tab: t.tab })));
+  const timed = await Promise.all(rawTimed.slice(0, 300).map(async t => ({ id: await pushRuleId('t|' + t.full), at: t.at, title: t.title, body: t.body, tab: t.tab, go: t.go })));
 
   const conds = [];
   const ctxNow = buildReminderContext(new Date(), {});
@@ -20926,6 +20988,25 @@ async function getBackgroundPushRules() {
     }
   }
   return { timed, conds: conds.slice(0, 150) };
+}
+
+// Destino que a notificacao abre: "tipo:argumento" (inv/fix/pend/div/rem/asset) ou agenda/hist
+function reminderGoFor(ev, rule) {
+  try {
+    const parts = String(ev.key || '').split('|');
+    if (ev.kind === 'due') {
+      if (parts[1] === 'pending') return parts[2] ? 'pend:' + parts[2] : '';
+      if (parts[1] === 'invoice' || parts[1] === 'fixed') return parts[2] && parts[3] ? (parts[1] === 'invoice' ? 'inv:' : 'fix:') + parts[2] + '|' + parts[3] : '';
+      return '';
+    }
+    if (ev.kind === 'dividend') {
+      const found = B3_DIVIDEND_CALENDAR.find(d => d.id === parts[1]);
+      return found ? `div:${found.symbol}|${found.dateCom}` : '';
+    }
+    if (rule && rule.type === 'custom') return 'rem:' + rule.id;
+    if (rule && rule.type === 'digest') return 'hist';
+  } catch (e) {}
+  return '';
 }
 
 function refreshAccountPushSchedule(user) {
@@ -21033,8 +21114,8 @@ async function testBackgroundPush(delay = 0) {
   }
 }
 
-async function showSystemNotification(title, body, tag, tab) {
-  const opts = { body, icon: './icon-192.png', badge: './notification-badge.png?v=4', tag, data: { tab } };
+async function showSystemNotification(title, body, tag, tab, go = '') {
+  const opts = { body, icon: './icon-192.png', badge: './notification-badge.png?v=4', tag, data: { tab, go } };
   const registration = await navigator.serviceWorker?.getRegistration().catch(() => null);
   if (registration?.active) {
     try {
@@ -21055,11 +21136,11 @@ async function testLocalNotification() {
   }
 }
 
-function notifyUser(title, body, tag, tabOverride) {
+function notifyUser(title, body, tag, tabOverride, go = '') {
   if (!AppState.notificationsEnabled || window.Notification?.permission !== 'granted') return;
   if (backgroundPushDevice() && /^(?:due-(?:invoice|pending|fixedcost)-|fixedcost-|div-)/.test(tag || '')) return;
   const tab = tabOverride || (tag?.startsWith('div-') ? 'calendario' : /^(?:alert-|teto-|notif-)/.test(tag || '') ? 'cfg' : 'financas');
-  showSystemNotification(title, body, tag || undefined, tab).catch(() => {});
+  showSystemNotification(title, body, tag || undefined, tab, go).catch(() => {});
 }
 
 async function saveDividendAlertDays() {
@@ -21901,7 +21982,7 @@ function reminderDeliver(n, settings, now) {
   let coveredByPush = false;
   try { coveredByPush = (ev.kind === 'due' || ev.kind === 'dividend') && !!backgroundPushDevice(); } catch (e) {}
   if (ch.system && !coveredByPush) {
-    try { notifyUser(ev.title, ev.body + note, tag, ev.tab); used.push('system'); } catch (e) {}
+    try { notifyUser(ev.title, ev.body + note, tag, ev.tab, reminderGoFor(ev, rule)); used.push('system'); } catch (e) {}
   }
   reminderLogAdd(n, used, now);
 }
@@ -23051,8 +23132,8 @@ async function handleSignedInUser(user) {
   hideAuthScreen();
   renderCloudSyncStatus();
   checkAndAutoPullFromCloud();
-  const tab = new URLSearchParams(location.search).get('alert');
-  if (['financas', 'calendario', 'cfg', 'lembretes'].includes(tab)) setTab(tab);
+  const params = new URLSearchParams(location.search);
+  openNotificationTarget(params.get('alert'), params.get('go') || '');
 }
 
 // Conta diferente da ultima que usou esse aparelho: apaga os dados locais da
@@ -23731,8 +23812,7 @@ async function initApp() {
       console.log('ServiceWorker not registered (running local):', err);
     });
     navigator.serviceWorker.addEventListener('message', event => {
-      const tab = event.data?.tab;
-      if (event.data?.type === 'b3-notification-click' && ['financas', 'calendario', 'cfg', 'lembretes'].includes(tab)) setTab(tab);
+      if (event.data?.type === 'b3-notification-click') openNotificationTarget(event.data.tab, event.data.go || '');
     });
   }
 

@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'b3-analyzer-v6';
+﻿const CACHE_NAME = 'b3-analyzer-v7';
 const ALERT_TABS = new Set(['financas', 'calendario', 'cfg', 'lembretes']);
 const ASSETS_TO_CACHE = [
   './',
@@ -43,6 +43,7 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+const GO_RE = /^(?:[a-z]{2,6}:[\w|:.\-]{1,100}|agenda|hist)$/;
 self.addEventListener('push', (event) => {
   let payload = {};
   try { payload = event.data?.json() || {}; } catch {}
@@ -53,7 +54,7 @@ self.addEventListener('push', (event) => {
       icon: './icon-192.png',
       badge: './notification-badge.png?v=4',
       tag: typeof payload.tag === 'string' ? payload.tag : undefined,
-      data: { tab: ALERT_TABS.has(payload.tab) ? payload.tab : 'financas' }
+      data: { tab: ALERT_TABS.has(payload.tab) ? payload.tab : 'financas', go: typeof payload.go === 'string' && GO_RE.test(payload.go) ? payload.go : '' }
     }
   ));
 });
@@ -62,13 +63,15 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const tab = ALERT_TABS.has(event.notification.data?.tab) ? event.notification.data.tab : 'financas';
   const page = new URL('index.html', self.registration.scope);
+  const go = typeof event.notification.data?.go === 'string' && GO_RE.test(event.notification.data.go) ? event.notification.data.go : '';
   page.searchParams.set('alert', tab);
+  if (go) page.searchParams.set('go', go);
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const active = windows.find(client => new URL(client.url).origin === page.origin);
     if (active) {
       await active.focus();
-      active.postMessage({ type: 'b3-notification-click', tab });
+      active.postMessage({ type: 'b3-notification-click', tab, go });
     } else {
       await self.clients.openWindow(page.href);
     }

@@ -122,6 +122,8 @@ export function dueReminders(reminders, alreadySent, days, now) {
 // ---- regras enviadas pelo app: avisos com hora marcada (timed) e condicoes de cotacao (conds) ----
 const TABS = new Set(['financas', 'calendario', 'cfg', 'lembretes']);
 const ID22 = /^[A-Za-z0-9_-]{22}$/;
+const GO = /^(?:[a-z]{2,6}:[\w|:.\-]{1,100}|agenda|hist)$/;
+const goOf = value => (typeof value === 'string' && GO.test(value) ? value : '');
 const clip = (value, size) => (typeof value === 'string' ? value.slice(0, size) : '');
 
 export function cleanRules(raw) {
@@ -129,7 +131,7 @@ export function cleanRules(raw) {
   const timed = [];
   for (const item of Array.isArray(raw.timed) ? raw.timed.slice(0, 300) : []) {
     if (!ID22.test(item?.id || '') || !Number.isFinite(item.at) || !clip(item.title, 1)) continue;
-    timed.push({ id: item.id, at: Math.round(item.at), title: clip(item.title, 120), body: clip(item.body, 240), tab: TABS.has(item.tab) ? item.tab : 'lembretes' });
+    timed.push({ id: item.id, at: Math.round(item.at), title: clip(item.title, 120), body: clip(item.body, 240), tab: TABS.has(item.tab) ? item.tab : 'lembretes', go: goOf(item.go) });
   }
   const conds = [];
   for (const c of Array.isArray(raw.conds) ? raw.conds.slice(0, 150) : []) {
@@ -149,7 +151,7 @@ export function isMarketOpen(now) {
 
 export function dueTimed(timed, seen, nowMs) {
   return (timed || []).filter(t => t.at <= nowMs && nowMs - t.at <= 18 * 3600000 && !seen.has('t/' + t.id))
-    .map(t => ({ key: 't/' + t.id, title: t.title, body: t.body, tab: t.tab }));
+    .map(t => ({ key: 't/' + t.id, title: t.title, body: t.body, tab: t.tab, go: t.go || '' }));
 }
 
 const brl = n => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -163,7 +165,7 @@ export function triggeredConds(conds, quotes, seen, today) {
     const key = 'c/' + c.id + '/' + today;
     if (seen.has(key)) continue;
     const fill = text => text.replaceAll('{p}', brl(q.price)).replaceAll('{c}', q.change == null ? '' : pct(q.change));
-    out.push({ key, title: fill(c.title), body: fill(c.body), tab: 'lembretes' });
+    out.push({ key, title: fill(c.title), body: fill(c.body), tab: 'lembretes', go: 'asset:' + c.sym });
   }
   return out;
 }
@@ -351,12 +353,14 @@ export function createWorker({ authenticate = firebaseUid, send = fetch } = {}) 
           }
           if (items.length) {
             const tabs = new Set(items.map(item => item.tab));
-            const { title, body, tab } = items.length === 1 ? items[0] : {
+            const gos = new Set(items.map(item => item.go || ''));
+            const { title, body, tab, go } = items.length === 1 ? items[0] : {
               title: 'Você tem novos alertas no B3 Ações',
               body: items.slice(0, 3).map(item => item.title).join(' · ') + (items.length > 3 ? ` e mais ${items.length - 3}` : ''),
-              tab: tabs.size === 1 ? [...tabs][0] : 'lembretes'
+              tab: tabs.size === 1 ? [...tabs][0] : 'lembretes',
+              go: gos.size === 1 ? [...gos][0] : (tabs.size === 1 && tabs.has('lembretes') ? 'agenda' : '')
             };
-            const status = await sendPush(device, { title, body, tag: 'b3-prazos', tab }, env, send);
+            const status = await sendPush(device, { title, body, tag: 'b3-prazos', tab, go }, env, send);
             if ([404, 410].includes(status)) {
               await removeDevice(db, id, uid);
               continue;
