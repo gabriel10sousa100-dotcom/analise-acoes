@@ -703,6 +703,30 @@
     .rem-field small { text-transform: none; font-weight: 400; font-size: 11px; color: var(--text-muted); }
     .rem-field .input-field, .rem-field .select-field { width: 100%; text-transform: none; font-weight: 400; }
     .rem-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 14px; align-items: start; }
+    /* Ajustes gerais da Central: blocos com titulo, cada ajuste com texto a esquerda e controle a direita */
+    .rem-set-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+    .rem-set-col { display: grid; gap: 14px; align-content: start; min-width: 0; }
+    .rem-set-box { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 16px 4px; background: var(--card); min-width: 0; }
+    .rem-set-box h3 { font-size: 12px; font-weight: 700; margin: 0 0 2px; color: var(--text-sub); text-transform: uppercase; letter-spacing: 0.04em; }
+    .rem-set-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 11px 0; border-top: 1px solid var(--border); }
+    .rem-set-box h3 + .rem-set-row, .rem-set-box h3 + .rem-set-dep > .rem-set-row:first-child { border-top: none; }
+    .rem-set-row.stack { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .rem-set-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; }
+    .rem-set-text strong { font-size: 13px; font-weight: 600; color: var(--text); }
+    .rem-set-text small { font-size: 11.5px; color: var(--text-sub); line-height: 1.4; }
+    .rem-set-ctl { display: flex; align-items: center; gap: 8px; flex: none; font-size: 12.5px; white-space: nowrap; }
+    .rem-set-pair { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .rem-set-ctl .input-field { width: 88px; }
+    .rem-set-ctl input[type="time"].input-field { width: 118px; }
+    .rem-set-dep.is-off .rem-set-dim { opacity: 0.45; }
+    .rem-set-actions { margin-top: 16px; display: flex; justify-content: flex-end; }
+    @media (max-width: 900px) { .rem-set-grid { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 520px) {
+      .rem-set-row.has-ctl { flex-wrap: wrap; gap: 8px 16px; }
+      .rem-set-row.has-ctl .rem-set-ctl { flex: 1 1 100%; flex-wrap: wrap; white-space: normal; }
+      .rem-set-ctl input[type="time"].input-field { width: 104px; }
+      .rem-set-actions .btn { width: 100%; }
+    }
     .rem-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; text-transform: none; font-weight: 500; color: var(--text); }
     .rem-check-row { display: flex; flex-wrap: wrap; gap: 6px 16px; }
     .rem-field-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; }
@@ -22504,11 +22528,6 @@ function reminderRowToggled(el) {
   if (el.open) reminderExpanded.add(id); else reminderExpanded.delete(id);
 }
 
-function reminderExpandAll(open) {
-  (AppState.reminderRules || []).forEach(r => { if (open) reminderExpanded.add(r.id); else reminderExpanded.delete(r.id); });
-  document.querySelectorAll('#rem-view-rules details.rem-row').forEach(d => { d.open = !!open; });
-}
-
 function reminderCountText() {
   const rules = AppState.reminderRules || [];
   const on = rules.filter(r => r.enabled).length;
@@ -22534,8 +22553,6 @@ function renderReminderRules() {
     <button type="button" class="btn btn-success" onclick="openReminderEditor()">➕ Novo lembrete</button>
     <button type="button" class="btn btn-secondary" onclick="openReminderTemplates()">📚 Modelos prontos</button>
     <button type="button" class="btn btn-secondary" onclick="reminderRunNow()">▶️ Verificar agora</button>
-    <button type="button" class="btn btn-secondary btn-sm" onclick="reminderExpandAll(true)" title="Abrir os detalhes de todos">⤢ Expandir todos</button>
-    <button type="button" class="btn btn-secondary btn-sm" onclick="reminderExpandAll(false)" title="Fechar os detalhes de todos">⤡ Recolher todos</button>
     <span class="rem-count" id="rem-count">${reminderCountText()}</span>
   </div>`;
   if (!settings.enabled) {
@@ -22625,21 +22642,61 @@ function renderReminderSettings() {
     : Notification.permission === 'denied' ? '<span class="status-pill bad">Bloqueadas nas configurações do navegador</span>'
     : '<span class="status-pill warn">Desativadas</span>';
   box.innerHTML = `
-    <div class="card"><div class="card-title" style="margin-bottom:12px;">⚙️ Ajustes gerais</div>
-      <div class="rem-form-grid">
-        <label class="rem-check"><input type="checkbox" id="rs-enabled" ${s.enabled ? 'checked' : ''}> Lembretes ligados (desligue para pausar todos)</label>
-        <div class="rem-field-row"><label class="rem-check"><input type="checkbox" id="rs-quiet" ${s.quiet.enabled ? 'checked' : ''}> Horário silencioso: das</label>
-          <input type="time" class="input-field" id="rs-quiet-from" value="${importEsc(s.quiet.from)}"> até <input type="time" class="input-field" id="rs-quiet-to" value="${importEsc(s.quiet.to)}">
-          <small>Avisos normais esperam o fim do horário silencioso. Lembretes de prioridade alta passam.</small></div>
-        <div class="rem-field-row"><label class="rem-check"><input type="checkbox" id="rs-group" ${s.group.enabled ? 'checked' : ''}> Juntar em um único aviso quando um lembrete gerar</label>
-          <input type="number" min="2" max="50" class="input-field" id="rs-group-n" value="${s.group.threshold}" style="width:80px;"> avisos ou mais<small>Vale para os lembretes com agrupamento “automático”.</small></div>
-        <div class="rem-field-row"><label>Máximo de avisos por verificação</label><input type="number" min="1" max="30" class="input-field" id="rs-max" value="${s.maxPerRun}" style="width:80px;"><small>O que passar disso vira um aviso “mais N lembretes”.</small></div>
-        <div class="rem-field-row"><label>Ainda avisar lembretes por data que ficaram para trás (app fechado) em até</label><input type="number" min="0" max="168" class="input-field" id="rs-catchup" value="${s.catchUpHours}" style="width:80px;"> horas</div>
-        <div class="rem-field-row"><span>Canais padrão para novos lembretes:</span>
-          <label class="rem-check"><input type="checkbox" id="rs-ch-toast" ${s.channels.toast ? 'checked' : ''}> Site (balão na tela)</label>
-          <label class="rem-check"><input type="checkbox" id="rs-ch-system" ${s.channels.system ? 'checked' : ''}> Celular/computador (notificação do sistema)</label></div>
+    <div class="card"><div class="card-title" style="margin-bottom:14px;">⚙️ Ajustes gerais</div>
+      <div class="rem-set-grid">
+       <div class="rem-set-col">
+        <section class="rem-set-box"><h3>Geral</h3>
+          <div class="rem-set-row">
+            <div class="rem-set-text"><strong>Lembretes ligados</strong><small>Desligue para pausar todos os lembretes de uma vez.</small></div>
+            <label class="rem-switch"><input type="checkbox" id="rs-enabled" ${s.enabled ? 'checked' : ''} aria-label="Lembretes ligados"><span></span></label>
+          </div>
+          <div class="rem-set-row stack">
+            <div class="rem-set-text"><strong>Como avisar os novos lembretes</strong><small>Canais usados nos lembretes que você criar daqui para frente.</small></div>
+            <div class="rem-check-row">
+              <label class="rem-check"><input type="checkbox" id="rs-ch-toast" ${s.channels.toast ? 'checked' : ''}> Site (balão na tela)</label>
+              <label class="rem-check"><input type="checkbox" id="rs-ch-system" ${s.channels.system ? 'checked' : ''}> Celular/computador (notificação do sistema)</label>
+            </div>
+          </div>
+        </section>
+        <section class="rem-set-box"><h3>Horário silencioso</h3>
+          <div class="rem-set-dep ${s.quiet.enabled ? '' : 'is-off'}">
+            <div class="rem-set-row">
+              <div class="rem-set-text"><strong>Não avisar em um período</strong><small>Os avisos normais esperam o fim do horário silencioso. Os lembretes de prioridade alta passam.</small></div>
+              <label class="rem-switch"><input type="checkbox" id="rs-quiet" ${s.quiet.enabled ? 'checked' : ''} onchange="this.closest('.rem-set-dep').classList.toggle('is-off', !this.checked)" aria-label="Ativar horário silencioso"><span></span></label>
+            </div>
+            <div class="rem-set-row rem-set-dim has-ctl">
+              <div class="rem-set-text"><strong>Período</strong></div>
+              <div class="rem-set-ctl"><span class="rem-set-pair">das <input type="time" class="input-field" id="rs-quiet-from" value="${importEsc(s.quiet.from)}"></span><span class="rem-set-pair">até <input type="time" class="input-field" id="rs-quiet-to" value="${importEsc(s.quiet.to)}"></span></div>
+            </div>
+          </div>
+        </section>
+       </div>
+       <div class="rem-set-col">
+        <section class="rem-set-box"><h3>Quantidade de avisos</h3>
+          <div class="rem-set-dep ${s.group.enabled ? '' : 'is-off'}">
+            <div class="rem-set-row">
+              <div class="rem-set-text"><strong>Juntar em um único aviso</strong><small>Quando um mesmo lembrete gerar vários avisos de uma vez. Vale para os lembretes com agrupamento “automático”.</small></div>
+              <label class="rem-switch"><input type="checkbox" id="rs-group" ${s.group.enabled ? 'checked' : ''} onchange="this.closest('.rem-set-dep').classList.toggle('is-off', !this.checked)" aria-label="Juntar avisos em um só"><span></span></label>
+            </div>
+            <div class="rem-set-row rem-set-dim has-ctl">
+              <div class="rem-set-text"><strong>Juntar a partir de</strong></div>
+              <div class="rem-set-ctl"><input type="number" min="2" max="50" class="input-field" id="rs-group-n" value="${s.group.threshold}"> avisos ou mais</div>
+            </div>
+          </div>
+          <div class="rem-set-row has-ctl">
+            <div class="rem-set-text"><strong>Máximo de avisos por verificação</strong><small>O que passar disso vira um único aviso “mais N lembretes”.</small></div>
+            <div class="rem-set-ctl"><input type="number" min="1" max="30" class="input-field" id="rs-max" value="${s.maxPerRun}"> avisos</div>
+          </div>
+        </section>
+        <section class="rem-set-box"><h3>Lembretes atrasados</h3>
+          <div class="rem-set-row has-ctl">
+            <div class="rem-set-text"><strong>Ainda avisar os que ficaram para trás</strong><small>Lembretes por data que não puderam avisar na hora (app fechado) ainda são avisados se o atraso for de até este tempo.</small></div>
+            <div class="rem-set-ctl">até <input type="number" min="0" max="168" class="input-field" id="rs-catchup" value="${s.catchUpHours}"> horas</div>
+          </div>
+        </section>
+       </div>
       </div>
-      <div style="margin-top:14px;"><button type="button" class="btn btn-success" onclick="saveReminderSettingsForm()">Salvar ajustes</button></div>
+      <div class="rem-set-actions"><button type="button" class="btn btn-success" onclick="saveReminderSettingsForm()">Salvar ajustes</button></div>
     </div>
     <div class="card" style="margin-top:14px;"><div class="card-title" style="margin-bottom:10px;">📲 Notificações do sistema</div>
       <p class="rem-hint">Permissão de notificações neste aparelho: ${perm}</p>
