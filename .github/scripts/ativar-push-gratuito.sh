@@ -33,7 +33,7 @@ require('node:fs').writeFileSync(file, JSON.stringify({
   main: '../index.js',
   compatibility_date: '2026-11-28',
   workers_dev: true,
-  triggers: { crons: ['*/15 * * * *'] },
+  triggers: { crons: ['* * * * *'] },
   d1_databases: [{ binding: 'PUSH_DB', database_name: 'b3-push', database_id: id }]
 }));
 JS

@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'b3-analyzer-v7';
+﻿const CACHE_NAME = 'b3-analyzer-v8';
 const ALERT_TABS = new Set(['financas', 'calendario', 'cfg', 'lembretes']);
 const ASSETS_TO_CACHE = [
   './',
@@ -36,8 +36,10 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  // Arquivos do proprio site sempre revalidam no servidor (a hospedagem guarda por 1 h e o telefone ficava com a versao antiga)
+  const sameOrigin = new URL(event.request.url).origin === self.location.origin;
   event.respondWith(
-    fetch(event.request).catch(() => {
+    (sameOrigin ? fetch(event.request, { cache: 'no-cache' }) : fetch(event.request)).catch(() => {
       return caches.match(event.request);
     })
   );

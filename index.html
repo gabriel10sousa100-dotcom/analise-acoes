@@ -3902,10 +3902,38 @@ const AUTO_CLOUD_SYNC_KEYS = new Set([
 const AUTO_CLOUD_SYNC_DEBOUNCE_MS = 8000;
 let autoCloudSyncTimer = null;
 
-function scheduleAutoCloudSync() {
+// Chave do localStorage -> campos do documento na nuvem. Serve para saber o que foi editado AQUI
+// (e nao pode ser sobrescrito por dados mais antigos) ao juntar com o que outro aparelho enviou.
+const CLOUD_FIELDS = {
+  b3_user_trades: ['trades'], b3_favorites: ['favorites'], b3_fii_favorites: ['fiiFavorites'],
+  b3_portfolio_dividends: ['portfolioDividends'], b3_portfolio_groups: ['portfolioGroups'],
+  b3_comparator: ['comparatorStocks'], b3_price_alerts: ['priceAlerts'], b3_ai_diagnosis_history: ['aiDiagnosisHistory'],
+  brapi_token: ['brapiToken'], gemini_api_key: ['geminiKey'], b3_ai_folder_files: ['aiFolderFiles'],
+  b3_finance_accounts: ['financeAccounts'], b3_finance_categories: ['financeCategories'], b3_finance_transactions: ['financeTransactions'],
+  b3_finance_goals: ['financeGoals'], b3_finance_fixed_costs: ['financeFixedCosts'], b3_finance_changelog: ['financeChangeLog'],
+  b3_finance_category_rules: ['financeCategoryRules'], b3_finance_networth_history: ['financeNetWorthHistory'],
+  b3_finance_budgets: ['financeBudgets'], b3_finance_investment_goal: ['financeInvestmentGoal'], b3_finance_layout: ['financeLayout'],
+  b3_preco_teto_projetivo: ['precoTetoProjetivo'], b3_preco_teto_projetivo_log: ['precoTetoProjetivoLog'],
+  b3_reminder_rules: ['reminderRules'], b3_reminder_settings: ['reminderSettings']
+};
+const CLOUD_DIRTY_KEY = 'b3_cloud_dirty';
+let cloudApplyingRemote = false; // true enquanto aplica dados que vieram da nuvem (nao conta como edicao feita aqui)
+const cloudLive = { state: 'off', error: '', lastAt: 0, lastChangeAt: 0, firstDone: false }; // firstDone: ja recebeu o 1o retrato da nuvem nesta sessao
+const cloudDirty = new Map();    // chave -> quantas edicoes locais ainda nao foram enviadas
+try { (JSON.parse(localStorage.getItem(CLOUD_DIRTY_KEY) || '[]') || []).forEach(k => cloudDirty.set(String(k), 1)); } catch (e) {}
+function persistCloudDirty() {
+  try { localStorage.setItem(CLOUD_DIRTY_KEY, JSON.stringify([...cloudDirty.keys()])); } catch (e) {}
+}
+function markCloudDirty(key) {
+  const had = cloudDirty.has(key);
+  cloudDirty.set(key, (cloudDirty.get(key) || 0) + 1);
+  if (!had) persistCloudDirty();
+}
+
+function scheduleAutoCloudSync(delay = AUTO_CLOUD_SYNC_DEBOUNCE_MS) {
   if (!AppState.cloudUser || !firebaseDbRef) return;
   clearTimeout(autoCloudSyncTimer);
-  autoCloudSyncTimer = setTimeout(flushScheduledCloudSync, AUTO_CLOUD_SYNC_DEBOUNCE_MS);
+  autoCloudSyncTimer = setTimeout(flushScheduledCloudSync, delay);
 }
 
 async function flushScheduledCloudSync() {
@@ -3918,6 +3946,8 @@ async function flushScheduledCloudSync() {
     console.warn('Auto-envio pra nuvem falhou:', e);
     AppState.autoSyncError = e.message;
     renderCloudSyncStatus();
+    // rede instavel: tenta de novo em 1 min (limite de tamanho/permissao nao melhora sozinho)
+    if (!e.cloudPermanent && cloudDirty.size) { autoCloudSyncTimer = setTimeout(flushScheduledCloudSync, 60000); }
   }
 }
 
@@ -3928,8 +3958,11 @@ document.addEventListener('visibilitychange', () => {
 (function installAutoCloudSyncHook() {
   const originalSetItem = localStorage.setItem.bind(localStorage);
   localStorage.setItem = function(key, value) {
+    const synced = AUTO_CLOUD_SYNC_KEYS.has(key);
+    let changed = true;
+    if (synced) { try { changed = localStorage.getItem(key) !== String(value); } catch (e) {} }
     originalSetItem(key, value);
-    if (AUTO_CLOUD_SYNC_KEYS.has(key)) scheduleAutoCloudSync();
+    if (synced && changed && !cloudApplyingRemote) { if (cloudLive.firstDone) markCloudDirty(key); scheduleAutoCloudSync(); }
   };
 })();
 
@@ -20943,11 +20976,11 @@ async function getBackgroundPushRules() {
       if (st.fired[full] || seen.has(full)) continue;
       seen.add(full);
       const title = (p.title || rule.name || 'Lembrete').trim();
-      rawTimed.push({ full, at: o.notifyAt.getTime(), x: 1, title: '⏰ ' + title, body: (p.message || '').trim() || `Marcado para ${NumFmt.date(reminderYMD(o.at))} às ${hhmm}.`, tab: 'lembretes', go: 'rem:' + rule.id });
+      rawTimed.push({ full, at: o.notifyAt.getTime(), x: 1, tag: `rem-${rule.id}-${reminderHash(`cus|${rule.id}|${reminderYMD(o.at)}T${hhmm}`)}`, title: '⏰ ' + title, body: (p.message || '').trim() || `Marcado para ${NumFmt.date(reminderYMD(o.at))} às ${hhmm}.`, tab: 'lembretes', go: 'rem:' + rule.id });
     }
   }
   rawTimed.sort((a, b) => a.at - b.at);
-  const timed = await Promise.all(rawTimed.slice(0, 300).map(async t => ({ id: await pushRuleId('t|' + t.full), at: t.at, title: t.title, body: t.body, tab: t.tab, go: t.go, ...(t.x ? { x: 1 } : {}) })));
+  const timed = await Promise.all(rawTimed.slice(0, 300).map(async t => ({ id: await pushRuleId('t|' + t.full), at: t.at, title: t.title, body: t.body, tab: t.tab, go: t.go, ...(t.x ? { x: 1 } : {}), ...(t.tag ? { tag: t.tag } : {}) })));
 
   const conds = [];
   const ctxNow = buildReminderContext(new Date(), {});
@@ -21025,6 +21058,7 @@ function reminderGoFor(ev, rule) {
 function refreshAccountPushSchedule(user) {
   if (!user || AppState.firebaseConfig?.projectId !== DEFAULT_FIREBASE_CONFIG.projectId) return;
   backgroundPushSync = backgroundPushSync.then(async () => {
+    if (cloudPending) return;
     if (firebaseAuthRef?.currentUser?.uid !== user.uid || !await getBackgroundPushUrl()) return;
     if (!backgroundPushDevice(user)) {
       const { enabled } = await backgroundPushRequest('POST', { action: 'status' }, user);
@@ -21367,8 +21401,8 @@ function reminderNormalizeRule(r) {
   return out;
 }
 
-function reminderSaveRules() { localStorage.setItem(REMINDER_RULES_KEY, JSON.stringify(AppState.reminderRules || [])); scheduleBackgroundPushRefresh(); }
-function reminderSaveSettings() { localStorage.setItem(REMINDER_SETTINGS_KEY, JSON.stringify(AppState.reminderSettings)); scheduleBackgroundPushRefresh(); }
+function reminderSaveRules() { localStorage.setItem(REMINDER_RULES_KEY, JSON.stringify(AppState.reminderRules || [])); scheduleAutoCloudSync(1500); scheduleBackgroundPushRefresh(); }
+function reminderSaveSettings() { localStorage.setItem(REMINDER_SETTINGS_KEY, JSON.stringify(AppState.reminderSettings)); scheduleAutoCloudSync(1500); scheduleBackgroundPushRefresh(); }
 let backgroundPushRefreshTimer = null;
 function scheduleBackgroundPushRefresh(delay = 4000) {
   clearTimeout(backgroundPushRefreshTimer);
@@ -23123,6 +23157,7 @@ function initFirebaseIfConfigured() {
     firebaseAuthRef.onAuthStateChanged(user => {
       if (user) { handleSignedInUser(user); return; }
       AppState.cloudUser = null;
+      stopCloudLiveSync(true);
       renderCloudSyncStatus();
       showAuthScreen('form');
     });
@@ -23144,7 +23179,7 @@ async function handleSignedInUser(user) {
   AppState.cloudUser = { uid: user.uid, email: user.email };
   hideAuthScreen();
   renderCloudSyncStatus();
-  checkAndAutoPullFromCloud();
+  startCloudLiveSync();
   const params = new URLSearchParams(location.search);
   openNotificationTarget(params.get('alert'), params.get('go') || '');
 }
@@ -23157,20 +23192,22 @@ async function switchLocalDataToUser(user) {
   clearTimeout(autoCloudSyncTimer);
   autoCloudSyncTimer = null;
   AppState.cloudUser = null;
+  stopCloudLiveSync(true);
+  cloudDirty.clear();
   if (localStorage.getItem(BACKGROUND_PUSH_DEVICE)) {
     const registration = await navigator.serviceWorker?.getRegistration().catch(() => null);
     const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
     await subscription?.unsubscribe().catch(() => {});
     localStorage.removeItem(BACKGROUND_PUSH_DEVICE);
   }
-  [...AUTO_CLOUD_SYNC_KEYS, 'b3_last_known_cloud_update', 'b3_triggered_fixedcost_alerts', 'b3_triggered_due_alerts',
+  [...AUTO_CLOUD_SYNC_KEYS, 'b3_last_known_cloud_update', CLOUD_DIRTY_KEY, 'b3_triggered_fixedcost_alerts', 'b3_triggered_due_alerts',
     'b3_triggered_unusual_spending_alerts', 'b3_reminder_state', 'b3_reminder_log'].forEach(k => localStorage.removeItem(k));
   localStorage.setItem(AUTH_UID_KEY, user.uid);
   try {
     const doc = await firebaseDbRef.collection('b3_sync').doc(user.uid).get();
     if (doc.exists) {
       const data = doc.data();
-      applyBackupPayload(data);
+      applyCloudPayload(data);
       recordLocalCloudSyncMarker(data.updatedAt && typeof data.updatedAt.toMillis === 'function' ? data.updatedAt.toMillis() : Date.now());
     }
   } catch (e) {
@@ -23444,9 +23481,180 @@ function applyBackupPayload(data) {
 
 // Marcador LOCAL (nao faz parte do backup/payload) do ultimo updatedAt da
 // nuvem que esse aparelho ja aplicou - usado so pra decidir se vale a pena
-// baixar de novo (checkAndAutoPullFromCloud), nunca sincronizado.
+// baixar de novo (handleCloudSnapshot), nunca sincronizado.
 function recordLocalCloudSyncMarker(epochMs) {
   localStorage.setItem('b3_last_known_cloud_update', String(epochMs));
+}
+
+// ---------- SINCRONIZACAO ENTRE APARELHOS ----------
+// O documento da nuvem (b3_sync/<uid>) e um so para a conta toda. Para PC e telefone convergirem:
+//  - cada gravacao leva o id do aparelho (deviceId);
+//  - antes de gravar, o aparelho confere se OUTRO gravou depois do que ele ja recebeu; se sim, mantem o que veio de la
+//    e sobrescreve apenas o que foi editado aqui (nunca apaga o trabalho do outro aparelho com dados velhos);
+//  - uma escuta em tempo real (onSnapshot) traz as mudancas dos outros aparelhos em segundos;
+//  - so lembretes mudaram: aplica na hora, sem recarregar; qualquer outra coisa: recarrega quando nao ha nada sendo digitado.
+let cloudLiveUnsub = null, cloudLiveRetry = null, cloudPending = null, cloudRetryTimer = null, cloudHiddenAt = 0;
+
+function cloudDeviceId() {
+  let id = localStorage.getItem('b3_device_id');
+  if (!id) {
+    id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    try { localStorage.setItem('b3_device_id', id); } catch (e) {}
+  }
+  return id;
+}
+function cloudUpdatedMs(data) {
+  return data && data.updatedAt && typeof data.updatedAt.toMillis === 'function' ? data.updatedAt.toMillis() : null;
+}
+function cloudMarker() { return parseInt(localStorage.getItem('b3_last_known_cloud_update') || '0', 10) || 0; }
+function cloudReload() { location.reload(); } // separado para poder ser trocado nos testes
+
+// Tamanho aproximado do documento no Firestore (limite: 1 MiB por documento)
+function cloudDocBytes(v) {
+  if (v === null || v === undefined) return 1;
+  const t = typeof v;
+  if (t === 'boolean') return 1;
+  if (t === 'number') return 8;
+  if (t === 'string') return new TextEncoder().encode(v).length + 1;
+  if (Array.isArray(v)) return v.reduce((sum, x) => sum + cloudDocBytes(x), 0);
+  if (t === 'object') {
+    if (typeof v.toMillis === 'function') return 8;
+    return Object.keys(v).reduce((sum, k) => sum + new TextEncoder().encode(k).length + 1 + cloudDocBytes(v[k]), 0);
+  }
+  return 0;
+}
+const CLOUD_DOC_LIMIT = 1048576;
+
+function cloudDirtyFields(dirtyMap) {
+  const fields = new Set();
+  dirtyMap.forEach((count, key) => (CLOUD_FIELDS[key] || []).forEach(f => fields.add(f)));
+  return fields;
+}
+
+// Documento da nuvem + o que foi editado neste aparelho (que vence)
+function mergeCloudPayload(cloud, local, dirtyMap) {
+  const out = { ...cloud };
+  delete out.updatedAt; delete out.pushMarket; delete out.deviceId;
+  cloudDirtyFields(dirtyMap).forEach(f => { if (local[f] === undefined) delete out[f]; else out[f] = local[f]; });
+  ['version', 'exportDate', 'aiMode', 'geminiModel'].forEach(f => { if (local[f] !== undefined) out[f] = local[f]; });
+  return out;
+}
+
+// Campos do documento da nuvem que diferem do que este aparelho tem (ignora os que foram editados aqui)
+function cloudChangedFields(data, skipFields) {
+  const local = buildBackupPayload();
+  const changed = [];
+  Object.values(CLOUD_FIELDS).forEach(fields => fields.forEach(f => {
+    if (skipFields && skipFields.has(f)) return;
+    if (data[f] === undefined) return;
+    if (JSON.stringify(local[f] === undefined ? null : local[f]) !== JSON.stringify(data[f] === null ? null : data[f])) changed.push(f);
+  }));
+  return changed;
+}
+
+// Aplica dados vindos da nuvem sem que isso conte como edicao local (nao agenda envio nem marca como pendente)
+function applyCloudPayload(data, skipFields) {
+  const copy = { ...data };
+  if (skipFields) skipFields.forEach(f => { delete copy[f]; });
+  cloudApplyingRemote = true;
+  try {
+    applyBackupPayload(copy);
+    try { syncAutomatedDividends(); } catch (e) {}
+  } finally {
+    cloudApplyingRemote = false;
+  }
+}
+
+function cloudUserBusy() {
+  const ae = document.activeElement;
+  if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return true;
+  return !!document.querySelector('.modal-overlay.active, dialog[open]');
+}
+
+function refreshRemindersAfterRemote() {
+  try { AppState._reminderOk = false; ensureReminderData(); reminderUpdateBadge(); } catch (e) {}
+  try { if (AppState.activeTab === 'lembretes' && typeof renderRemindersView === 'function') renderRemindersView(); } catch (e) {}
+  try { runReminderEngine(); } catch (e) {}
+  scheduleBackgroundPushRefresh(500);
+  showToast('Lembretes atualizados a partir de outro aparelho.', 'info');
+}
+
+// Recebe dados de outro aparelho: aplica o que mudou (menos o que foi editado aqui e ainda nao subiu)
+function processRemoteCloud(data, ms) {
+  const skip = cloudDirtyFields(cloudDirty);
+  const changed = cloudChangedFields(data, skip);
+  if (!changed.length) { if (ms) recordLocalCloudSyncMarker(ms); return 'same'; }
+  applyCloudPayload(data, skip);
+  if (ms) recordLocalCloudSyncMarker(ms);
+  cloudLive.lastChangeAt = Date.now();
+  if (changed.every(f => f === 'reminderRules' || f === 'reminderSettings')) {
+    refreshRemindersAfterRemote();
+    return 'reminders';
+  }
+  showToast('Dados atualizados a partir de outro aparelho. Recarregando…', 'info');
+  setTimeout(cloudReload, 900);
+  return 'reload';
+}
+
+function tryApplyCloudPending() {
+  if (!cloudPending) return;
+  clearTimeout(cloudRetryTimer);
+  if (cloudUserBusy()) { cloudRetryTimer = setTimeout(tryApplyCloudPending, 5000); return; }
+  const { data, ms } = cloudPending;
+  cloudPending = null;
+  try { processRemoteCloud(data, ms); } catch (e) { console.warn('Aplicar dados da nuvem falhou:', e); }
+  if (cloudDirty.size) scheduleAutoCloudSync();
+}
+
+function handleCloudSnapshot(snap) {
+  cloudLive.state = 'on'; cloudLive.error = ''; cloudLive.lastAt = Date.now();
+  if (snap.metadata && snap.metadata.hasPendingWrites) return;
+  const first = !cloudLive.firstDone;
+  cloudLive.firstDone = true; // a partir daqui, mudancas locais contam como edicao do usuario
+  try {
+    const data = snap.exists ? snap.data() : null;
+    const ms = cloudUpdatedMs(data);
+    if (ms == null) return;
+    try { AppState.cloudDocBytes = cloudDocBytes(data); } catch (e) {}
+    const known = cloudMarker();
+    if (data.deviceId === cloudDeviceId()) {            // eco da propria gravacao: nada a baixar
+      if (ms > known) recordLocalCloudSyncMarker(ms);
+    } else if (ms > known) {
+      cloudPending = { data, ms };
+      tryApplyCloudPending();
+    }
+  } finally {
+    if (first && cloudDirty.size) scheduleAutoCloudSync();   // edicoes que ficaram pendentes: sobem agora
+    renderCloudSyncStatus();
+  }
+}
+
+function startCloudLiveSync() {
+  stopCloudLiveSync();
+  if (!firebaseDbRef || !AppState.cloudUser) return;
+  const uid = AppState.cloudUser.uid;
+  cloudLive.state = 'connecting';
+  try {
+    cloudLiveUnsub = firebaseDbRef.collection('b3_sync').doc(uid).onSnapshot(
+      snap => { if (AppState.cloudUser && AppState.cloudUser.uid === uid) handleCloudSnapshot(snap); },
+      err => {
+        cloudLive.state = 'error'; cloudLive.error = (err && err.message) || String(err);
+        console.warn('Sincronizacao em tempo real:', err);
+        renderCloudSyncStatus();
+        clearTimeout(cloudLiveRetry);
+        cloudLiveRetry = setTimeout(startCloudLiveSync, 30000);
+      });
+  } catch (e) {
+    cloudLive.state = 'error'; cloudLive.error = e.message;
+  }
+}
+
+function stopCloudLiveSync(reset) {
+  clearTimeout(cloudLiveRetry); clearTimeout(cloudRetryTimer);
+  if (reset) cloudLive.firstDone = false;
+  if (cloudLiveUnsub) { try { cloudLiveUnsub(); } catch (e) {} cloudLiveUnsub = null; }
+  cloudPending = null;
+  cloudLive.state = 'off';
 }
 
 // Nucleo compartilhado pelo envio manual (pushToCloud, com toasts) e pelo
@@ -23454,64 +23662,97 @@ function recordLocalCloudSyncMarker(epochMs) {
 // status na tela via renderCloudSyncStatus).
 async function writeCloudBackup() {
   const uid = AppState.cloudUser.uid;
-  const payload = buildBackupPayload();
-  payload.pushMarket = pushMarketSnapshot();
-  payload.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
-  await firebaseDbRef.collection('b3_sync').doc(uid).set(payload);
-  // FieldValue.serverTimestamp() so resolve no servidor - Date.now() local e
-  // uma aproximacao boa o bastante pra decidir "esse aparelho ja tem o que
-  // acabou de mandar", mesmo com uma pequena diferenca de relogio.
-  recordLocalCloudSyncMarker(Date.now());
+  const ref = firebaseDbRef.collection('b3_sync').doc(uid);
+  const myId = cloudDeviceId();
+  const sending = new Map(cloudDirty);
+  let merged = null, bytes = 0;
+  try {
+    await firebaseDbRef.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      const cloud = snap.exists ? snap.data() : null;
+      const cloudMs = cloudUpdatedMs(cloud);
+      let payload = buildBackupPayload();
+      merged = null;
+      if (cloud && cloud.deviceId !== myId && cloudMs != null && cloudMs > cloudMarker()) {
+        payload = mergeCloudPayload(cloud, payload, sending);
+        merged = { ...payload };
+      }
+      payload.pushMarket = pushMarketSnapshot();
+      payload.deviceId = myId;
+      payload.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+      bytes = cloudDocBytes(payload);
+      tx.set(ref, payload);
+    });
+  } catch (e) {
+    if (/exceeds the maximum|too large|maximum size|invalid-argument/i.test(String(e && (e.message || e.code)))) {
+      const err = new Error('O backup passou do limite de 1 MB por documento da nuvem. Avise para ativar a compactação.');
+      err.cloudPermanent = true;
+      throw err;
+    }
+    if (e && e.code === 'permission-denied') e.cloudPermanent = true;
+    throw e;
+  }
+  // enviado: sai da fila o que foi enviado e nao mudou de novo durante o envio
+  sending.forEach((count, key) => { if (cloudDirty.get(key) === count) cloudDirty.delete(key); });
+  persistCloudDirty();
+  AppState.cloudDocBytes = bytes;
   AppState.lastAutoSyncAt = new Date();
   AppState.autoSyncError = null;
+  if (merged) { try { processRemoteCloud(merged, null); } catch (e) { console.warn('Juntar dados da nuvem falhou:', e); } }
   renderCloudSyncStatus();
+  if (bytes > CLOUD_DOC_LIMIT * 0.85) {
+    const today = getLocalTodayStr();
+    if (localStorage.getItem('b3_cloud_big_warn') !== today) {
+      localStorage.setItem('b3_cloud_big_warn', today);
+      showToast(`⚠️ O backup na nuvem está com ${Math.round(bytes / 1024)} KB de 1.024 KB (limite do Firestore). Ao chegar no limite a sincronização para.`, 'warn');
+    }
+  }
   const user = firebaseAuthRef?.currentUser;
   if (user?.uid === uid) refreshAccountPushSchedule(user);
 }
 
-// Roda 1x quando o login resolve (nao fica checando o tempo todo) - o
-// usuario so usa 1 aparelho de cada vez, entao o que importa e "abri o app
-// aqui, tem algo mais novo na nuvem do que esse aparelho ja tem?". Sem
-// confirm() nem pergunta: baixa e recarrega direto se a nuvem for mais
-// nova, porque o risco de sobrescrever edicao concorrente e baixo nesse
-// padrao de uso (sem concorrencia real entre aparelhos).
-async function checkAndAutoPullFromCloud() {
-  if (!firebaseDbRef || !AppState.cloudUser) return;
-  try {
-    const doc = await firebaseDbRef.collection('b3_sync').doc(AppState.cloudUser.uid).get();
-    if (!doc.exists) return;
-    const data = doc.data();
-    const cloudUpdatedAtMs = data.updatedAt && typeof data.updatedAt.toMillis === 'function' ? data.updatedAt.toMillis() : null;
-    if (cloudUpdatedAtMs == null) return;
-    const localKnownMs = parseInt(localStorage.getItem('b3_last_known_cloud_update') || '0', 10);
-    if (cloudUpdatedAtMs <= localKnownMs) return;
-    applyBackupPayload(data);
-    recordLocalCloudSyncMarker(cloudUpdatedAtMs);
-    syncAutomatedDividends();
-    showToast('Dados atualizados automaticamente da nuvem.', 'info');
-    setTimeout(() => location.reload(), 800);
-  } catch (e) {
-    console.warn('Auto-baixar da nuvem falhou:', e);
-  }
-}
-
-// App aberto/em segundo plano no telefone: ao voltar para a tela (ou a cada 3 min com ela visivel),
-// busca o que foi criado em outro aparelho (ex.: lembrete criado no PC) e confere os lembretes na hora.
-let lastCloudCheckAt = 0;
-function refreshOnReturn() {
+// Voltou para o app (ou o celular acordou): confere lembretes na hora, reabre a escuta e procura versao nova do app.
+function onAppResumed() {
   if (document.visibilityState !== 'visible') return;
   try { checkAlerts().catch(() => {}); } catch (e) {}
-  const nowMs = Date.now();
-  if (nowMs - lastCloudCheckAt < 30000) return;
-  lastCloudCheckAt = nowMs;
-  const ae = document.activeElement;
-  if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return; // nao recarregar com o usuario digitando
-  checkAndAutoPullFromCloud();
+  tryApplyCloudPending();
+  if (cloudHiddenAt && Date.now() - cloudHiddenAt > 60000) startCloudLiveSync();
+  cloudHiddenAt = 0;
+  checkAppUpdate();
 }
-document.addEventListener('visibilitychange', refreshOnReturn);
-window.addEventListener('focus', refreshOnReturn);
-window.addEventListener('pageshow', refreshOnReturn);
-setInterval(() => { if (document.visibilityState === 'visible') refreshOnReturn(); }, 3 * 60 * 1000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { cloudHiddenAt = Date.now(); return; }
+  onAppResumed();
+});
+window.addEventListener('focus', () => { try { checkAlerts().catch(() => {}); } catch (e) {} tryApplyCloudPending(); });
+window.addEventListener('pageshow', onAppResumed);
+window.addEventListener('online', () => {
+  if (cloudDirty.size) scheduleAutoCloudSync(2000);
+  if (cloudLive.state !== 'on') startCloudLiveSync();
+});
+
+// Versao nova do app (deploy): compara o Last-Modified do servidor com o da pagina aberta; recarrega quando livre.
+let appUpdateCheckedAt = 0;
+async function checkAppUpdate(force) {
+  const nowMs = Date.now();
+  if (!force && nowMs - appUpdateCheckedAt < 5 * 60000) return false;
+  appUpdateCheckedAt = nowMs;
+  try {
+    const res = await fetch(location.pathname || '/', { method: 'HEAD', cache: 'no-store' });
+    const server = Date.parse(res.headers.get('last-modified') || '');
+    const mine = Date.parse(document.lastModified || '');
+    if (!Number.isFinite(server) || !Number.isFinite(mine) || server <= mine + 2000) return false;
+    if (cloudUserBusy()) return true;                 // tenta de novo no proximo retorno
+    const last = Number(sessionStorage.getItem('b3_auto_reload_at') || 0);
+    if (nowMs - last < 10 * 60000) return true;       // evita laco de recarregamento
+    sessionStorage.setItem('b3_auto_reload_at', String(nowMs));
+    showToast('Nova versão do app — atualizando…', 'info');
+    setTimeout(cloudReload, 900);
+    return true;
+  } catch (e) { return false; }
+}
+setInterval(() => { if (document.visibilityState === 'visible') checkAppUpdate(); }, 10 * 60 * 1000);
+setTimeout(() => { checkAppUpdate(); }, 8000);
 
 async function pushToCloud() {
   if (!firebaseDbRef || !AppState.cloudUser) {
@@ -23541,7 +23782,8 @@ async function pullFromCloud() {
       return;
     }
     const data = doc.data();
-    applyBackupPayload(data);
+    applyCloudPayload(data);
+    cloudDirty.clear(); persistCloudDirty();
     const cloudUpdatedAtMs = data.updatedAt && typeof data.updatedAt.toMillis === 'function' ? data.updatedAt.toMillis() : Date.now();
     recordLocalCloudSyncMarker(cloudUpdatedAtMs);
     syncAutomatedDividends();
@@ -23571,7 +23813,17 @@ function renderCloudSyncStatus() {
         : `<div style="font-size:11px; color:var(--text-muted); margin-top:4px;">Envio automático ativo - qualquer alteração sobe sozinha em alguns segundos.</div>`;
     const currentUser = firebaseAuthRef && firebaseAuthRef.currentUser;
     const hasPassword = !!(currentUser && currentUser.providerData.some(p => p.providerId === 'password'));
-    statusEl.innerHTML = `<span class="status-pill good">Conectado como ${AppState.cloudUser.email}</span>${syncNote}`;
+    const hhmm = ms => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const liveNote = cloudLive.state === 'on'
+      ? `<div style="font-size:11px; color:var(--text-muted); margin-top:4px;">🔄 Entre aparelhos: em tempo real${cloudLive.lastChangeAt ? ` · última alteração recebida às ${hhmm(cloudLive.lastChangeAt)}` : ''}</div>`
+      : cloudLive.state === 'error'
+        ? `<div style="font-size:11px; color:var(--red); margin-top:4px;">⚠️ Sincronização em tempo real indisponível: ${importEsc(cloudLive.error)}</div>`
+        : '';
+    const bytes = Number(AppState.cloudDocBytes) || 0;
+    const sizeNote = bytes
+      ? `<div style="font-size:11px; margin-top:4px; color:${bytes > CLOUD_DOC_LIMIT * 0.85 ? 'var(--red)' : 'var(--text-muted)'};">Backup na nuvem: ${Math.round(bytes / 1024)} KB de 1.024 KB (${Math.round(bytes / CLOUD_DOC_LIMIT * 100)}%)</div>`
+      : '';
+    statusEl.innerHTML = `<span class="status-pill good">Conectado como ${AppState.cloudUser.email}</span>${syncNote}${liveNote}${sizeNote}`;
     actionsEl.innerHTML = `
       <button class="btn btn-primary btn-sm" onclick="pushToCloud()">☁️⬆️ Enviar agora</button>
       <button class="btn btn-secondary btn-sm" onclick="pullFromCloud()">☁️⬇️ Forçar baixar agora</button>
