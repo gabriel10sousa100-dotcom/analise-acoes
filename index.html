@@ -23478,6 +23478,24 @@ async function checkAndAutoPullFromCloud() {
   }
 }
 
+// App aberto/em segundo plano no telefone: ao voltar para a tela (ou a cada 3 min com ela visivel),
+// busca o que foi criado em outro aparelho (ex.: lembrete criado no PC) e confere os lembretes na hora.
+let lastCloudCheckAt = 0;
+function refreshOnReturn() {
+  if (document.visibilityState !== 'visible') return;
+  try { checkAlerts().catch(() => {}); } catch (e) {}
+  const nowMs = Date.now();
+  if (nowMs - lastCloudCheckAt < 30000) return;
+  lastCloudCheckAt = nowMs;
+  const ae = document.activeElement;
+  if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return; // nao recarregar com o usuario digitando
+  checkAndAutoPullFromCloud();
+}
+document.addEventListener('visibilitychange', refreshOnReturn);
+window.addEventListener('focus', refreshOnReturn);
+window.addEventListener('pageshow', refreshOnReturn);
+setInterval(() => { if (document.visibilityState === 'visible') refreshOnReturn(); }, 3 * 60 * 1000);
+
 async function pushToCloud() {
   if (!firebaseDbRef || !AppState.cloudUser) {
     showToast('Entre na sua conta primeiro.', 'error');
@@ -23876,7 +23894,7 @@ async function initApp() {
 
   // Reconnect to previously configured cloud sync (if any) and re-check alerts periodically
   try { initFirebaseIfConfigured(); } catch (e) {}
-  setInterval(() => { checkAlerts().catch(() => {}); }, 5 * 60 * 1000);
+  setInterval(() => { checkAlerts().catch(() => {}); }, 60 * 1000);
 
   // Atualizacao diaria de CDI/Ibovespa/Selic/P-L dos favoritos (nao-bloqueante)
   try { checkAndRunDailyRefresh().catch(err => console.warn('Daily refresh:', err)); } catch (e) {}
