@@ -20905,7 +20905,7 @@ async function getBackgroundPushRules() {
   const nowMs = Date.now();
   if (!settings.enabled) return { timed: [], conds: [] };
   const active = (AppState.reminderRules || []).filter(r => r.enabled && !(r.snoozeUntil && Date.parse(r.snoozeUntil) > nowMs));
-  const timedRules = active.filter(r => ['finance_due', 'dividend', 'custom', 'digest'].includes(r.type));
+  const timedRules = active.filter(r => ['finance_due', 'dividend', 'digest'].includes(r.type));
   const rawTimed = [];
   const seen = new Set();
   const base = new Date();
@@ -20930,7 +20930,24 @@ async function getBackgroundPushRules() {
       }
     }
   }
-  const timed = await Promise.all(rawTimed.slice(0, 300).map(async t => ({ id: await pushRuleId('t|' + t.full), at: t.at, title: t.title, body: t.body, tab: t.tab, go: t.go })));
+  // Lembretes por data e hora: o aviso sai no minuto marcado (x = ignora a janela de 8h-21h, pois voce escolheu a hora)
+  const endExact = new Date(nowMs + 8 * 86400000);
+  for (const rule of active.filter(r => r.type === 'custom')) {
+    const p = rule.params || {};
+    for (const o of reminderCustomOccurrences(rule, new Date(nowMs), endExact)) {
+      if (o.notifyAt.getTime() <= nowMs) continue;
+      if (rule.snoozeUntil && Date.parse(rule.snoozeUntil) > o.notifyAt.getTime()) continue;
+      if (reminderInQuiet(settings, buildReminderContext(o.notifyAt, { marketOpen: false })) && rule.priority !== 'high') continue;
+      const hhmm = `${reminderPad(o.at.getHours())}:${reminderPad(o.at.getMinutes())}`;
+      const full = `${rule.id}|cus|${rule.id}|${reminderYMD(o.at)}T${hhmm}|occ`;
+      if (st.fired[full] || seen.has(full)) continue;
+      seen.add(full);
+      const title = (p.title || rule.name || 'Lembrete').trim();
+      rawTimed.push({ full, at: o.notifyAt.getTime(), x: 1, title: '⏰ ' + title, body: (p.message || '').trim() || `Marcado para ${NumFmt.date(reminderYMD(o.at))} às ${hhmm}.`, tab: 'lembretes', go: 'rem:' + rule.id });
+    }
+  }
+  rawTimed.sort((a, b) => a.at - b.at);
+  const timed = await Promise.all(rawTimed.slice(0, 300).map(async t => ({ id: await pushRuleId('t|' + t.full), at: t.at, title: t.title, body: t.body, tab: t.tab, go: t.go, ...(t.x ? { x: 1 } : {}) })));
 
   const conds = [];
   const ctxNow = buildReminderContext(new Date(), {});

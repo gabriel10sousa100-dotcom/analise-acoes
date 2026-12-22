@@ -131,7 +131,7 @@ export function cleanRules(raw) {
   const timed = [];
   for (const item of Array.isArray(raw.timed) ? raw.timed.slice(0, 300) : []) {
     if (!ID22.test(item?.id || '') || !Number.isFinite(item.at) || !clip(item.title, 1)) continue;
-    timed.push({ id: item.id, at: Math.round(item.at), title: clip(item.title, 120), body: clip(item.body, 240), tab: TABS.has(item.tab) ? item.tab : 'lembretes', go: goOf(item.go) });
+    timed.push({ id: item.id, at: Math.round(item.at), title: clip(item.title, 120), body: clip(item.body, 240), tab: TABS.has(item.tab) ? item.tab : 'lembretes', go: goOf(item.go), ...(item.x === 1 ? { x: 1 } : {}) });
   }
   const conds = [];
   for (const c of Array.isArray(raw.conds) ? raw.conds.slice(0, 150) : []) {
@@ -151,7 +151,7 @@ export function isMarketOpen(now) {
 
 export function dueTimed(timed, seen, nowMs) {
   return (timed || []).filter(t => t.at <= nowMs && nowMs - t.at <= 18 * 3600000 && !seen.has('t/' + t.id))
-    .map(t => ({ key: 't/' + t.id, title: t.title, body: t.body, tab: t.tab, go: t.go || '' }));
+    .map(t => ({ key: 't/' + t.id, title: t.title, body: t.body, tab: t.tab, go: t.go || '', x: t.x === 1 }));
 }
 
 const brl = n => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -340,13 +340,15 @@ export function createWorker({ authenticate = firebaseUid, send = fetch } = {}) 
         const claim = await db.prepare('UPDATE push_devices SET next_check = ? WHERE id = ? AND uid = ? AND next_check <= ?')
           .bind(retryAt, id, uid, timestamp).run();
         if (!claim.meta.changes) continue;
-        if (!inSendWindow(now)) continue;
+        const daytime = inSendWindow(now);
         try {
           const seen = JSON.parse(device.sent);
           const seenSet = new Set(seen);
           const rules = device.rules ? JSON.parse(device.rules) : { timed: [], conds: [] };
-          const items = [...dueReminders(JSON.parse(device.reminders), seen, device.days, now), ...dueTimed(rules.timed, seenSet, timestamp)];
-          if (market && rules.conds?.length) {
+          // fora do horario (21h-8h) so saem os lembretes com hora marcada pelo usuario (x); o resto espera
+          let items = [...dueReminders(JSON.parse(device.reminders), seen, device.days, now), ...dueTimed(rules.timed, seenSet, timestamp)];
+          if (!daytime) items = items.filter(item => item.x);
+          if (daytime && market && rules.conds?.length) {
             const missing = rules.conds.map(c => c.sym).filter(sym => !quoteStore.has(sym));
             for (const [sym, quote] of await fetchQuotes(missing, send)) quoteStore.set(sym, quote);
             items.push(...triggeredConds(rules.conds, quoteStore, seenSet, today));
