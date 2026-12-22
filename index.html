@@ -16879,16 +16879,16 @@ function runSmartRebalance() {
 
   if (eligible.length === 0) eligible = scoredList;
 
-  // Show all eligible options
-  const topCandidates = eligible;
+  // So entram ativos que cabem no valor (pelo menos 1 unidade)
+  const topCandidates = eligible.filter(c => c.price > 0 && c.price <= budget);
 
   if (topCandidates.length === 0) {
     resultBox.style.display = 'block';
     resultBox.innerHTML = `
       <div class="state-box" style="padding: 20px;">
         <div class="state-icon">⚖️</div>
-        <div class="state-title">Nenhum ativo elegível encontrado</div>
-        <div class="state-desc">Os ativos analisados não atenderam aos critérios da estratégia selecionada.</div>
+        <div class="state-title">Nenhum ativo cabe nesse valor</div>
+        <div class="state-desc">Nenhum ativo da estratégia selecionada custa ${NumFmt.money(budget)} ou menos. Aumente o valor a aportar ou escolha outro universo.</div>
       </div>
     `;
     return;
@@ -16954,7 +16954,7 @@ function runSmartRebalance() {
   const totalAllocated = budget - remainingBudget;
 
   const rowsHtml = suggestions.map(s => {
-    const unitLabel = s.isFii ? (s.shares === 1 ? 'cota' : 'cotas') : (s.shares === 1 ? 'ação' : 'ações');
+    const unitLabel = (s.isFii || isETF(s.symbol)) ? (s.shares === 1 ? 'cota' : 'cotas') : (s.shares === 1 ? 'ação' : 'ações');
     const isAllocated = s.shares > 0;
     const qtyHtml = isAllocated
       ? `<strong style="font-weight:800; font-size:14px; color:var(--green);">${s.shares} ${unitLabel}</strong>`
@@ -16980,9 +16980,9 @@ function runSmartRebalance() {
             <div>
               <div style="display:flex; align-items:center; gap:6px;">
                 <strong style="color:var(--accent); font-family:'JetBrains Mono', monospace; font-size:13.5px;">${s.symbol}</strong>
-                ${s.isFii ? '<span class="badge badge-flat" style="color:#6d4a8f; font-size:10px;">🏢 FII</span>' : '<span class="badge badge-flat" style="color:var(--accent); font-size:10px;">📈 AÇÃO</span>'}
+                ${s.isFii ? '<span class="badge badge-flat" style="color:#6d4a8f; font-size:10px;">🏢 FII</span>' : isETF(s.symbol) ? '<span class="badge badge-flat" style="color:var(--yellow); font-size:10px;">📊 ETF</span>' : '<span class="badge badge-flat" style="color:var(--accent); font-size:10px;">📈 AÇÃO</span>'}
               </div>
-              <span style="font-size:11.5px; color:var(--text-sub); display:block;">${s.name} • ${s.sector}</span>
+              <span style="font-size:11.5px; color:var(--text-sub); display:block;" title="${importEsc(s.name)}">${importEsc(s.name.length > 34 ? s.name.slice(0, 34).trim() + '…' : s.name)} • ${importEsc(s.sector)}</span>
             </div>
           </div>
         </td>
@@ -17011,11 +17011,7 @@ function runSmartRebalance() {
           <strong style="color: var(--text); font-size: 13px;">✅ Sugestão de Alocação Calculada (${strategyLabel})</strong>
           <span class="badge badge-flat" style="font-size:11px;">${suggestions.length} ${suggestions.length === 1 ? 'ativo encontrado' : 'ativos recomendados'}</span>
         </div>
-        <span style="font-size: 11.5px; color: var(--text-sub); display: block; margin-top:2px;">Exibindo todas as oportunidades elegíveis ordenadas pela maior margem de segurança e valuation</span>
-      </div>
-      <div style="display: flex; gap: 14px; align-items: center;">
-        <div style="font-size: 12px;">Total Alocado: <strong style="color: var(--green); font-family: 'JetBrains Mono', monospace; font-size: 14px;">${NumFmt.money(totalAllocated)}</strong></div>
-        <div style="font-size: 12px; color: var(--text-sub);">Troco / Sobra: <strong style="color: var(--yellow); font-family: 'JetBrains Mono', monospace;">${NumFmt.money(remainingBudget)}</strong></div>
+        <span style="font-size: 11.5px; color: var(--text-sub); display: block; margin-top:2px;">Só os ativos que cabem no valor, ordenados pela maior margem de segurança e valuation</span>
       </div>
     </div>
     <div class="table-responsive">
