@@ -20942,10 +20942,12 @@ async function getBackgroundPushRules() {
   const rawTimed = [];
   const seen = new Set();
   const base = new Date();
+  // O que acabou de vencer segue na agenda: se o aparelho reenviar a agenda entre a hora marcada e o proximo envio do servidor, o aviso nao se perde (o servidor nao repete o que ja mandou).
+  const catchMs = Math.min(18 * 3600000, Math.max(10, (Number(settings.catchUpHours) || 0) * 60) * 60000);
   for (let day = 0; day < 8; day++) {
     for (let hour = 8; hour <= 20; hour++) {
       const at = new Date(base.getFullYear(), base.getMonth(), base.getDate() + day, hour, 0, 0);
-      if (at.getTime() <= nowMs) continue;
+      if (at.getTime() <= nowMs - 2 * 3600000) continue;
       const ctx = buildReminderContext(at, { marketOpen: false });
       const quiet = reminderInQuiet(settings, ctx);
       for (const rule of timedRules) {
@@ -20967,8 +20969,7 @@ async function getBackgroundPushRules() {
   const endExact = new Date(nowMs + 8 * 86400000);
   for (const rule of active.filter(r => r.type === 'custom')) {
     const p = rule.params || {};
-    for (const o of reminderCustomOccurrences(rule, new Date(nowMs), endExact)) {
-      if (o.notifyAt.getTime() <= nowMs) continue;
+    for (const o of reminderCustomOccurrences(rule, new Date(nowMs - catchMs), endExact)) {
       if (rule.snoozeUntil && Date.parse(rule.snoozeUntil) > o.notifyAt.getTime()) continue;
       if (reminderInQuiet(settings, buildReminderContext(o.notifyAt, { marketOpen: false })) && rule.priority !== 'high') continue;
       const hhmm = `${reminderPad(o.at.getHours())}:${reminderPad(o.at.getMinutes())}`;
