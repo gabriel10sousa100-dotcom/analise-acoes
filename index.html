@@ -515,6 +515,25 @@
       color: var(--text);
     }
     .finance-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+    /* Lancamento rapido: modelo de escrita, exemplos clicaveis e janela de ajuda */
+    .quick-model { font-size: 12px; color: var(--text-muted); margin: 4px 0 10px; line-height: 1.7; }
+    .quick-ex { font: inherit; font-size: 11.5px; padding: 1px 8px; border-radius: 100px; border: 1px solid var(--border); background: rgba(0, 0, 0, 0.035); color: var(--accent); cursor: pointer; text-align: left; }
+    .quick-ex:hover { border-color: var(--accent); background: var(--accent-glow); }
+    .quick-help { font-size: 12.5px; line-height: 1.55; color: var(--text); }
+    .quick-help-sec { margin-bottom: 14px; }
+    .quick-help-sec h3 { font-size: 13px; font-weight: 700; margin: 0 0 6px; }
+    .quick-help-sec p { margin: 0 0 6px; }
+    .quick-help-sec ul, .quick-help-sec ol { margin: 0; padding-left: 20px; display: grid; gap: 5px; }
+    .quick-help-sec ul.quick-examples { list-style: none; padding-left: 0; }
+    .quick-help kbd { font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; background: rgba(0, 0, 0, 0.04); }
+    .quick-help code { font-family: 'JetBrains Mono', monospace; font-size: 11px; background: rgba(0, 0, 0, 0.05); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+    .quick-note { color: var(--text-sub); font-size: 11.5px; }
+    .quick-order { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+    .quick-order span { font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 100px; background: var(--accent-glow); border: 1px solid rgba(15, 107, 76, 0.25); color: var(--accent); }
+    .quick-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 8px; }
+    .quick-table th, .quick-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .quick-table th { font-size: 10.5px; text-transform: uppercase; color: var(--text-sub); }
+    .quick-chip { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 100px; border: 1px solid var(--border); margin: 1px 2px; }
     .portfolio-groups { margin-bottom: 20px; }
     .portfolio-group-list { display: grid; gap: 8px; }
     .portfolio-group-card { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-md); }
@@ -1379,10 +1398,15 @@
         <!-- LANCAMENTO RAPIDO -->
         <div class="card" style="margin-bottom: 20px;" data-fin-block="quick-entry" data-fin-title="Lançamento rápido" data-fin-default="full">
           <div class="card-title">⚡ Lançamento rápido</div>
-          <p style="font-size: 11.5px; color: var(--text-muted); margin: 4px 0 8px;">Escreva (ou fale, usando o microfone do teclado): "gastei 10,99 no mc donald's na nubank", "recebi 500 do João ontem". O app entende e pede para você confirmar. Obrigatórios: receita ou despesa, valor, data, conta e categoria.</p>
+          <p class="quick-model">Escreva (ou fale, usando o microfone do teclado) nesta ordem: <strong>o que aconteceu</strong> · <strong>valor</strong> · <strong>descrição</strong> · <strong>conta</strong> · <em>quando</em> · <em>parcelas</em>.
+            Ex.: <button type="button" class="quick-ex" onclick="useQuickExample(this.textContent)">gastei 45,90 mercado nubank hoje</button>
+            <button type="button" class="quick-ex" onclick="useQuickExample(this.textContent)">comprei 1200 geladeira cartão inter 6x</button>
+            <button type="button" class="quick-ex" onclick="useQuickExample(this.textContent)">recebi 3000 salário itaú</button>.
+            O app entende e pede para você confirmar.</p>
           <form style="display:flex; gap:8px; flex-wrap:wrap;" onsubmit="event.preventDefault(); handleQuickEntryParse();">
-            <input type="text" class="input-field" id="finance-quick-input" placeholder="gastei 10,99 no mc donald's" autocomplete="off" style="flex:1 1 260px;">
+            <input type="text" class="input-field" id="finance-quick-input" placeholder="gastei 45,90 mercado nubank hoje" autocomplete="off" enterkeyhint="go" style="flex:1 1 260px;">
             <button type="submit" class="btn btn-success btn-sm">Interpretar</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openQuickEntryHelp()" title="Tudo sobre o Lançamento rápido" aria-label="Como usar o Lançamento rápido">❓ Como usar</button>
           </form>
           <div id="finance-quick-confirm" style="display:none;"></div>
         </div>
@@ -2917,6 +2941,16 @@
     </form>
   </div>
 </div>
+
+<dialog class="modal-box modal-lg finance-dialog" id="quick-entry-help-dialog" aria-labelledby="quick-entry-help-title"
+        onkeydown="if (event.key === 'Escape') event.stopPropagation()">
+  <div class="modal-header">
+    <h2 class="modal-title" id="quick-entry-help-title">⚡ Tudo sobre o Lançamento rápido</h2>
+    <button type="button" class="modal-close" aria-label="Fechar ajuda" onclick="this.closest('dialog').close()">✕</button>
+  </div>
+  <div id="quick-entry-help-body" class="quick-help"></div>
+  <div style="display:flex; justify-content:flex-end; margin-top:14px;"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Fechar</button></div>
+</dialog>
 
 <dialog class="modal-box modal-md finance-dialog" id="portfolio-group-dialog" aria-labelledby="portfolio-group-dialog-title"
         onkeydown="if (event.key === 'Escape') event.stopPropagation()">
@@ -11158,17 +11192,21 @@ function parseQuickEntry(text) {
   const type = (isReceivable || incomeRe.test(n)) ? 'income' : (expenseRe.test(n) ? 'expense' : '');
   if (isReceivable) cut(receivableRe);
 
-  // parcelas e mes inicial (so para receitas / a receber)
+  // parcelas (despesa, receita e a receber) e mes inicial (so para receitas / a receber)
   let installments = 1, perInstallment = null, startDate = '', explicitDia = null;
+  const maxParcelas = type === 'expense' ? 48 : 60;
+  const per = cut(/\b(?:em\s+|por\s+|durante\s+)?(\d{1,2})\s*(?:x|vezes|parcelas?)\s*de\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)(?:\s*(?:reais|real))?/);
+  if (per && Number(per[1]) >= 2 && Number(per[1]) <= maxParcelas) {
+    installments = Number(per[1]);
+    perInstallment = parseFloat(per[2].replace(',', '.'));
+  } else {
+    // despesa: so "x / vezes / parcelas" ("meses" pode ser outra coisa, ex.: "paguei 300 de 3 meses de aluguel")
+    const cnt = cut(type === 'expense'
+      ? /\b(?:em\s+|por\s+|durante\s+)?(\d{1,2})\s*(?:x|vezes|parcelas?)\b/
+      : /\b(?:em\s+|por\s+|durante\s+)?(\d{1,2})\s*(?:x|vezes|parcelas?|meses)\b/);
+    if (cnt && Number(cnt[1]) >= 2 && Number(cnt[1]) <= maxParcelas) installments = Number(cnt[1]);
+  }
   if (type !== 'expense') {
-    const per = cut(/\b(\d{1,2})\s*(?:x|vezes|parcelas?)\s*de\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)(?:\s*(?:reais|real))?/);
-    if (per && Number(per[1]) >= 2 && Number(per[1]) <= 60) {
-      installments = Number(per[1]);
-      perInstallment = parseFloat(per[2].replace(',', '.'));
-    } else {
-      const cnt = cut(/\b(?:em\s+|por\s+|durante\s+)?(\d{1,2})\s*(?:x|vezes|parcelas?|meses)\b/);
-      if (cnt && Number(cnt[1]) >= 2 && Number(cnt[1]) <= 60) installments = Number(cnt[1]);
-    }
     const diaM = cut(/\bdia\s+(\d{1,2})\b/);
     if (diaM) explicitDia = Math.min(31, Math.max(1, Number(diaM[1])));
     const MONTHS = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -11188,6 +11226,13 @@ function parseQuickEntry(text) {
   let amount;
   if (perInstallment > 0) {
     amount = Math.round(perInstallment * installments * 100) / 100;
+    // "comprei 600 tenis 3x de 200": o 600 repetido (= total) nao e descricao
+    const dup = rest.match(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?:\s*(?:reais|real|conto|contos))?/i);
+    if (dup) {
+      let ns = dup[1];
+      ns = ns.includes(',') ? ns.replace(/\./g, '').replace(',', '.') : (/^\d{1,3}(\.\d{3})+$/.test(ns) ? ns.replace(/\./g, '') : ns);
+      if (Math.abs(parseFloat(ns) - amount) < 0.01) rest = rest.replace(dup[0], ' ');
+    }
   } else {
     const money = rest.match(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?:\s*(?:reais|real|conto|contos))?/i);
     if (!money) return { error: 'Não encontrei o valor na frase. Ex: "gastei 10,99 no mercado".' };
@@ -11209,6 +11254,7 @@ function parseQuickEntry(text) {
     if (explicitDia < Number(today.slice(8))) { m += 1; if (m > 12) { m = 1; y += 1; } }
     date = `${y}-${String(m).padStart(2, '0')}-${String(Math.min(explicitDia, daysInMonth(y, m))).padStart(2, '0')}`;
   }
+  else if (/\bamanha\b/.test(quickNorm(rest))) { date = shift(1); rest = rest.replace(/amanh[ãa]/i, ' '); }
   else if (/\banteontem\b/i.test(quickNorm(rest))) { date = shift(-2); rest = rest.replace(/anteontem/i, ' '); }
   else if (/\bontem\b/i.test(quickNorm(rest))) { date = shift(-1); rest = rest.replace(/ontem/i, ' '); }
   else if (/\bhoje\b/i.test(quickNorm(rest))) { rest = rest.replace(/hoje/i, ' '); }
@@ -11224,23 +11270,23 @@ function parseQuickEntry(text) {
     rest = rest.replace(/dia\s+\d{1,2}/i, ' ');
   }
 
-  // conta citada na frase (a mais longa que aparecer)
+  // conta citada na frase: o nome precisa aparecer como palavra inteira ("inter" nao vale dentro de "internet"); vence o nome mais longo
   const accounts = (AppState.financeAccounts || []).filter(a => !a.archived);
   const nRest = quickNorm(rest);
+  const accEsc = a => quickNorm(a.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const account = accounts
-    .filter(a => quickNorm(a.name).length >= 2 && nRest.includes(quickNorm(a.name)))
+    .filter(a => quickNorm(a.name).length >= 2 && new RegExp('(^|[^a-z0-9])' + accEsc(a) + '(?![a-z0-9])', 'i').test(nRest))
     .sort((a, b) => quickNorm(b.name).length - quickNorm(a.name).length)[0] || null;
   if (account) {
-    const re = new RegExp('(?:\\b(?:no|na|do|da|pelo|pela|com o|com a|cartao|conta)\\s+)*' + quickNorm(account.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const re = new RegExp('(^|[^a-z0-9])((?:(?:no|na|do|da|pelo|pela|com o|com a|cartao|conta)\\s+)*' + accEsc(account) + ')(?![a-z0-9])', 'i');
     // remove do texto original o trecho equivalente (comparando sem acento, mesmo tamanho)
-    const idx = quickNorm(rest).search(re);
     const m2 = quickNorm(rest).match(re);
-    if (idx >= 0 && m2) rest = rest.slice(0, idx) + ' ' + rest.slice(idx + m2[0].length);
+    if (m2) { const start = m2.index + m2[1].length; rest = rest.slice(0, start) + ' ' + rest.slice(start + m2[2].length); }
   }
 
   // descricao: tira os verbos e as preposicoes soltas
   let desc = rest
-    .replace(/\b(gastei|gasto|paguei|pagamento|pago|comprei|compra|gasteii|recebi|ganhei|entrou|deposito|vendi|reembolso|salario|foi|foram|de|reais|real)\b/gi, ' ')
+    .replace(/\b(gastei|gasto|gastamos|paguei|pagamos|pagamento|pago|comprei|compramos|compra|gasteii|recebi|recebemos|ganhei|entrou|deposito|depositaram|vendi|reembolso|debitou|perdi|foi|foram|de|reais|real)\b/gi, ' ')
     .replace(/\s+/g, ' ').trim()
     .replace(/^(no|na|nos|nas|em|do|da|dos|das|com|pro|pra|para|o|a)\s+/i, '')
     .replace(/\s+(no|na|em|do|da|com)$/i, '')
@@ -11249,10 +11295,10 @@ function parseQuickEntry(text) {
   if (!desc) desc = type === 'income' ? 'Receita' : type === 'expense' ? 'Despesa' : 'Lançamento';
   desc = desc.charAt(0).toUpperCase() + desc.slice(1);
 
-  const rule = matchFinanceRule(desc);
+  const rule = matchFinanceRule(desc, type || undefined);
   return {
     type, amount, date, description: desc, accountId: account ? account.id : '', categoryId: rule ? rule.categoryId : '', tag: rule && rule.tag ? rule.tag : '',
-    installments, status: (isReceivable || installments > 1) ? 'pending' : 'done'
+    installments, status: (type !== 'expense' && (isReceivable || installments > 1)) ? 'pending' : 'done'
   };
 }
 
@@ -11299,8 +11345,9 @@ function renderQuickEntryConfirm() {
         <div>${lbl('Data *')}<input type="date" class="input-field" value="${d.date || ''}" style="width:100%; ${bad('data')}" onchange="setQuickDraft('date', this.value)"></div>
         ${d.type === 'income' ? `
         <div>${lbl('Situação')}<select class="select-field" style="width:100%;" onchange="setQuickDraft('status', this.value)">
-          <option value="done" ${d.status !== 'pending' && !(d.installments > 1) ? 'selected' : ''}>Já recebi</option><option value="pending" ${d.status === 'pending' || d.installments > 1 ? 'selected' : ''}>A receber (ainda não caiu)</option></select></div>
-        <div>${lbl('Parcelas')}<input type="number" class="input-field" min="1" max="60" step="1" value="${d.installments || 1}" style="width:100%;" onchange="setQuickDraft('installments', Math.max(1, Math.min(60, parseInt(this.value) || 1)))"></div>` : ''}
+          <option value="done" ${d.status !== 'pending' && !(d.installments > 1) ? 'selected' : ''}>Já recebi</option><option value="pending" ${d.status === 'pending' || d.installments > 1 ? 'selected' : ''}>A receber (ainda não caiu)</option></select></div>` : ''}
+        ${(d.type === 'income' || d.type === 'expense') ? `
+        <div>${lbl('Parcelas')}<input type="number" class="input-field" min="1" max="${d.type === 'income' ? 60 : 48}" step="1" value="${d.installments || 1}" style="width:100%;" onchange="setQuickDraft('installments', Math.max(1, Math.min(${d.type === 'income' ? 60 : 48}, parseInt(this.value) || 1)))"></div>` : ''}
         <div style="grid-column: span 2;">${lbl('Descrição')}<input type="text" class="input-field" value="${importEsc(d.description)}" style="width:100%;" onchange="setQuickDraft('description', this.value)"></div>
         <div>${lbl('Conta ou cartão *')}<select class="select-field" style="width:100%; ${bad('conta')}" onchange="setQuickDraft('accountId', this.value)">
           <option value="">— escolha a conta —</option>${accounts.map(a => `<option value="${a.id}" ${d.accountId === a.id ? 'selected' : ''}>${a.icon || ''} ${importEsc(a.name)}</option>`).join('')}</select></div>
@@ -11320,7 +11367,8 @@ function renderQuickEntryConfirm() {
 // Parcelas de uma receita: valor total dividido (a ultima leva os centavos),
 // uma por mes a partir da data informada.
 function splitQuickInstallments(d) {
-  const n = d.type === 'income' ? Math.max(1, Math.min(60, parseInt(d.installments) || 1)) : 1;
+  const maxN = d.type === 'income' ? 60 : 48;
+  const n = (d.type === 'income' || d.type === 'expense') ? Math.max(1, Math.min(maxN, parseInt(d.installments) || 1)) : 1;
   const per = Math.floor((d.amount * 100) / n) / 100;
   const list = [];
   for (let i = 1; i <= n; i++) {
@@ -11330,6 +11378,15 @@ function splitQuickInstallments(d) {
 }
 
 function getQuickInstallmentPreview(d) {
+  if (d.type === 'expense') {
+    if (!(d.amount > 0) || !d.date || !((parseInt(d.installments) || 1) > 1)) return '';
+    const plan = splitQuickInstallments(d);
+    const acc = (AppState.financeAccounts || []).find(a => a.id === d.accountId);
+    const note = acc && acc.type === 'credit_card'
+      ? 'Cada parcela entra na fatura do cartão do mês dela.'
+      : 'A parcela de hoje já conta; as de datas futuras ficam pendentes (Agenda) até você confirmar o pagamento.';
+    return `<div style="font-size:12px; margin-top:8px; padding:8px 10px; border-radius:8px; background:var(--accent-glow);">💳 ${plan.length} parcelas: ${plan.map(x => `${NumFmt.money(x.amount)} em ${NumFmt.date(x.date)}`).join(' · ')}. ${note}</div>`;
+  }
   if (d.type !== 'income' || !(d.amount > 0) || !d.date) return '';
   const list = splitQuickInstallments(d);
   const pending = d.status === 'pending' || list.length > 1;
@@ -11345,6 +11402,10 @@ function setQuickDraft(key, value) {
   const d = AppState.financeQuickDraft;
   if (!d) return;
   d[key] = value;
+  if (key === 'type') {
+    if (d.type !== 'income' && d.type !== 'expense') d.installments = 1;
+    else if (d.type === 'expense' && d.installments > 48) d.installments = 48;
+  }
   if (key === 'type' && d.categoryId) {
     const c = (AppState.financeCategories || []).find(x => x.id === d.categoryId);
     if (!c || !(c.appliesTo || ['expense', 'income']).includes(d.type)) d.categoryId = '';
@@ -11401,6 +11462,18 @@ function confirmQuickEntry() {
     renderFinanceView().then(resetQuickEntryToStart);
     return;
   }
+  if (d.type === 'expense' && plan.length > 1) {
+    // despesa parcelada: mesma regra do formulario "Novo lancamento" (cartao -> fatura de cada mes; fora do cartao -> futuras pendentes)
+    const created = generateInstallments({ accountId: d.accountId, totalAmount: d.amount, installmentCount: plan.length, purchaseDate: d.date,
+      description: d.description, categoryId: d.categoryId, notes: '', tags: d.tag && d.tag.trim() ? [d.tag.trim()] : [] });
+    AppState.financeTransactions.unshift(...created);
+    localStorage.setItem('b3_finance_transactions', JSON.stringify(AppState.financeTransactions));
+    logFinanceChange('create', 'transacao', `Lançamento rápido parcelado: ${d.description} em ${plan.length}x (${NumFmt.money(d.amount)})`);
+    showToast(`Despesa parcelada lançada: ${plan.length}x de ${NumFmt.money(created[0].amount)} em ${acc.name}.`, 'success');
+    resetQuickEntryToStart();
+    renderFinanceView().then(resetQuickEntryToStart);
+    return;
+  }
   const tx = {
     id: 'ftx_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
     type: d.type, description: d.description, amount: d.amount, date: d.date, accountId: d.accountId,
@@ -11417,6 +11490,112 @@ function confirmQuickEntry() {
   showToast(`${d.type === 'income' ? 'Receita' : 'Despesa'} de ${NumFmt.money(d.amount)} lançada em ${acc.name}.`, 'success');
   resetQuickEntryToStart();
   renderFinanceView().then(resetQuickEntryToStart);
+}
+
+// ---------- Ajuda do Lancamento rapido ----------
+// Preenche o campo com um exemplo (sem interpretar: o usuario confere e aperta Enter ou Interpretar).
+function useQuickExample(text) {
+  const input = document.getElementById('finance-quick-input');
+  if (!input) return;
+  input.value = String(text || '').trim();
+  const dlg = document.getElementById('quick-entry-help-dialog');
+  if (dlg && dlg.open) dlg.close();
+  input.focus();
+  try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
+}
+
+function openQuickEntryHelp() {
+  const dlg = document.getElementById('quick-entry-help-dialog');
+  const body = document.getElementById('quick-entry-help-body');
+  if (!dlg || !body) return;
+  const accounts = (AppState.financeAccounts || []).filter(a => !a.archived);
+  const shortest = list => [...list].sort((a, b) => a.name.length - b.name.length)[0];
+  const chk = shortest(accounts.filter(a => a.type !== 'credit_card'));
+  const card = shortest(accounts.filter(a => a.type === 'credit_card'));
+  const conta = chk ? chk.name.toLowerCase() : 'nubank';
+  const cartao = card ? 'cartão ' + card.name.toLowerCase() : 'cartão inter';
+  const ex = (text, note) => `<li><button type="button" class="quick-ex" data-t="${importEsc(text)}" onclick="useQuickExample(this.dataset.t)">${importEsc(text)}</button>${note ? ` <span class="quick-note">— ${note}</span>` : ''}</li>`;
+  const accountChips = accounts.length
+    ? accounts.map(a => `<span class="quick-chip">${importEsc((a.icon || '') + ' ' + a.name)}</span>`).join(' ')
+    : '<em>Nenhuma conta cadastrada ainda — cadastre em “Minhas contas”.</em>';
+  body.innerHTML = `
+    <section class="quick-help-sec"><h3>Como funciona</h3>
+      <ol>
+        <li>Escreva a frase (ou fale, usando o microfone do teclado do celular) e aperte <kbd>Enter</kbd> ou o botão <strong>Interpretar</strong>.</li>
+        <li>O app separa tipo, valor, data, conta e categoria e abre a tela <strong>“Confira antes de lançar”</strong>.</li>
+        <li>Corrija o que precisar e clique em <strong>Lançar</strong>. A frase é lida aqui mesmo, sem inteligência artificial e sem enviar nada para fora.</li>
+      </ol>
+    </section>
+
+    <section class="quick-help-sec"><h3>Ordem recomendada</h3>
+      <p class="quick-order"><span>① O que aconteceu</span><span>② Valor</span><span>③ Descrição</span><span>④ Conta</span><span>⑤ Quando</span><span>⑥ Parcelas</span></p>
+      <table class="quick-table">
+        <tr><th>Parte</th><th>Precisa?</th><th>Exemplos</th></tr>
+        <tr><td>① O que aconteceu</td><td>Sim</td><td>gastei, paguei, comprei · recebi, ganhei · “fulano vai me pagar”</td></tr>
+        <tr><td>② Valor</td><td>Sim</td><td>45,90 · 1.250,50 · R$ 45 · 45 reais</td></tr>
+        <tr><td>③ Descrição</td><td>Não</td><td>mercado, uber, aluguel (sem descrição vira “Despesa” ou “Receita”)</td></tr>
+        <tr><td>④ Conta ou cartão</td><td>Sim (dá para escolher na confirmação)</td><td>${importEsc(conta)} · ${importEsc(cartao)}</td></tr>
+        <tr><td>⑤ Quando</td><td>Não (padrão: hoje)</td><td>hoje, ontem, anteontem, amanhã · 12/12 · 12/12/2026 · dia 5</td></tr>
+        <tr><td>⑥ Parcelas</td><td>Não</td><td>6x · em 6 vezes · 3x de 200</td></tr>
+      </table>
+      <p class="quick-note">A ordem é uma recomendação: o app também entende frases fora de ordem, mas errar fica menos provável quando você segue o modelo. Ainda é preciso ter, ao lançar: tipo, valor, data, conta e categoria.</p>
+    </section>
+
+    <section class="quick-help-sec"><h3>Exemplos (clique para usar)</h3>
+      <ul class="quick-examples">
+        ${ex(`gastei 45,90 mercado ${conta} hoje`, 'despesa simples')}
+        ${ex(`gastei 120 posto ipiranga ${conta} ontem`, 'despesa de ontem')}
+        ${ex(`paguei 89,90 internet ${conta} dia 5`, 'despesa no dia 5')}
+        ${ex(`comprei 1200 geladeira ${cartao} 6x`, 'valor TOTAL em 6 parcelas (200 cada)')}
+        ${ex(`comprei tênis ${cartao} 3x de 200`, 'o valor depois do “de” é o da PARCELA (total R$ 600)')}
+        ${ex(`recebi 3000 salário ${conta}`, 'receita')}
+        ${ex(`recebi 500 João pix ${conta} ontem`, 'receita de ontem')}
+        ${ex('Kevin vai me pagar 900 3x a partir de janeiro', 'a receber em 3 parcelas, vai para Agenda → A receber')}
+      </ul>
+    </section>
+
+    <section class="quick-help-sec"><h3>Palavras que o app entende</h3>
+      <p><strong>Despesa:</strong> gastei, gasto, gastamos, paguei, pagamos, pago, pagamento, comprei, compramos, compra, débito, debitou, saiu, perdi.</p>
+      <p><strong>Receita:</strong> recebi, recebemos, ganhei, entrou, entrada, depósito, depositaram, salário, vendi, reembolso, rendeu.</p>
+      <p><strong>A receber</strong> (ainda não caiu): vai me pagar, vão me pagar, vai me devolver, vai me dar, me deve, está me devendo, vou receber, a receber.</p>
+    </section>
+
+    <section class="quick-help-sec"><h3>Valor, data e conta</h3>
+      <ul>
+        <li><strong>Valor:</strong> aceita 10,99 · 10.99 · 1.250,50 · R$ 45 · 45 reais. Em parcelas, o valor é o <em>total</em>, a não ser que você escreva “3x de 200”.</li>
+        <li><strong>Data:</strong> hoje (padrão), ontem, anteontem, amanhã, 12/12, 12/12/2026, “dia 5” (o último dia 5 que já passou). Para valores a receber: “dia 15”, “mês que vem”, “a partir de março”.</li>
+        <li><strong>Conta ou cartão:</strong> escreva o nome como está cadastrado (palavra inteira; “inter” não vale dentro de “internet”). Se existirem duas contas parecidas, escolha a certa na confirmação. Suas contas: ${accountChips}</li>
+      </ul>
+    </section>
+
+    <section class="quick-help-sec"><h3>Parcelas</h3>
+      <ul>
+        <li><strong>Despesa no cartão:</strong> cada parcela entra na fatura do mês dela. Ex.: “comprei 1200 geladeira ${importEsc(cartao)} 6x”.</li>
+        <li><strong>Despesa fora do cartão</strong> (Pix, boleto…): a parcela de hoje já conta; as futuras ficam pendentes na Agenda até você confirmar o pagamento.</li>
+        <li><strong>Receita / a receber:</strong> “em 3x”, “3 meses”, “3x de 300”, “a partir de março”. Ficam em Agenda → A receber e só entram no saldo quando você confirmar que o dinheiro caiu.</li>
+        <li>Limite: 48 parcelas em despesas e 60 em receitas. Dá para mudar o número de parcelas na tela de confirmação.</li>
+      </ul>
+    </section>
+
+    <section class="quick-help-sec"><h3>Categoria e tag</h3>
+      <ul>
+        <li>A categoria vem sozinha das suas <strong>regras de categoria</strong> (palavras da descrição, ex.: “mercado” → Alimentação). Se nenhuma regra servir, escolha na confirmação.</li>
+        <li>A tag é opcional; dá para escolher uma já usada ou criar outra na confirmação.</li>
+      </ul>
+    </section>
+
+    <section class="quick-help-sec"><h3>Atalhos</h3>
+      <ul>
+        <li><kbd>Enter</kbd> no campo = <strong>Interpretar</strong>. Depois de lançar, o campo volta vazio e já com o cursor, pronto para a próxima.</li>
+        <li>No celular, use o microfone do teclado para falar a frase.</li>
+        <li>Link pronto: <code>?lancar=gastei 10 mercado ${importEsc(conta)}</code> no fim do endereço do app abre o Controle Financeiro já com a frase interpretada (serve para atalho na tela inicial).</li>
+      </ul>
+    </section>
+
+    <section class="quick-help-sec"><h3>O que o Lançamento rápido ainda não faz</h3>
+      <p>Transferência entre contas, investimentos, dividir um valor em várias categorias e editar lançamentos que já existem. Para isso use <strong>➕ Novo lançamento</strong>.</p>
+    </section>`;
+  dlg.showModal();
 }
 
 // Link/atalho: ?lancar=gastei 10,99 no mc donalds  -> abre a aba e ja interpreta
@@ -13194,6 +13373,7 @@ function openFinanceTransactionModal(editId = '', draft = null) {
   if (first) accSel.value = first.accountId;
   else { accSel.insertAdjacentHTML('afterbegin', '<option value="">Selecione a conta…</option>'); accSel.value = ''; } // novo lançamento: sem conta pré-selecionada
   if (tx && tx.transferAccountId) transferSel.value = tx.transferAccountId;
+  else { transferSel.insertAdjacentHTML('afterbegin', '<option value="">Selecione a conta de destino…</option>'); transferSel.value = ''; } // sem destino pre-selecionado
   if (tx && tx.investmentDirection) document.getElementById('finance-tx-investment-direction').value = tx.investmentDirection;
 
   const goalSel = document.getElementById('finance-tx-goal');
@@ -13428,7 +13608,11 @@ function handleSaveFinanceTransaction(e) {
     showToast(!accountId ? 'Selecione a conta do lançamento.' : 'Preencha os campos corretamente.', 'error');
     return;
   }
-  if (type === 'transfer' && (!transferAccountId || transferAccountId === accountId)) {
+  if (type === 'transfer' && !transferAccountId) {
+    showToast('Selecione a conta de destino da transferência.', 'error');
+    return;
+  }
+  if (type === 'transfer' && transferAccountId === accountId) {
     showToast('Conta de origem e destino devem ser diferentes.', 'error');
     return;
   }
