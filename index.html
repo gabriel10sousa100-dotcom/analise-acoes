@@ -1398,11 +1398,7 @@
         <!-- LANCAMENTO RAPIDO -->
         <div class="card" style="margin-bottom: 20px;" data-fin-block="quick-entry" data-fin-title="Lançamento rápido" data-fin-default="full">
           <div class="card-title">⚡ Lançamento rápido</div>
-          <p class="quick-model">Escreva (ou fale, usando o microfone do teclado) nesta ordem: <strong>o que aconteceu</strong> · <strong>valor</strong> · <strong>descrição</strong> · <strong>conta</strong> · <em>quando</em> · <em>parcelas</em>.
-            Ex.: <button type="button" class="quick-ex" onclick="useQuickExample(this.textContent)">gastei 45,90 mercado nubank hoje</button>
-            <button type="button" class="quick-ex" onclick="useQuickExample(this.textContent)">comprei 1200 geladeira cartão inter 6x</button>
-            <button type="button" class="quick-ex" onclick="useQuickExample(this.textContent)">recebi 3000 salário itaú</button>.
-            O app entende e pede para você confirmar.</p>
+          <p class="quick-model"><strong>ordem: o que aconteceu · valor · descrição · conta · quando · parcelas</strong></p>
           <form style="display:flex; gap:8px; flex-wrap:wrap;" onsubmit="event.preventDefault(); handleQuickEntryParse();">
             <input type="text" class="input-field" id="finance-quick-input" placeholder="gastei 45,90 mercado nubank hoje" autocomplete="off" enterkeyhint="go" style="flex:1 1 260px;">
             <button type="submit" class="btn btn-success btn-sm">Interpretar</button>
