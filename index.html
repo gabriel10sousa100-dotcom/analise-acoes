@@ -11191,11 +11191,26 @@ function parseQuickEntry(text) {
   // parcelas (despesa, receita e a receber) e mes inicial (so para receitas / a receber)
   let installments = 1, perInstallment = null, startDate = '', explicitDia = null;
   const maxParcelas = type === 'expense' ? 48 : 60;
-  const per = cut(/\b(?:em\s+|por\s+|durante\s+)?(\d{1,2})\s*(?:x|vezes|parcelas?)\s*de\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)(?:\s*(?:reais|real))?/);
+  // "3x500" = 3 parcelas de 500 (total 1.500); "500x3" = 500 no total em 3 vezes.
+  // Numero dos dois lados do x, sem "de": o que e <= limite de parcelas e a quantidade.
+  const numBR = s => { s = String(s).replace(/^r\$\s*/, ''); return parseFloat(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : (/^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s)); };
+  const nx = cut(/(?<![\d.,])(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*x\s*(r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d,])/);
+  let nxDone = false;
+  if (nx) {
+    const a = numBR(nx[1]), b = numBR(nx[3]);
+    if (Number.isInteger(a) && a >= 2 && a <= maxParcelas && !(b <= maxParcelas && Number.isInteger(b) && b > a)) {
+      installments = a; perInstallment = b; nxDone = true;                 // 3x500
+    } else if (Number.isInteger(b) && b >= 2 && b <= maxParcelas) {
+      installments = b; rest += ' ' + nx[1] + ' '; nxDone = true;          // 500x3 -> total 500
+    } else {
+      rest += ' ' + nx[0] + ' ';                                           // nao era parcelamento
+    }
+  }
+  const per = nxDone ? null : cut(/\b(?:em\s+|por\s+|durante\s+)?(\d{1,2})\s*(?:x|vezes|parcelas?)\s*de\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)(?:\s*(?:reais|real))?/);
   if (per && Number(per[1]) >= 2 && Number(per[1]) <= maxParcelas) {
     installments = Number(per[1]);
     perInstallment = parseFloat(per[2].replace(',', '.'));
-  } else {
+  } else if (!nxDone) {
     // despesa: so "x / vezes / parcelas" ("meses" pode ser outra coisa, ex.: "paguei 300 de 3 meses de aluguel")
     const cnt = cut(type === 'expense'
       ? /\b(?:em\s+|por\s+|durante\s+)?(\d{1,2})\s*(?:x|vezes|parcelas?)\b/
@@ -11532,7 +11547,7 @@ function openQuickEntryHelp() {
         <tr><td>③ Descrição</td><td>Não</td><td>mercado, uber, aluguel (sem descrição vira “Despesa” ou “Receita”)</td></tr>
         <tr><td>④ Conta ou cartão</td><td>Sim (dá para escolher na confirmação)</td><td>${importEsc(conta)} · ${importEsc(cartao)}</td></tr>
         <tr><td>⑤ Quando</td><td>Não (padrão: hoje)</td><td>hoje, ontem, anteontem, amanhã · 12/12 · 12/12/2026 · dia 5</td></tr>
-        <tr><td>⑥ Parcelas</td><td>Não</td><td>6x · em 6 vezes · 3x de 200</td></tr>
+        <tr><td>⑥ Parcelas</td><td>Não</td><td>6x · em 6 vezes · 3x de 200 · 3x500 · 500x3</td></tr>
       </table>
       <p class="quick-note">A ordem é uma recomendação: o app também entende frases fora de ordem, mas errar fica menos provável quando você segue o modelo. Ainda é preciso ter, ao lançar: tipo, valor, data, conta e categoria.</p>
     </section>
@@ -11544,6 +11559,8 @@ function openQuickEntryHelp() {
         ${ex(`paguei 89,90 internet ${conta} dia 5`, 'despesa no dia 5')}
         ${ex(`comprei 1200 geladeira ${cartao} 6x`, 'valor TOTAL em 6 parcelas (200 cada)')}
         ${ex(`comprei tênis ${cartao} 3x de 200`, 'o valor depois do “de” é o da PARCELA (total R$ 600)')}
+        ${ex(`comprei sofá ${cartao} 3x500`, '“3x500” = 3 parcelas de 500 (total R$ 1.500)')}
+        ${ex(`comprei sofá ${cartao} 500x3`, '“500x3” = 500 no total dividido em 3 (166,67 cada)')}
         ${ex(`recebi 3000 salário ${conta}`, 'receita')}
         ${ex(`recebi 500 João pix ${conta} ontem`, 'receita de ontem')}
         ${ex('Kevin vai me pagar 900 3x a partir de janeiro', 'a receber em 3 parcelas, vai para Agenda → A receber')}
@@ -11558,7 +11575,7 @@ function openQuickEntryHelp() {
 
     <section class="quick-help-sec"><h3>Valor, data e conta</h3>
       <ul>
-        <li><strong>Valor:</strong> aceita 10,99 · 10.99 · 1.250,50 · R$ 45 · 45 reais. Em parcelas, o valor é o <em>total</em>, a não ser que você escreva “3x de 200”.</li>
+        <li><strong>Valor:</strong> aceita 10,99 · 10.99 · 1.250,50 · R$ 45 · 45 reais. Em parcelas, o valor é o <em>total</em> (“1200 … 6x”, “500x3”, “500 3x”), a não ser que o número venha <em>depois</em> do x: “3x de 200” ou “3x200” = 3 parcelas de 200. Números dos dois lados do x: o que vem antes do x e cabe como quantidade de parcelas (até 48 em despesa, 60 em receita) é a quantidade e o outro é o valor da parcela; senão (500x3) o primeiro é o total.</li>
         <li><strong>Data:</strong> hoje (padrão), ontem, anteontem, amanhã, 12/12, 12/12/2026, “dia 5” (o último dia 5 que já passou). Para valores a receber: “dia 15”, “mês que vem”, “a partir de março”.</li>
         <li><strong>Conta ou cartão:</strong> escreva o nome como está cadastrado (palavra inteira; “inter” não vale dentro de “internet”). Se existirem duas contas parecidas, escolha a certa na confirmação. Suas contas: ${accountChips}</li>
       </ul>
