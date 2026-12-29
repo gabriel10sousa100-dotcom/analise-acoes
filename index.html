@@ -4016,7 +4016,12 @@ document.addEventListener('visibilitychange', () => {
     let changed = true;
     if (synced) { try { changed = localStorage.getItem(key) !== String(value); } catch (e) {} }
     originalSetItem(key, value);
-    if (synced && changed && !cloudApplyingRemote) { if (cloudLive.firstDone) markCloudDirty(key); scheduleAutoCloudSync(); }
+    if (synced && changed && !cloudApplyingRemote) {
+      let early = false;
+      try { early = (CLOUD_FIELDS[key] || []).every(f => CLOUD_BASE_FIELDS.includes(f)); } catch (e) {}   // campos que juntam por id nao se perdem se subirem antes do 1o retrato da nuvem
+      if (cloudLive.firstDone || early) markCloudDirty(key);
+      scheduleAutoCloudSync();
+    }
   };
 })();
 
@@ -23473,7 +23478,7 @@ async function switchLocalDataToUser(user) {
     await subscription?.unsubscribe().catch(() => {});
     localStorage.removeItem(BACKGROUND_PUSH_DEVICE);
   }
-  [...AUTO_CLOUD_SYNC_KEYS, 'b3_last_known_cloud_update', CLOUD_DIRTY_KEY, CLOUD_BASE_KEY, CLOUD_NOTICE_KEY,'b3_triggered_fixedcost_alerts', 'b3_triggered_due_alerts',
+  [...AUTO_CLOUD_SYNC_KEYS, 'b3_last_known_cloud_update', CLOUD_DIRTY_KEY, CLOUD_BASE_KEY, CLOUD_NOTICE_KEY, CLOUD_SNAP_KEY,'b3_triggered_fixedcost_alerts', 'b3_triggered_due_alerts',
     'b3_triggered_unusual_spending_alerts', 'b3_reminder_state', 'b3_reminder_log'].forEach(k => localStorage.removeItem(k));
   localStorage.setItem(AUTH_UID_KEY, user.uid);
   try {
@@ -23481,7 +23486,7 @@ async function switchLocalDataToUser(user) {
     if (doc.exists) {
       const data = await cloudDecodeDoc(doc.data());
       applyCloudPayload(data);
-      CLOUD_MERGE_FIELDS.forEach(f => { if (Array.isArray(data[f])) cloudSetBase(f, data[f]); });
+      CLOUD_BASE_FIELDS.forEach(f => { if (Array.isArray(data[f])) cloudSetBase(f, data[f]); });
       recordLocalCloudSyncMarker(data.updatedAt && typeof data.updatedAt.toMillis === 'function' ? data.updatedAt.toMillis() : Date.now());
     }
   } catch (e) {
@@ -23766,7 +23771,9 @@ function recordLocalCloudSyncMarker(epochMs) {
 //    Cada aparelho guarda o "retrato" (id -> hash) da ultima sincronizacao; com ele da pra saber se um item
 //    sumiu porque foi APAGADO ou porque e NOVO no outro aparelho. Sempre que algo e combinado, avisa o usuario.
 const CLOUD_Z_FIELDS = ['financeTransactions', 'financeChangeLog'];
-const CLOUD_MERGE_FIELDS = ['financeTransactions', 'financeChangeLog'];
+const CLOUD_BASE_FIELDS = ['financeTransactions', 'financeAccounts', 'financeFixedCosts', 'financeGoals', 'financeCategories', 'financeCategoryRules', 'trades', 'portfolioDividends'];
+const CLOUD_MERGE_FIELDS = CLOUD_BASE_FIELDS.concat(['financeChangeLog']);
+const CLOUD_FIELD_TITLES = { financeTransactions: 'Lançamentos', financeAccounts: 'Contas', financeFixedCosts: 'Custos fixos', financeGoals: 'Metas', financeCategories: 'Categorias', financeCategoryRules: 'Regras de categoria', trades: 'Operações da carteira', portfolioDividends: 'Proventos' };
 const CLOUD_BASE_KEY = 'b3_sync_base';
 const CLOUD_NOTICE_KEY = 'b3_merge_notice';
 
@@ -23890,48 +23897,96 @@ function cloudMergeField(field, local, cloud) {
 }
 function cloudTxLabel(t) {
   const v = Number(t.amount);
-  return `${t.description || 'Lançamento'}${Number.isFinite(v) ? ' R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''}${t.date ? ' (' + String(t.date).split('-').reverse().join('/') + ')' : ''}`;
+  const name = t.description || t.name || t.symbol || t.keyword || t.id || 'Item';
+  return `${name}${Number.isFinite(v) && t.amount != null ? ' R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''}${t.date ? ' (' + String(t.date).split('-').reverse().join('/') + ')' : ''}`;
 }
 // Guarda um aviso para o usuario ver (so quando algo veio de outro aparelho ou foi removido/conflitou)
 function cloudQueueMergeNotice(reports) {
-  const r = reports && reports.financeTransactions;
-  if (!r || !(r.fromOther.length || r.removedHere.length || r.removedByOther.length || r.conflicts.length)) return;
+  const fields = {};
+  Object.keys(reports || {}).forEach(f => {
+    const r = reports[f];
+    if (!CLOUD_FIELD_TITLES[f] || !r || !(r.fromOther.length || r.removedHere.length || r.removedByOther.length || r.conflicts.length)) return;
+    const pack = (arr) => ({ items: arr.slice(0, 12).map(cloudTxLabel), n: arr.length });
+    fields[f] = { fromOther: pack(r.fromOther), keptHere: pack(r.keptHere), removedByOther: pack(r.removedByOther), removedHere: pack(r.removedHere), conflicts: pack(r.conflicts) };
+  });
+  if (!Object.keys(fields).length) return;
   try {
     const list = JSON.parse(localStorage.getItem(CLOUD_NOTICE_KEY) || '[]') || [];
-    list.push({
-      at: new Date().toISOString(),
-      fromOther: r.fromOther.slice(0, 15).map(cloudTxLabel), fromOtherN: r.fromOther.length,
-      keptHere: r.keptHere.slice(0, 15).map(cloudTxLabel), keptHereN: r.keptHere.length,
-      removedByOther: r.removedByOther.slice(0, 15).map(cloudTxLabel), removedByOtherN: r.removedByOther.length,
-      removedHere: r.removedHere.slice(0, 15).map(cloudTxLabel), removedHereN: r.removedHere.length,
-      conflicts: r.conflicts.slice(0, 15).map(cloudTxLabel), conflictsN: r.conflicts.length
-    });
+    list.push({ at: new Date().toISOString(), fields });
     localStorage.setItem(CLOUD_NOTICE_KEY, JSON.stringify(list.slice(-5)));
   } catch (e) {}
 }
 function cloudShowPendingMergeNotice() {
   let list = [];
   try { list = JSON.parse(localStorage.getItem(CLOUD_NOTICE_KEY) || '[]') || []; } catch (e) {}
+  list = list.filter(x => x && x.fields);
   if (!list.length || document.getElementById('merge-notice-overlay')) return;
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  const block = (title, items, n) => n ? `<p style="margin:10px 0 4px"><strong>${title} (${n})</strong></p><ul style="margin:0 0 0 18px;padding:0">${items.map(i => `<li>${esc(i)}</li>`).join('')}${n > items.length ? `<li>… e mais ${n - items.length}</li>` : ''}</ul>` : '';
+  const block = (title, p) => p && p.n ? `<p style="margin:8px 0 3px"><strong>${title} (${p.n})</strong></p><ul style="margin:0 0 0 18px;padding:0">${p.items.map(i => `<li>${esc(i)}</li>`).join('')}${p.n > p.items.length ? `<li>… e mais ${p.n - p.items.length}</li>` : ''}</ul>` : '';
   const body = list.map(x => `<div style="margin-bottom:14px"><div style="font-size:12px;opacity:.7">${esc(new Date(x.at).toLocaleString('pt-BR'))}</div>`
-    + block('Chegaram do outro aparelho e foram mantidos', x.fromOther, x.fromOtherN)
-    + block('Deste aparelho, mantidos', x.keptHere, x.keptHereN)
-    + block('Apagados no outro aparelho, removidos daqui', x.removedByOther, x.removedByOtherN)
-    + block('Apagados aqui, removidos também da nuvem', x.removedHere, x.removedHereN)
-    + block('Editados nos dois aparelhos (valeu a versão deste)', x.conflicts, x.conflictsN) + '</div>').join('');
+    + Object.keys(x.fields).map(f => { const r = x.fields[f]; return `<div style="margin-top:8px"><div style="font-weight:700">${esc(CLOUD_FIELD_TITLES[f] || f)}</div>`
+      + block('Chegaram do outro aparelho e foram mantidos', r.fromOther)
+      + block('Deste aparelho, mantidos', r.keptHere)
+      + block('Apagados no outro aparelho, removidos daqui', r.removedByOther)
+      + block('Apagados aqui, removidos também da nuvem', r.removedHere)
+      + block('Editados nos dois aparelhos (valeu a versão deste)', r.conflicts) + '</div>'; }).join('') + '</div>').join('');
   const ov = document.createElement('div');
   ov.id = 'merge-notice-overlay';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
   ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--text,#201d18);border-radius:14px;max-width:520px;width:100%;max-height:80vh;overflow:auto;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.3)">
     <h3 style="margin:0 0 8px">Dois aparelhos tinham dados diferentes</h3>
-    <p style="margin:0 0 8px">Juntei os lançamentos dos dois aparelhos, sem perder nada. Confira o que mudou:</p>${body}
+    <p style="margin:0 0 8px">Juntei os dados dos dois aparelhos, sem perder nada. Confira o que mudou:</p>${body}
     <button type="button" id="merge-notice-ok" style="margin-top:6px;padding:10px 18px;border:0;border-radius:10px;background:var(--accent,#0f6b4c);color:var(--accent-ink,#fff);font-weight:600;cursor:pointer">Entendi</button></div>`;
   document.body.appendChild(ov);
   document.getElementById('merge-notice-ok').onclick = () => { try { localStorage.removeItem(CLOUD_NOTICE_KEY); } catch (e) {} ov.remove(); };
 }
 
+// Copias de seguranca LOCAIS (compactadas) tiradas antes de aplicar dados de outro aparelho ou restaurar a nuvem.
+const CLOUD_SNAP_KEY = 'b3_safety_snaps';
+async function cloudSafetySnapshot(reason, force) {
+  try {
+    if (typeof CompressionStream === 'undefined') return;
+    const p = buildBackupPayload(), obj = {};
+    CLOUD_BASE_FIELDS.forEach(f => { obj[f] = p[f]; });
+    const list = JSON.parse(localStorage.getItem(CLOUD_SNAP_KEY) || '[]') || [];
+    const last = list[list.length - 1];
+    if (!force && last && Date.now() - Date.parse(last.at) < 5 * 60000) return;     // no maximo 1 a cada 5 min
+    const hh = cloudHash(obj);
+    if (!force && last && last.h === hh) return;
+    const z = await cloudGzipB64(obj);
+    const l2 = JSON.parse(localStorage.getItem(CLOUD_SNAP_KEY) || '[]') || [];
+    l2.push({ at: new Date().toISOString(), reason, h: hh, tx: (obj.financeTransactions || []).length, z });
+    while (l2.length > 6) l2.shift();
+    for (;;) {
+      try { localStorage.setItem(CLOUD_SNAP_KEY, JSON.stringify(l2)); break; }
+      catch (e) { if (l2.length <= 1) break; l2.shift(); }
+    }
+  } catch (e) { console.warn('Copia de seguranca falhou:', e); }
+}
+function openSafetySnapsModal() {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(CLOUD_SNAP_KEY) || '[]') || []; } catch (e) {}
+  document.getElementById('snaps-overlay')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'snaps-overlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+  const rows = list.length ? list.slice().reverse().map(s => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border,#ddd)"><div><div><strong>${new Date(s.at).toLocaleString('pt-BR')}</strong></div><div style="font-size:12px;opacity:.7">${s.reason} · ${s.tx} lançamentos</div></div><button type="button" class="btn btn-secondary btn-sm" onclick="restoreSafetySnapshot('${s.at}')">Restaurar</button></div>`).join('') : '<p>Ainda não há cópias neste aparelho. Elas são criadas automaticamente antes de aplicar dados de outro aparelho.</p>';
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--text,#201d18);border-radius:14px;max-width:480px;width:100%;max-height:80vh;overflow:auto;padding:20px"><h3 style="margin:0 0 6px">Cópias de segurança deste aparelho</h3><p style="margin:0 0 8px;font-size:13px">Contas, lançamentos, custos fixos, metas e carteira, guardados antes de uma atualização vinda de outro aparelho.</p>${rows}<button type="button" class="btn btn-secondary btn-sm" style="margin-top:12px" onclick="document.getElementById('snaps-overlay').remove()">Fechar</button></div>`;
+  document.body.appendChild(ov);
+}
+async function restoreSafetySnapshot(at) {
+  try {
+    const list = JSON.parse(localStorage.getItem(CLOUD_SNAP_KEY) || '[]') || [];
+    const s = list.find(x => x.at === at);
+    if (!s) return;
+    if (!confirm('Restaurar a cópia de ' + new Date(s.at).toLocaleString('pt-BR') + '? O estado atual também será guardado como cópia antes.')) return;
+    const obj = await cloudGunzipB64(s.z);
+    await cloudSafetySnapshot('antes de restaurar', true);
+    applyBackupPayload(obj);
+    showToast('Cópia restaurada. Recarregando…', 'success');
+    setTimeout(cloudReload, 900);
+  } catch (e) { showToast('Não consegui restaurar: ' + e.message, 'error'); }
+}
 // ---------- SINCRONIZACAO ENTRE APARELHOS ----------
 // O documento da nuvem (b3_sync/<uid>) e um so para a conta toda. Para PC e telefone convergirem:
 //  - cada gravacao leva o id do aparelho (deviceId);
@@ -24049,8 +24104,9 @@ function processRemoteCloud(data, ms) {
   const skip = new Set([...dirtyF].filter(f => !(f in reports)));
   const changed = cloudChangedFields(d, skip);
   cloudQueueMergeNotice(reports);
-  CLOUD_MERGE_FIELDS.forEach(f => { if (Array.isArray(data[f])) cloudSetBase(f, data[f]); });
+  CLOUD_BASE_FIELDS.forEach(f => { if (Array.isArray(data[f])) cloudSetBase(f, data[f]); });
   if (!changed.length) { if (ms) recordLocalCloudSyncMarker(ms); cloudShowPendingMergeNotice(); return 'same'; }
+  cloudSafetySnapshot('antes de receber dados de outro aparelho');
   applyCloudPayload(d, skip);
   cloudShowPendingMergeNotice();
   if (ms) recordLocalCloudSyncMarker(ms);
@@ -24173,7 +24229,7 @@ async function writeCloudBackup() {
   // enviado: sai da fila o que foi enviado e nao mudou de novo durante o envio
   sending.forEach((count, key) => { if (cloudDirty.get(key) === count) cloudDirty.delete(key); });
   persistCloudDirty();
-  if (sentPlain) CLOUD_MERGE_FIELDS.forEach(f => { if (Array.isArray(sentPlain[f])) cloudSetBase(f, sentPlain[f]); });
+  if (sentPlain) CLOUD_BASE_FIELDS.forEach(f => { if (Array.isArray(sentPlain[f])) cloudSetBase(f, sentPlain[f]); });
   if (merged) cloudQueueMergeNotice(mergeReports);
   AppState.cloudDocBytes = bytes;
   AppState.lastAutoSyncAt = new Date();
@@ -24262,8 +24318,9 @@ async function pullFromCloud() {
       return;
     }
     const data = await cloudDecodeDoc(doc.data());
+    await cloudSafetySnapshot('antes de baixar da nuvem', true);
     applyCloudPayload(data);
-    CLOUD_MERGE_FIELDS.forEach(f => { if (Array.isArray(data[f])) cloudSetBase(f, data[f]); });
+    CLOUD_BASE_FIELDS.forEach(f => { if (Array.isArray(data[f])) cloudSetBase(f, data[f]); });
     cloudDirty.clear(); persistCloudDirty();
     const cloudUpdatedAtMs = data.updatedAt && typeof data.updatedAt.toMillis === 'function' ? data.updatedAt.toMillis() : Date.now();
     recordLocalCloudSyncMarker(cloudUpdatedAtMs);
@@ -24308,6 +24365,7 @@ function renderCloudSyncStatus() {
     actionsEl.innerHTML = `
       <button class="btn btn-primary btn-sm" onclick="pushToCloud()">☁️⬆️ Enviar agora</button>
       <button class="btn btn-secondary btn-sm" onclick="pullFromCloud()">☁️⬇️ Forçar baixar agora</button>
+      <button class="btn btn-secondary btn-sm" onclick="openSafetySnapsModal()" title="Cópias automáticas deste aparelho, tiradas antes de receber dados de outro">🛟 Cópias de segurança</button>
       ${hasPassword ? '' : `<button class="btn btn-secondary btn-sm" onclick="openSetPasswordModal()" title="Pra entrar também com e-mail e senha nesta mesma conta">🔑 Criar senha de acesso</button>`}
       <button class="btn btn-secondary btn-sm" style="color: var(--red);" onclick="signOutCloudSync()">Sair da conta</button>`;
   }
