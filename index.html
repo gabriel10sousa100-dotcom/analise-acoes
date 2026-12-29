@@ -23473,14 +23473,15 @@ async function switchLocalDataToUser(user) {
     await subscription?.unsubscribe().catch(() => {});
     localStorage.removeItem(BACKGROUND_PUSH_DEVICE);
   }
-  [...AUTO_CLOUD_SYNC_KEYS, 'b3_last_known_cloud_update', CLOUD_DIRTY_KEY, 'b3_triggered_fixedcost_alerts', 'b3_triggered_due_alerts',
+  [...AUTO_CLOUD_SYNC_KEYS, 'b3_last_known_cloud_update', CLOUD_DIRTY_KEY, CLOUD_BASE_KEY, CLOUD_NOTICE_KEY,'b3_triggered_fixedcost_alerts', 'b3_triggered_due_alerts',
     'b3_triggered_unusual_spending_alerts', 'b3_reminder_state', 'b3_reminder_log'].forEach(k => localStorage.removeItem(k));
   localStorage.setItem(AUTH_UID_KEY, user.uid);
   try {
     const doc = await firebaseDbRef.collection('b3_sync').doc(user.uid).get();
     if (doc.exists) {
-      const data = doc.data();
+      const data = await cloudDecodeDoc(doc.data());
       applyCloudPayload(data);
+      CLOUD_MERGE_FIELDS.forEach(f => { if (Array.isArray(data[f])) cloudSetBase(f, data[f]); });
       recordLocalCloudSyncMarker(data.updatedAt && typeof data.updatedAt.toMillis === 'function' ? data.updatedAt.toMillis() : Date.now());
     }
   } catch (e) {
@@ -23759,6 +23760,178 @@ function recordLocalCloudSyncMarker(epochMs) {
   localStorage.setItem('b3_last_known_cloud_update', String(epochMs));
 }
 
+// ---------- COMPACTACAO + JUNCAO POR LANCAMENTO (sincronizacao) ----------
+// 1) Lancamentos e historico sobem compactados (gzip+base64) em <campo>_z: o documento da nuvem tem limite de 1 MiB.
+// 2) Lancamentos e historico nao sao mais "o ultimo aparelho vence a lista inteira": junta por id.
+//    Cada aparelho guarda o "retrato" (id -> hash) da ultima sincronizacao; com ele da pra saber se um item
+//    sumiu porque foi APAGADO ou porque e NOVO no outro aparelho. Sempre que algo e combinado, avisa o usuario.
+const CLOUD_Z_FIELDS = ['financeTransactions', 'financeChangeLog'];
+const CLOUD_MERGE_FIELDS = ['financeTransactions', 'financeChangeLog'];
+const CLOUD_BASE_KEY = 'b3_sync_base';
+const CLOUD_NOTICE_KEY = 'b3_merge_notice';
+
+function cloudU8ToB64(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function cloudB64ToU8(b64) {
+  const s = atob(b64), u = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+  return u;
+}
+async function cloudGzipB64(obj) {
+  const cs = new CompressionStream('gzip');
+  const w = cs.writable.getWriter();
+  w.write(new TextEncoder().encode(JSON.stringify(obj)));
+  w.close();
+  return cloudU8ToB64(new Uint8Array(await new Response(cs.readable).arrayBuffer()));
+}
+async function cloudGunzipB64(b64) {
+  const ds = new DecompressionStream('gzip');
+  const w = ds.writable.getWriter();
+  w.write(cloudB64ToU8(b64));
+  w.close();
+  return JSON.parse(await new Response(ds.readable).text());
+}
+// payload plano -> payload com os campos grandes compactados (se o navegador nao tiver CompressionStream, vai plano)
+async function cloudEncodeDoc(payload) {
+  if (typeof CompressionStream === 'undefined') return payload;
+  const out = { ...payload };
+  for (const f of CLOUD_Z_FIELDS) {
+    if (Array.isArray(out[f])) { out[f + '_z'] = await cloudGzipB64(out[f]); delete out[f]; }
+  }
+  return out;
+}
+// documento da nuvem -> payload plano (aceita os dois formatos; se vier plano e compactado, o plano e o mais novo)
+async function cloudDecodeDoc(data) {
+  if (!data) return data;
+  const out = { ...data };
+  for (const f of CLOUD_Z_FIELDS) {
+    const z = out[f + '_z'];
+    if (z === undefined) continue;
+    if (out[f] === undefined) out[f] = await cloudGunzipB64(z);
+    delete out[f + '_z'];
+  }
+  return out;
+}
+
+function cloudStable(v) {
+  if (Array.isArray(v)) return '[' + v.map(cloudStable).join(',') + ']';
+  if (v && typeof v === 'object') {
+    return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + cloudStable(v[k])).join(',') + '}';
+  }
+  return JSON.stringify(v === undefined ? null : v);
+}
+function cloudHash(v) {
+  const s = cloudStable(v);
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+function cloudHashMap(list) {
+  const m = {};
+  (list || []).forEach(it => { if (it && it.id != null) m[it.id] = cloudHash(it); });
+  return m;
+}
+function cloudGetBase(field) {
+  try { const b = JSON.parse(localStorage.getItem(CLOUD_BASE_KEY) || '{}') || {}; return b[field] || null; } catch (e) { return null; }
+}
+function cloudSetBase(field, list) {
+  if (!Array.isArray(list)) return;
+  try {
+    const b = JSON.parse(localStorage.getItem(CLOUD_BASE_KEY) || '{}') || {};
+    b[field] = cloudHashMap(list);
+    localStorage.setItem(CLOUD_BASE_KEY, JSON.stringify(b));
+  } catch (e) {}
+}
+
+// Junta duas listas de registros com id (local x nuvem). base = {id: hash} da ultima sincronizacao (ou null).
+function cloudMergeById(local, cloud, base) {
+  const L = new Map(), C = new Map(), extra = [], seenExtra = new Set();
+  (local || []).forEach(it => { if (it && it.id != null) L.set(it.id, it); else if (it) { const k = cloudStable(it); if (!seenExtra.has(k)) { seenExtra.add(k); extra.push(it); } } });
+  (cloud || []).forEach(it => { if (it && it.id != null) C.set(it.id, it); else if (it) { const k = cloudStable(it); if (!seenExtra.has(k)) { seenExtra.add(k); extra.push(it); } } });
+  const rep = { fromOther: [], keptHere: [], removedHere: [], removedByOther: [], conflicts: [] };
+  const fromCloud = [], onlyLocal = [];
+  C.forEach((c, id) => {
+    const l = L.get(id);
+    if (l) {
+      const hl = cloudHash(l), hc = cloudHash(c);
+      if (hl === hc) { fromCloud.push(c); return; }
+      const b = base ? base[id] : undefined;
+      if (b === undefined) { fromCloud.push(l); rep.conflicts.push(l); }
+      else if (hc === b) fromCloud.push(l);            // so mudou aqui
+      else if (hl === b) fromCloud.push(c);            // so mudou no outro aparelho
+      else { fromCloud.push(l); rep.conflicts.push(l); } // mudou nos dois: vale o daqui
+    } else if (base && base[id] !== undefined) {
+      rep.removedHere.push(c);                           // existia na ultima sincronizacao e sumiu daqui: apagado aqui
+    } else {
+      fromCloud.push(c); rep.fromOther.push(c);          // novo no outro aparelho
+    }
+  });
+  L.forEach((l, id) => {
+    if (C.has(id)) return;
+    if (base && base[id] !== undefined && cloudHash(l) === base[id]) { rep.removedByOther.push(l); } // apagado no outro aparelho
+    else { onlyLocal.push(l); rep.keptHere.push(l); }                                                 // novo aqui (ou editado aqui)
+  });
+  return { list: onlyLocal.concat(fromCloud, extra), report: rep };
+}
+function cloudMergeLogs(local, cloud) {
+  const m = new Map();
+  (cloud || []).concat(local || []).forEach(it => { if (it && it.id != null && !m.has(it.id)) m.set(it.id, it); });
+  const list = [...m.values()].sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || ''))).slice(0, 300);
+  const have = new Set((local || []).map(x => x && x.id));
+  return { list, report: { fromOther: list.filter(x => !have.has(x.id)), keptHere: [], removedHere: [], removedByOther: [], conflicts: [] } };
+}
+function cloudMergeField(field, local, cloud) {
+  if (!Array.isArray(cloud)) return { list: local, report: null };
+  if (!Array.isArray(local)) return { list: cloud, report: null };
+  return field === 'financeChangeLog' ? cloudMergeLogs(local, cloud) : cloudMergeById(local, cloud, cloudGetBase(field));
+}
+function cloudTxLabel(t) {
+  const v = Number(t.amount);
+  return `${t.description || 'Lançamento'}${Number.isFinite(v) ? ' R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''}${t.date ? ' (' + String(t.date).split('-').reverse().join('/') + ')' : ''}`;
+}
+// Guarda um aviso para o usuario ver (so quando algo veio de outro aparelho ou foi removido/conflitou)
+function cloudQueueMergeNotice(reports) {
+  const r = reports && reports.financeTransactions;
+  if (!r || !(r.fromOther.length || r.removedHere.length || r.removedByOther.length || r.conflicts.length)) return;
+  try {
+    const list = JSON.parse(localStorage.getItem(CLOUD_NOTICE_KEY) || '[]') || [];
+    list.push({
+      at: new Date().toISOString(),
+      fromOther: r.fromOther.slice(0, 15).map(cloudTxLabel), fromOtherN: r.fromOther.length,
+      keptHere: r.keptHere.slice(0, 15).map(cloudTxLabel), keptHereN: r.keptHere.length,
+      removedByOther: r.removedByOther.slice(0, 15).map(cloudTxLabel), removedByOtherN: r.removedByOther.length,
+      removedHere: r.removedHere.slice(0, 15).map(cloudTxLabel), removedHereN: r.removedHere.length,
+      conflicts: r.conflicts.slice(0, 15).map(cloudTxLabel), conflictsN: r.conflicts.length
+    });
+    localStorage.setItem(CLOUD_NOTICE_KEY, JSON.stringify(list.slice(-5)));
+  } catch (e) {}
+}
+function cloudShowPendingMergeNotice() {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(CLOUD_NOTICE_KEY) || '[]') || []; } catch (e) {}
+  if (!list.length || document.getElementById('merge-notice-overlay')) return;
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const block = (title, items, n) => n ? `<p style="margin:10px 0 4px"><strong>${title} (${n})</strong></p><ul style="margin:0 0 0 18px;padding:0">${items.map(i => `<li>${esc(i)}</li>`).join('')}${n > items.length ? `<li>… e mais ${n - items.length}</li>` : ''}</ul>` : '';
+  const body = list.map(x => `<div style="margin-bottom:14px"><div style="font-size:12px;opacity:.7">${esc(new Date(x.at).toLocaleString('pt-BR'))}</div>`
+    + block('Chegaram do outro aparelho e foram mantidos', x.fromOther, x.fromOtherN)
+    + block('Deste aparelho, mantidos', x.keptHere, x.keptHereN)
+    + block('Apagados no outro aparelho, removidos daqui', x.removedByOther, x.removedByOtherN)
+    + block('Apagados aqui, removidos também da nuvem', x.removedHere, x.removedHereN)
+    + block('Editados nos dois aparelhos (valeu a versão deste)', x.conflicts, x.conflictsN) + '</div>').join('');
+  const ov = document.createElement('div');
+  ov.id = 'merge-notice-overlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--text,#201d18);border-radius:14px;max-width:520px;width:100%;max-height:80vh;overflow:auto;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.3)">
+    <h3 style="margin:0 0 8px">Dois aparelhos tinham dados diferentes</h3>
+    <p style="margin:0 0 8px">Juntei os lançamentos dos dois aparelhos, sem perder nada. Confira o que mudou:</p>${body}
+    <button type="button" id="merge-notice-ok" style="margin-top:6px;padding:10px 18px;border:0;border-radius:10px;background:var(--accent,#0f6b4c);color:var(--accent-ink,#fff);font-weight:600;cursor:pointer">Entendi</button></div>`;
+  document.body.appendChild(ov);
+  document.getElementById('merge-notice-ok').onclick = () => { try { localStorage.removeItem(CLOUD_NOTICE_KEY); } catch (e) {} ov.remove(); };
+}
+
 // ---------- SINCRONIZACAO ENTRE APARELHOS ----------
 // O documento da nuvem (b3_sync/<uid>) e um so para a conta toda. Para PC e telefone convergirem:
 //  - cada gravacao leva o id do aparelho (deviceId);
@@ -23805,10 +23978,17 @@ function cloudDirtyFields(dirtyMap) {
 }
 
 // Documento da nuvem + o que foi editado neste aparelho (que vence)
-function mergeCloudPayload(cloud, local, dirtyMap) {
+function mergeCloudPayload(cloud, local, dirtyMap, reports) {
   const out = { ...cloud };
   delete out.updatedAt; delete out.pushMarket; delete out.deviceId;
-  cloudDirtyFields(dirtyMap).forEach(f => { if (local[f] === undefined) delete out[f]; else out[f] = local[f]; });
+  cloudDirtyFields(dirtyMap).forEach(f => {
+    if (CLOUD_MERGE_FIELDS.includes(f) && Array.isArray(cloud[f]) && Array.isArray(local[f])) {
+      const m = cloudMergeField(f, local[f], cloud[f]);   // junta por id em vez de a lista de um aparelho vencer
+      out[f] = m.list; if (reports) reports[f] = m.report;
+      return;
+    }
+    if (local[f] === undefined) delete out[f]; else out[f] = local[f];
+  });
   ['version', 'exportDate', 'aiMode', 'geminiModel'].forEach(f => { if (local[f] !== undefined) out[f] = local[f]; });
   return out;
 }
@@ -23854,10 +24034,25 @@ function refreshRemindersAfterRemote() {
 
 // Recebe dados de outro aparelho: aplica o que mudou (menos o que foi editado aqui e ainda nao subiu)
 function processRemoteCloud(data, ms) {
-  const skip = cloudDirtyFields(cloudDirty);
-  const changed = cloudChangedFields(data, skip);
-  if (!changed.length) { if (ms) recordLocalCloudSyncMarker(ms); return 'same'; }
-  applyCloudPayload(data, skip);
+  const dirtyF = cloudDirtyFields(cloudDirty);
+  const reports = {};
+  let d = data;
+  // campos com edicao pendente aqui: em vez de ignorar o que veio de la, junta por id
+  const local = dirtyF.size ? buildBackupPayload() : null;
+  CLOUD_MERGE_FIELDS.forEach(f => {
+    if (dirtyF.has(f) && Array.isArray(data[f]) && Array.isArray(local[f])) {
+      if (d === data) d = { ...data };
+      const m = cloudMergeField(f, local[f], data[f]);
+      d[f] = m.list; if (m.report) reports[f] = m.report;
+    }
+  });
+  const skip = new Set([...dirtyF].filter(f => !(f in reports)));
+  const changed = cloudChangedFields(d, skip);
+  cloudQueueMergeNotice(reports);
+  CLOUD_MERGE_FIELDS.forEach(f => { if (Array.isArray(data[f])) cloudSetBase(f, data[f]); });
+  if (!changed.length) { if (ms) recordLocalCloudSyncMarker(ms); cloudShowPendingMergeNotice(); return 'same'; }
+  applyCloudPayload(d, skip);
+  cloudShowPendingMergeNotice();
   if (ms) recordLocalCloudSyncMarker(ms);
   cloudLive.lastChangeAt = Date.now();
   if (changed.every(f => f === 'reminderRules' || f === 'reminderSettings')) {
@@ -23884,21 +24079,28 @@ function handleCloudSnapshot(snap) {
   if (snap.metadata && snap.metadata.hasPendingWrites) return;
   const first = !cloudLive.firstDone;
   cloudLive.firstDone = true; // a partir daqui, mudancas locais contam como edicao do usuario
-  try {
-    const data = snap.exists ? snap.data() : null;
-    const ms = cloudUpdatedMs(data);
-    if (ms == null) return;
-    try { AppState.cloudDocBytes = cloudDocBytes(data); } catch (e) {}
-    const known = cloudMarker();
-    if (data.deviceId === cloudDeviceId()) {            // eco da propria gravacao: nada a baixar
-      if (ms > known) recordLocalCloudSyncMarker(ms);
-    } else if (ms > known) {
-      cloudPending = { data, ms };
-      tryApplyCloudPending();
-    }
-  } finally {
+  const finish = () => {
     if (first && cloudDirty.size) scheduleAutoCloudSync();   // edicoes que ficaram pendentes: sobem agora
     renderCloudSyncStatus();
+  };
+  let waitingDecode = false;
+  try {
+    const raw = snap.exists ? snap.data() : null;
+    const ms = cloudUpdatedMs(raw);
+    if (ms == null) return;
+    try { AppState.cloudDocBytes = cloudDocBytes(raw); } catch (e) {}
+    const known = cloudMarker();
+    if (raw.deviceId === cloudDeviceId()) {            // eco da propria gravacao: nada a baixar
+      if (ms > known) recordLocalCloudSyncMarker(ms);
+    } else if (ms > known) {
+      waitingDecode = true;
+      cloudDecodeDoc(raw)
+        .then(data => { cloudPending = { data, ms }; tryApplyCloudPending(); })
+        .catch(e => console.warn('Ler dados compactados da nuvem falhou:', e))
+        .then(finish);
+    }
+  } finally {
+    if (!waitingDecode) finish();
   }
 }
 
@@ -23907,6 +24109,7 @@ function startCloudLiveSync() {
   if (!firebaseDbRef || !AppState.cloudUser) return;
   const uid = AppState.cloudUser.uid;
   cloudLive.state = 'connecting';
+  setTimeout(cloudShowPendingMergeNotice, 2500);   // aviso de junção que ficou pendente (ex.: a pagina recarregou logo depois)
   try {
     cloudLiveUnsub = firebaseDbRef.collection('b3_sync').doc(uid).onSnapshot(
       snap => { if (AppState.cloudUser && AppState.cloudUser.uid === uid) handleCloudSnapshot(snap); },
@@ -23938,23 +24141,25 @@ async function writeCloudBackup() {
   const ref = firebaseDbRef.collection('b3_sync').doc(uid);
   const myId = cloudDeviceId();
   const sending = new Map(cloudDirty);
-  let merged = null, bytes = 0;
+  let merged = null, bytes = 0, sentPlain = null, mergeReports = {};
   try {
     await firebaseDbRef.runTransaction(async tx => {
       const snap = await tx.get(ref);
-      const cloud = snap.exists ? snap.data() : null;
-      const cloudMs = cloudUpdatedMs(cloud);
+      const cloud = snap.exists ? await cloudDecodeDoc(snap.data()) : null;   // aborta (sem gravar) se nao conseguir ler
+      const cloudMs = cloudUpdatedMs(snap.exists ? snap.data() : null);
       let payload = buildBackupPayload();
-      merged = null;
+      merged = null; mergeReports = {};
       if (cloud && cloud.deviceId !== myId && cloudMs != null && cloudMs > cloudMarker()) {
-        payload = mergeCloudPayload(cloud, payload, sending);
+        payload = mergeCloudPayload(cloud, payload, sending, mergeReports);
         merged = { ...payload };
       }
+      sentPlain = { ...payload };
       payload.pushMarket = pushMarketSnapshot();
       payload.deviceId = myId;
       payload.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
-      bytes = cloudDocBytes(payload);
-      tx.set(ref, payload);
+      const encoded = await cloudEncodeDoc(payload);
+      bytes = cloudDocBytes(encoded);
+      tx.set(ref, encoded);
     });
   } catch (e) {
     if (/exceeds the maximum|too large|maximum size|invalid-argument/i.test(String(e && (e.message || e.code)))) {
@@ -23968,6 +24173,8 @@ async function writeCloudBackup() {
   // enviado: sai da fila o que foi enviado e nao mudou de novo durante o envio
   sending.forEach((count, key) => { if (cloudDirty.get(key) === count) cloudDirty.delete(key); });
   persistCloudDirty();
+  if (sentPlain) CLOUD_MERGE_FIELDS.forEach(f => { if (Array.isArray(sentPlain[f])) cloudSetBase(f, sentPlain[f]); });
+  if (merged) cloudQueueMergeNotice(mergeReports);
   AppState.cloudDocBytes = bytes;
   AppState.lastAutoSyncAt = new Date();
   AppState.autoSyncError = null;
@@ -24054,8 +24261,9 @@ async function pullFromCloud() {
       showToast('Nenhum backup encontrado na nuvem para esta conta.', 'error');
       return;
     }
-    const data = doc.data();
+    const data = await cloudDecodeDoc(doc.data());
     applyCloudPayload(data);
+    CLOUD_MERGE_FIELDS.forEach(f => { if (Array.isArray(data[f])) cloudSetBase(f, data[f]); });
     cloudDirty.clear(); persistCloudDirty();
     const cloudUpdatedAtMs = data.updatedAt && typeof data.updatedAt.toMillis === 'function' ? data.updatedAt.toMillis() : Date.now();
     recordLocalCloudSyncMarker(cloudUpdatedAtMs);
