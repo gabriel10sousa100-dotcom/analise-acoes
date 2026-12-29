@@ -11141,9 +11141,14 @@ function renderRealReturnCard() {
       <div class="bench-val" style="color:${color};">${fmtPct(v)}</div>
       <span style="font-size:11px; color:var(--text-sub);">${extra}</span>
     </div>`;
-  const vs = k => { const d = r.retPct - r.mirror[k]; return `${d >= 0 ? 'Você está ' + NumFmt.num(d, 1) + ' p.p. à frente' : 'Você está ' + NumFmt.num(-d, 1) + ' p.p. atrás'}`; };
-  const best = Object.entries(r.mirror).sort((a, b) => b[1] - a[1])[0];
   const names = { cdi: 'CDI', ibov: 'Ibovespa', ifix: 'IFIX' };
+  const vs = k => {
+    const d = r.retPct - r.mirror[k], m = r.mirror[k];
+    // % do indice: retorno da carteira / retorno do indice (so faz sentido com indice positivo)
+    const pctOf = m > 0 && r.retPct >= 0 ? `<strong style="font-size:13px; color:var(--text);">${NumFmt.num(r.retPct / m * 100, 0)}% do ${names[k]}</strong><br>` : (m > 0 ? `<strong style="font-size:13px; color:var(--text);">carteira negativa (${names[k]} positivo)</strong><br>` : '');
+    return `${pctOf}${d >= 0 ? 'Você está ' + NumFmt.num(d, 1) + ' p.p. à frente' : 'Você está ' + NumFmt.num(-d, 1) + ' p.p. atrás'}`;
+  };
+  const best = Object.entries(r.mirror).sort((a, b) => b[1] - a[1])[0];
   box.innerHTML = `
     <div class="grid grid-4">
       ${card('💼 Minha carteira (real)', r.retPct, `Valorização ${NumFmt.money(r.priceGain)} + proventos ${NumFmt.money(r.dividends)} = ${NumFmt.money(r.gain)} sobre ${NumFmt.money(r.buys)} aportados`, r.retPct >= 0 ? 'var(--green)' : 'var(--red)')}
