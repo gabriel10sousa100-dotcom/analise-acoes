@@ -14943,6 +14943,7 @@ function buildGenericFileEntry(text, fileName) {
     fileName: fileName || '',
     delimiter, headerIdx, headers, dataRows, mapping,
     invertSign: isNubankCard,
+    invertInit: isNubankCard,
     interCard: isInterCard,
     plusCredit: (() => {
       if (!mapping || mapping.amount < 0) return false;
@@ -15207,6 +15208,7 @@ function computeGenericImport(st) {
   });
   const all = [];
   perFile.forEach(pf => {
+    let cardChosen = false;
     pf.rows.forEach(r => {
       const choice = getAccountChoice(pf.f, r.accKey);
       r.identity = accountIdentity(pf.f, r.accKey);
@@ -15217,7 +15219,8 @@ function computeGenericImport(st) {
       // (Nubank e Inter ja tem tratamento proprio no arquivo e nao sao invertidos de novo).
       const chosenAccount = r.existingAccountId ? (AppState.financeAccounts || []).find(a => a.id === r.existingAccountId) : null;
       const isCardAccount = !!(chosenAccount && chosenAccount.type === 'credit_card');
-      r.cardSignInverted = isCardAccount && !pf.f.invertSign && !pf.f.interCard;
+      if (isCardAccount && !pf.f.interCard) cardChosen = true;
+      r.cardSignInverted = isCardAccount && !pf.f.invertSign && !pf.f.interCard && pf.f.invertOverride !== false;
       if (r.cardSignInverted) r.amount = pf.f.plusCredit ? (r.plusSigned ? Math.abs(r.amount) : -Math.abs(r.amount)) : -r.amount;
       // Fatura (ciclo) pelo vencimento: o do PDF, ou o da data no nome do arquivo (ex: Nubank_2026-12-22.csv).
       r.invoiceDueDate = isCardAccount ? (pf.f.invoiceMeta?.due || guessInvoiceDueFromFileName(pf.f.fileName, chosenAccount)) : null;
@@ -15227,6 +15230,7 @@ function computeGenericImport(st) {
       r.dupTx = r.isDup ? existingTxById.get(csvId) || r.legacyIds.map(id => existingTxById.get(id)).find(Boolean) || null : null;
       all.push(r);
     });
+    pf.f.cardChosen = cardChosen;
   });
   let pairs = st.detectTransfers ? findTransferPairs(all.filter(r => !r.isDup && !r.unset)) : [];
   // Par que ja foi importado antes como transferencia (contas existentes nas
@@ -15684,7 +15688,14 @@ function setGenericImportMapping(idx, key, value) {
 function setGenericInvertSign(idx, checked) {
   const f = AppState.genericImportStaging?.files[idx];
   if (!f) return;
-  f.invertSign = checked;
+  // Cartao escolhido: o app ja inverte sozinho (caixa marcada); desmarcar desliga (invertOverride=false).
+  if (checked) {
+    f.invertOverride = undefined;
+    f.invertSign = f.cardChosen ? !!f.invertInit : true;
+  } else {
+    f.invertOverride = false;
+    f.invertSign = false;
+  }
   renderGenericImportPreview();
 }
 
@@ -16320,6 +16331,12 @@ function renderGenericFileCard(st, pf, idx) {
       </div>`;
   }).join('');
 
+  const invertChecked = !!f.invertSign || (!!f.cardChosen && f.invertOverride !== false);
+  const invertBox = `
+    <label style="display:flex; align-items:flex-start; gap:8px; font-size:12px; margin:4px 0 6px; cursor:pointer;">
+      <input type="checkbox" ${invertChecked ? 'checked' : ''} onchange="setGenericInvertSign(${idx}, this.checked)" style="margin-top:2px;">
+      <span>Inverter sinais (fatura de cartão, em que as compras vêm como valor positivo)${f.cardChosen && f.invertOverride !== false ? ' <span style="color:var(--text-sub);">— marcado automaticamente porque a conta escolhida é um cartão</span>' : ''}</span>
+    </label>`;
   const cardNote = pf.rows.some(r => r.cardSignInverted)
     ? `<div style="font-size:11.5px; color:var(--text-sub); margin-bottom:6px;">💳 Cartão de crédito: os sinais foram invertidos (valor positivo no arquivo = despesa; negativo = estorno/pagamento).</div>` : '';
   let reconNote = '';
@@ -16345,7 +16362,7 @@ function renderGenericFileCard(st, pf, idx) {
           <span style="font-weight:400; color:var(--text-sub);">— ${pf.rows.length} lançamento(s)${pf.skipped ? `, ${pf.skipped} linha(s) ignorada(s)` : ''}</span></span>
         <button type="button" class="btn btn-secondary btn-sm" style="padding:2px 8px;" title="Remover este arquivo" onclick="removeGenericFile(${idx})">✕</button>
       </div>
-      ${pf.rows.length ? `<div style="margin-bottom:8px;"><div style="font-size:10.5px; font-weight:700; color:var(--text-sub); text-transform:uppercase; margin-bottom:4px;">Conta cadastrada que recebe esses lançamentos</div>${accountRows}${cardNote}${reconNote}</div>` : ''}
+      ${pf.rows.length ? `<div style="margin-bottom:8px;"><div style="font-size:10.5px; font-weight:700; color:var(--text-sub); text-transform:uppercase; margin-bottom:4px;">Conta cadastrada que recebe esses lançamentos</div>${accountRows}${invertBox}${cardNote}${reconNote}</div>` : ''}
     <details class="import-settings" ${isOpen ? 'open' : ''} ontoggle="setGenericFileOpen(${idx}, this.open)">
       <summary>Opções avançadas</summary>
       <div style="margin-top:10px;">
@@ -16366,10 +16383,6 @@ function renderGenericFileCard(st, pf, idx) {
           ${colSelect('tags', 'Tag — opcional')}
           ${colSelect('id', 'Identificador — opcional')}
         </div>
-        <label style="display:flex; align-items:flex-start; gap:8px; font-size:12px; margin-bottom:10px; cursor:pointer;">
-          <input type="checkbox" ${f.invertSign ? 'checked' : ''} onchange="setGenericInvertSign(${idx}, this.checked)" style="margin-top:2px;">
-          <span>Inverter sinais (fatura de cartão, em que as compras vêm como valor positivo)</span>
-        </label>
       </div>
     </details>
     </div>`;
