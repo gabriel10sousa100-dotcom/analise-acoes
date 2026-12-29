@@ -1398,7 +1398,7 @@
         <!-- LANCAMENTO RAPIDO -->
         <div class="card" style="margin-bottom: 20px;" data-fin-block="quick-entry" data-fin-title="Lançamento rápido" data-fin-default="full">
           <div class="card-title">⚡ Lançamento rápido</div>
-          <p class="quick-model"><strong>ordem: o que aconteceu · valor · descrição · conta · quando · parcelas</strong></p>
+          <p class="quick-model"><strong>ordem: o que aconteceu · valor · parcelas · descrição · conta · quando</strong></p>
           <form style="display:flex; gap:8px; flex-wrap:wrap;" onsubmit="event.preventDefault(); handleQuickEntryParse();">
             <input type="text" class="input-field" id="finance-quick-input" placeholder="gastei 45,90 mercado nubank hoje" autocomplete="off" enterkeyhint="go" style="flex:1 1 260px;">
             <button type="submit" class="btn btn-success btn-sm">Interpretar</button>
@@ -11539,15 +11539,15 @@ function openQuickEntryHelp() {
     </section>
 
     <section class="quick-help-sec"><h3>Ordem recomendada</h3>
-      <p class="quick-order"><span>① O que aconteceu</span><span>② Valor</span><span>③ Descrição</span><span>④ Conta</span><span>⑤ Quando</span><span>⑥ Parcelas</span></p>
+      <p class="quick-order"><span>① O que aconteceu</span><span>② Valor</span><span>③ Parcelas</span><span>④ Descrição</span><span>⑤ Conta</span><span>⑥ Quando</span></p>
       <table class="quick-table">
         <tr><th>Parte</th><th>Precisa?</th><th>Exemplos</th></tr>
         <tr><td>① O que aconteceu</td><td>Sim</td><td>gastei, paguei, comprei · recebi, ganhei · “fulano vai me pagar”</td></tr>
         <tr><td>② Valor</td><td>Sim</td><td>45,90 · 1.250,50 · R$ 45 · 45 reais</td></tr>
-        <tr><td>③ Descrição</td><td>Não</td><td>mercado, uber, aluguel (sem descrição vira “Despesa” ou “Receita”)</td></tr>
-        <tr><td>④ Conta ou cartão</td><td>Sim (dá para escolher na confirmação)</td><td>${importEsc(conta)} · ${importEsc(cartao)}</td></tr>
-        <tr><td>⑤ Quando</td><td>Não (padrão: hoje)</td><td>hoje, ontem, anteontem, amanhã · 12/12 · 12/12/2026 · dia 5</td></tr>
-        <tr><td>⑥ Parcelas</td><td>Não</td><td>6x · em 6 vezes · 3x de 200 · 3x500 · 500x3</td></tr>
+        <tr><td>③ Parcelas</td><td>Não</td><td>6x · em 6 vezes · 3x de 200 · 3x500 · 500x3</td></tr>
+        <tr><td>④ Descrição</td><td>Não</td><td>mercado, uber, aluguel (sem descrição vira “Despesa” ou “Receita”)</td></tr>
+        <tr><td>⑤ Conta ou cartão</td><td>Sim (dá para escolher na confirmação)</td><td>${importEsc(conta)} · ${importEsc(cartao)}</td></tr>
+        <tr><td>⑥ Quando</td><td>Não (padrão: hoje)</td><td>hoje, ontem, anteontem, amanhã · 12/12 · 12/12/2026 · dia 5</td></tr>
       </table>
       <p class="quick-note">A ordem é uma recomendação: o app também entende frases fora de ordem, mas errar fica menos provável quando você segue o modelo. Ainda é preciso ter, ao lançar: tipo, valor, data, conta e categoria.</p>
     </section>
@@ -11557,10 +11557,10 @@ function openQuickEntryHelp() {
         ${ex(`gastei 45,90 mercado ${conta} hoje`, 'despesa simples')}
         ${ex(`gastei 120 posto ipiranga ${conta} ontem`, 'despesa de ontem')}
         ${ex(`paguei 89,90 internet ${conta} dia 5`, 'despesa no dia 5')}
-        ${ex(`comprei 1200 geladeira ${cartao} 6x`, 'valor TOTAL em 6 parcelas (200 cada)')}
-        ${ex(`comprei tênis ${cartao} 3x de 200`, 'o valor depois do “de” é o da PARCELA (total R$ 600)')}
-        ${ex(`comprei sofá ${cartao} 3x500`, '“3x500” = 3 parcelas de 500 (total R$ 1.500)')}
-        ${ex(`comprei sofá ${cartao} 500x3`, '“500x3” = 500 no total dividido em 3 (166,67 cada)')}
+        ${ex(`comprei 1200 6x geladeira ${cartao}`, 'valor TOTAL em 6 parcelas (200 cada)')}
+        ${ex(`comprei 3x de 200 tênis ${cartao}`, 'o valor depois do “de” é o da PARCELA (total R$ 600)')}
+        ${ex(`comprei 3x500 sofá ${cartao}`, '“3x500” = 3 parcelas de 500 (total R$ 1.500)')}
+        ${ex(`comprei 500x3 sofá ${cartao}`, '“500x3” = 500 no total dividido em 3 (166,67 cada)')}
         ${ex(`recebi 3000 salário ${conta}`, 'receita')}
         ${ex(`recebi 500 João pix ${conta} ontem`, 'receita de ontem')}
         ${ex('Kevin vai me pagar 900 3x a partir de janeiro', 'a receber em 3 parcelas, vai para Agenda → A receber')}
@@ -11583,7 +11583,7 @@ function openQuickEntryHelp() {
 
     <section class="quick-help-sec"><h3>Parcelas</h3>
       <ul>
-        <li><strong>Despesa no cartão:</strong> cada parcela entra na fatura do mês dela. Ex.: “comprei 1200 geladeira ${importEsc(cartao)} 6x”.</li>
+        <li><strong>Despesa no cartão:</strong> cada parcela entra na fatura do mês dela. Ex.: “comprei 1200 6x geladeira ${importEsc(cartao)}”.</li>
         <li><strong>Despesa fora do cartão</strong> (Pix, boleto…): a parcela de hoje já conta; as futuras ficam pendentes na Agenda até você confirmar o pagamento.</li>
         <li><strong>Receita / a receber:</strong> “em 3x”, “3 meses”, “3x de 300”, “a partir de março”. Ficam em Agenda → A receber e só entram no saldo quando você confirmar que o dinheiro caiu.</li>
         <li>Limite: 48 parcelas em despesas e 60 em receitas. Dá para mudar o número de parcelas na tela de confirmação.</li>
